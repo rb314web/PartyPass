@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FAQ_ITEMS } from './faqItems';
 
-const FAQ_ITEMS = ['freePlan', 'guestAccount', 'emailInvites', 'changePlan', 'rsvpLink'] as const;
 const SCRIPT_ID = 'landing-faq-jsonld';
 
 const LandingFaqJsonLd: React.FC = () => {

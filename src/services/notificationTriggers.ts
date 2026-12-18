@@ -1,7 +1,7 @@
 // services/notificationTriggers.ts
 import { Event, RSVPResponse } from '../types';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { db } from '../config/firestore';
 import { EventService } from './firebase/eventService';
 import UserSettingsService from './firebase/userSettingsService';
 import EmailService from './emailService';

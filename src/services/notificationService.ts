@@ -1,5 +1,5 @@
 // services/notificationService.ts
-import { db } from '../config/firebase';
+import { db } from '../config/firestore';
 import {
   collection,
   doc,

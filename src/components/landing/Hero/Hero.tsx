@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { RsvpPreviewScenarioState } from '../../../constants/rsvpPreviewScenarios';
 import RSVPInvitationPreview from '../../rsvp/RSVPInvitationPreview';
 import HeroBackground from './HeroBackground';
+import { useAuth } from '../../../hooks/useAuth';
 import { trackLandingCtaClick } from '../../../services/landingAnalytics';
 import './Hero.scss';
 
@@ -17,6 +18,7 @@ const INITIAL_PREVIEW_STATE: RsvpPreviewScenarioState = {
 const Hero: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const [previewState, setPreviewState] =
     useState<RsvpPreviewScenarioState>(INITIAL_PREVIEW_STATE);
   const handlePreviewStateChange = useCallback((state: RsvpPreviewScenarioState) => {
@@ -46,12 +48,20 @@ const Hero: React.FC = () => {
                 <button
                   type="button"
                   className="pp-btn pp-btn--primary pp-btn--lg"
+                  aria-busy={authLoading}
                   onClick={() => {
+                    // Do czasu potwierdzenia sesji nie wiemy, czy kierować do panelu, czy do rejestracji.
+                    if (authLoading) return;
+                    if (user) {
+                      trackLandingCtaClick('hero', 'go_to_dashboard');
+                      navigate('/dashboard');
+                      return;
+                    }
                     trackLandingCtaClick('hero', 'start_free', 'starter');
                     navigate('/register?plan=starter');
                   }}
                 >
-                  {t('landing.startFreeLong')}
+                  {user ? t('landing.goToDashboard') : t('landing.startFreeLong')}
                   <ArrowRight size={20} />
                 </button>
                 <button

@@ -8,11 +8,17 @@ import '../../pages/RSVP/RSVPEventCountdown.scss';
 interface RSVPInvitationHeroSectionProps {
   eventDate: Date;
   children: React.ReactNode;
+  /** Na landingu język zmienia się w nagłówku strony — w podglądzie ukrywamy drugi przełącznik. */
+  showLanguageSwitcher?: boolean;
+  /** Czy odliczanie ma być ogłaszane czytnikom ekranu (aria-live). */
+  announceCountdown?: boolean;
 }
 
 const RSVPInvitationHeroSection: React.FC<RSVPInvitationHeroSectionProps> = ({
   eventDate,
   children,
+  showLanguageSwitcher = true,
+  announceCountdown = true,
 }) => {
   const { t } = useTranslation();
 
@@ -21,8 +27,8 @@ const RSVPInvitationHeroSection: React.FC<RSVPInvitationHeroSectionProps> = ({
       <div className="rsvp-hero__top">
         <span className="rsvp-hero__eyebrow">{t('rsvp.common.invitation')}</span>
         <div className="rsvp-hero__top-actions">
-          <LanguageSwitcher compact variant="hero" />
-          <RSVPEventCountdown eventDate={eventDate} compact />
+          {showLanguageSwitcher && <LanguageSwitcher compact variant="hero" />}
+          <RSVPEventCountdown eventDate={eventDate} compact announce={announceCountdown} />
         </div>
       </div>
 

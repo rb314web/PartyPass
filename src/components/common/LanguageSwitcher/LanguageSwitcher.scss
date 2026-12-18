@@ -2,7 +2,8 @@
   --lang-switcher-pad: 0.1875rem;
   --lang-switcher-gap: 0.125rem;
   --lang-switcher-segment-w: 2.75rem;
-  --lang-switcher-indicator-bg: var(--rsvp-accent, #6366f1);
+  // #4f46e5 zamiast #6366f1 — biały napis aktywnego języka ma kontrast ≥ 4.5:1.
+  --lang-switcher-indicator-bg: #4f46e5;
   --lang-switcher-indicator-color: #ffffff;
   --lang-switcher-track-bg: var(--rsvp-surface-muted, rgba(255, 255, 255, 0.72));
   --lang-switcher-track-border: var(--rsvp-border-strong, rgba(15, 23, 42, 0.14));

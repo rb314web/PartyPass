@@ -16,6 +16,7 @@
 
   &__layout {
     @include l.l-section-split;
+    align-items: center;
   }
 
   &__intro {
@@ -44,14 +45,6 @@
   &__subtitle {
     @include l.l-section-subtitle;
     line-height: 1.6;
-  }
-
-  &__disclaimer {
-    margin: 0;
-    max-width: 34rem;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    color: var(--text-tertiary, color-mix(in srgb, var(--text-secondary) 78%, transparent));
   }
 
   &__metrics {
@@ -198,52 +191,19 @@
     border: 1px solid var(--l-accent-soft-border);
   }
 
-  &__quote-text {
+  &__usecase-title {
     margin: 0;
-
-    p {
-      margin: 0;
-      font-size: 0.9rem;
-      line-height: 1.65;
-      color: var(--l-ink);
-    }
-  }
-
-  &__quote-author {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid color-mix(in srgb, var(--l-line) 80%, transparent);
-  }
-
-  &__avatar {
-    @include l.l-landing-icon-sm;
-    width: 2.15rem;
-    height: 2.15rem;
-    font-size: 0.65rem;
+    font-size: 0.95rem;
     font-weight: 700;
-    letter-spacing: 0.02em;
-  }
-
-  &__author-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 0.08rem;
-    min-width: 0;
-  }
-
-  &__author-name {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    font-style: normal;
-    color: var(--l-ink);
-    letter-spacing: -0.01em;
-  }
-
-  &__author-role {
-    font-size: 0.75rem;
     line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--l-ink);
+  }
+
+  &__usecase-text {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
     color: var(--l-muted);
   }
 }

@@ -28,7 +28,7 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
       pl: t('common.polish'),
       en: t('common.english'),
     }),
-    [t, i18n.language]
+    [t]
   );
 
   return (
@@ -64,12 +64,15 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
             void setLanguage(code);
           }}
           aria-pressed={activeLanguage === code}
-          aria-label={labels[code]}
           disabled={isChanging}
+          lang={code}
         >
+          {/* Nazwa = widoczny tekst (+ pełna nazwa języka dla skrótu), bez aria-label,
+              który nie zawierał widocznego „PL”/„EN” (WCAG 2.5.3 Label in Name). */}
           <span className="language-switcher__label">
             {compact ? code.toUpperCase() : labels[code]}
           </span>
+          {compact && <span className="sr-only"> ({labels[code]})</span>}
         </button>
       ))}
     </div>

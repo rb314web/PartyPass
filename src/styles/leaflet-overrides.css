@@ -1,0 +1,281 @@
+/* Nadpisania stylów Leaflet (motyw jasny/ciemny).
+   Importowane razem z 'leaflet/dist/leaflet.css' w komponentach mapy (panel, lazy) —
+   wcześniej były w globalnym index.css i blokowały render strony głównej. */
+
+/* Leaflet Popup Dark Mode Styles - Global override */
+html.dark .leaflet-popup-content-wrapper {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+html.dark .leaflet-popup-content-wrapper * {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-content-wrapper h1,
+html.dark .leaflet-popup-content-wrapper h2,
+html.dark .leaflet-popup-content-wrapper h3,
+html.dark .leaflet-popup-content-wrapper h4,
+html.dark .leaflet-popup-content-wrapper h5,
+html.dark .leaflet-popup-content-wrapper h6,
+html.dark .leaflet-popup-content-wrapper p,
+html.dark .leaflet-popup-content-wrapper span,
+html.dark .leaflet-popup-content-wrapper div {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-content-wrapper .events-map__popup-title {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-content-wrapper .events-map__popup-item {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-content-wrapper .events-map__popup-item span {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-content-wrapper .events-map__popup-location {
+  color: #d1d5db !important;
+  border-top-color: #374151 !important;
+}
+
+html.dark .leaflet-popup-content-wrapper svg {
+  color: #60a5fa !important;
+  stroke: #60a5fa !important;
+}
+
+html.dark .leaflet-popup-content {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-content * {
+  color: #f9fafb !important;
+}
+
+html.dark .leaflet-popup-tip {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+html.dark .leaflet-popup-close-button {
+  color: #d1d5db !important;
+}
+
+html.dark .leaflet-popup-close-button:hover {
+  color: #f9fafb !important;
+  background-color: #374151 !important;
+}
+
+/* Leaflet Popup Light Mode Styles - Reset dark mode styles */
+html:not(.dark) .leaflet-popup-content-wrapper {
+  background: var(--bg-elevated, #ffffff) !important;
+  border-color: var(--border-primary, #e5e7eb) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper * {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper h1,
+html:not(.dark) .leaflet-popup-content-wrapper h2,
+html:not(.dark) .leaflet-popup-content-wrapper h3,
+html:not(.dark) .leaflet-popup-content-wrapper h4,
+html:not(.dark) .leaflet-popup-content-wrapper h5,
+html:not(.dark) .leaflet-popup-content-wrapper h6,
+html:not(.dark) .leaflet-popup-content-wrapper p,
+html:not(.dark) .leaflet-popup-content-wrapper span,
+html:not(.dark) .leaflet-popup-content-wrapper div {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper .events-map__popup-title {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper .events-map__popup-item {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper .events-map__popup-item span {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper .events-map__popup-location {
+  color: var(--text-secondary, #6b7280) !important;
+  border-top-color: var(--border-primary, #e5e7eb) !important;
+}
+
+html:not(.dark) .leaflet-popup-content-wrapper svg {
+  color: var(--color-primary, #6366f1) !important;
+  stroke: var(--color-primary, #6366f1) !important;
+}
+
+html:not(.dark) .leaflet-popup-content {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-content * {
+  color: var(--text-primary, #1f2937) !important;
+}
+
+html:not(.dark) .leaflet-popup-tip {
+  background: var(--bg-elevated, #ffffff) !important;
+  border-color: var(--border-primary, #e5e7eb) !important;
+}
+
+html:not(.dark) .leaflet-popup-close-button {
+  color: var(--text-secondary, #6b7280) !important;
+}
+
+html:not(.dark) .leaflet-popup-close-button:hover {
+  color: var(--text-primary, #1f2937) !important;
+  background-color: var(--bg-tertiary, #f3f4f6) !important;
+}
+
+/* Leaflet Controls Dark Mode Styles */
+html.dark .leaflet-control {
+  background: #1f2937 !important;
+  border: 1px solid #374151 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+html.dark .leaflet-bar {
+  background: #1f2937 !important;
+  border: 1px solid #374151 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+html.dark .leaflet-bar a {
+  background-color: #1f2937 !important;
+  color: #f9fafb !important;
+  border-bottom: 1px solid #374151 !important;
+  transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+
+html.dark .leaflet-bar a:hover {
+  background-color: #374151 !important;
+  color: #60a5fa !important;
+}
+
+html.dark .leaflet-bar a:active {
+  background-color: #4b5563 !important;
+}
+
+html.dark .leaflet-bar a.leaflet-disabled {
+  background-color: #1f2937 !important;
+  color: #6b7280 !important;
+  cursor: not-allowed !important;
+}
+
+html.dark .leaflet-control-zoom {
+  background: #1f2937 !important;
+  border: 1px solid #374151 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+html.dark .leaflet-control-zoom-in,
+html.dark .leaflet-control-zoom-out {
+  background-color: #1f2937 !important;
+  color: #f9fafb !important;
+  border-bottom: 1px solid #374151 !important;
+}
+
+html.dark .leaflet-control-zoom-in:hover,
+html.dark .leaflet-control-zoom-out:hover {
+  background-color: #374151 !important;
+  color: #60a5fa !important;
+}
+
+html.dark .leaflet-control-attribution {
+  background: rgba(31, 41, 55, 0.9) !important;
+  color: #d1d5db !important;
+  font-size: 0.7rem !important;
+  padding: 0.25rem 0.5rem !important;
+  border-radius: 6px 0 0 0 !important;
+}
+
+html.dark .leaflet-control-attribution a {
+  color: #60a5fa !important;
+}
+
+html.dark .leaflet-control-attribution a:hover {
+  color: #93c5fd !important;
+}
+
+/* Leaflet Controls Light Mode Styles */
+html:not(.dark) .leaflet-control {
+  background: var(--bg-elevated, #ffffff) !important;
+  border: 1px solid var(--border-primary, #e5e7eb) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+html:not(.dark) .leaflet-bar {
+  background: var(--bg-elevated, #ffffff) !important;
+  border: 1px solid var(--border-primary, #e5e7eb) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+html:not(.dark) .leaflet-bar a {
+  background-color: var(--bg-elevated, #ffffff) !important;
+  color: var(--text-primary, #1f2937) !important;
+  border-bottom: 1px solid var(--border-primary, #e5e7eb) !important;
+  transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+
+html:not(.dark) .leaflet-bar a:hover {
+  background-color: var(--bg-secondary, #f9fafb) !important;
+  color: var(--color-primary, #6366f1) !important;
+}
+
+html:not(.dark) .leaflet-bar a:active {
+  background-color: var(--bg-tertiary, #f3f4f6) !important;
+}
+
+html:not(.dark) .leaflet-bar a.leaflet-disabled {
+  background-color: var(--bg-elevated, #ffffff) !important;
+  color: var(--text-secondary, #9ca3af) !important;
+  cursor: not-allowed !important;
+}
+
+html:not(.dark) .leaflet-control-zoom {
+  background: var(--bg-elevated, #ffffff) !important;
+  border: 1px solid var(--border-primary, #e5e7eb) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+html:not(.dark) .leaflet-control-zoom-in,
+html:not(.dark) .leaflet-control-zoom-out {
+  background-color: var(--bg-elevated, #ffffff) !important;
+  color: var(--text-primary, #1f2937) !important;
+  border-bottom: 1px solid var(--border-primary, #e5e7eb) !important;
+}
+
+html:not(.dark) .leaflet-control-zoom-in:hover,
+html:not(.dark) .leaflet-control-zoom-out:hover {
+  background-color: var(--bg-secondary, #f9fafb) !important;
+  color: var(--color-primary, #6366f1) !important;
+}
+
+html:not(.dark) .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: var(--text-secondary, #6b7280) !important;
+  font-size: 0.7rem !important;
+  padding: 0.25rem 0.5rem !important;
+  border-radius: 6px 0 0 0 !important;
+}
+
+html:not(.dark) .leaflet-control-attribution a {
+  color: var(--color-primary, #6366f1) !important;
+}
+
+html:not(.dark) .leaflet-control-attribution a:hover {
+  color: var(--color-primary-hover, #2563eb) !important;
+}

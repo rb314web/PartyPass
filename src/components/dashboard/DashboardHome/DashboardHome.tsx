@@ -1,10 +1,12 @@
 // components/dashboard/DashboardHome/DashboardHome.tsx
 import React, { Suspense, lazy } from 'react';
+import { differenceInCalendarDays } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MapPin, Calendar, ArrowRight, Sparkles, Users } from 'lucide-react';
+import { MapPin, Calendar, ArrowRight, Users } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { Activity as ActivityType } from '../../../types';
+import EventArtwork from '../Events/shared/EventArtwork';
 import './DashboardHome.scss';
 import KeyMetrics from './KeyMetrics';
 import DashboardAttention from './DashboardAttention';
@@ -18,9 +20,7 @@ import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleto
 import DashboardViewBody from '../DashboardViewBody/DashboardViewBody';
 
 const EventsMap = React.lazy(() => import('../EventsMap/EventsMap'));
-const CompactCalendar = lazy(
-  () => import('../EventsCalendar/CompactCalendar')
-);
+const CompactCalendar = lazy(() => import('../EventsCalendar/CompactCalendar'));
 const ActivityWeather = lazy(() => import('./ActivityWeather'));
 
 const SectionFallback = () => (
@@ -57,9 +57,11 @@ const DashboardHome: React.FC = () => {
   });
 
   const { ref: pulseRef, isVisible: isPulseVisible } = useInViewport({
+    enabled: showContent,
     rootMargin: '160px',
   });
   const { ref: mapRef, isVisible: isMapVisible } = useInViewport({
+    enabled: showContent,
     rootMargin: '200px',
   });
 
@@ -140,18 +142,10 @@ const DashboardHome: React.FC = () => {
       minute: '2-digit',
     });
 
-  const getDaysUntil = (date: Date | string) => {
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    const target = new Date(date);
-    target.setHours(0, 0, 0, 0);
-    return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  };
-
   const truncateText = (text: string, max = 48) =>
     text.length > max ? `${text.slice(0, max).trim()}…` : text;
 
-  const daysUntilNext = nextEvent ? getDaysUntil(nextEvent.date) : null;
+  const daysUntilNext = nextEvent ? differenceInCalendarDays(new Date(nextEvent.date), new Date()) : null;
 
   return (
     <div className={viewClassName}>
@@ -160,27 +154,31 @@ const DashboardHome: React.FC = () => {
         showContent={showContent}
         loader={<DashboardViewSkeleton variant="dashboard" />}
       >
-        <header className="dashboard-home__hero">
-          <div className="dashboard-home__hero-main">
+        <header className="dashboard-home__header">
+          <div className="dashboard-home__intro">
             <p className="dashboard-home__eyebrow">
-              <Sparkles size={14} aria-hidden />
+              <Calendar size={16} aria-hidden />
               {formatToday()}
             </p>
             <h1 className="dashboard-home__title">
               {getGreeting(user?.firstName)}
             </h1>
-            <p className="dashboard-home__lede">{t('dashboardHome.lede')}</p>
-            <p className="dashboard-home__actions-label">
-              {t('dashboardHome.quickActionsLabel')}
-            </p>
-            <QuickActions />
           </div>
+          <nav aria-label={t('dashboardHome.quickActionsLabel')}>
+            <QuickActions />
+          </nav>
+        </header>
 
+        <div className="dashboard-home__hero">
           {nextEvent ? (
             <Link
               to={`/dashboard/events/${nextEvent.id}`}
               className="dashboard-home__spotlight"
             >
+              <EventArtwork
+                event={nextEvent}
+                className="dashboard-home__cover"
+              />
               <span className="dashboard-home__spotlight-label">
                 {t('dashboardHome.spotlightLabel')}
               </span>
@@ -225,6 +223,11 @@ const DashboardHome: React.FC = () => {
             </Link>
           ) : (
             <div className="dashboard-home__spotlight dashboard-home__spotlight--empty">
+              <div
+                className="event-cover dashboard-home__cover"
+                data-pattern="confetti"
+                aria-hidden="true"
+              />
               <span className="dashboard-home__spotlight-label">
                 {t('dashboardHome.spotlightEmptyTitle')}
               </span>
@@ -242,19 +245,23 @@ const DashboardHome: React.FC = () => {
             <EventReadinessPanel
               className="dashboard-home__readiness"
               event={nextEvent}
-              planType={user?.planType as 'starter' | 'pro' | 'enterprise' | undefined}
+              planType={
+                user?.planType as 'starter' | 'pro' | 'enterprise' | undefined
+              }
               totalEvents={stats?.totalEvents ?? 0}
             />
           )}
-        </header>
 
-        <DashboardAttention
-          pendingGuests={stats?.pendingGuests ?? 0}
-          nextEvent={nextEvent}
-          planType={user?.planType as 'starter' | 'pro' | 'enterprise' | undefined}
-          totalEvents={stats?.totalEvents ?? 0}
-          totalContacts={totalContacts}
-        />
+          <DashboardAttention
+            pendingGuests={stats?.pendingGuests ?? 0}
+            nextEvent={nextEvent}
+            planType={
+              user?.planType as 'starter' | 'pro' | 'enterprise' | undefined
+            }
+            totalEvents={stats?.totalEvents ?? 0}
+            totalContacts={totalContacts}
+          />
+        </div>
 
         <section
           className="dashboard-home__metrics"
@@ -270,7 +277,9 @@ const DashboardHome: React.FC = () => {
             acceptedGuests={stats?.acceptedGuests ?? 0}
             pendingGuests={stats?.pendingGuests ?? 0}
             declinedGuests={stats?.declinedGuests ?? 0}
-            planType={user?.planType as 'starter' | 'pro' | 'enterprise' | undefined}
+            planType={
+              user?.planType as 'starter' | 'pro' | 'enterprise' | undefined
+            }
           />
         </section>
 

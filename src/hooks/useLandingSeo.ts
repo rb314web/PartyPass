@@ -40,4 +40,18 @@ export function useLandingSeo(): void {
     upsertMeta('property', 'twitter:description', ogDescription);
     upsertMeta('property', 'twitter:image', OG_IMAGE_URL);
   }, [language, locale.alternate, locale.html, locale.og, pageUrl, t]);
+
+  // Adres odpowiada językowi (jak hreflang): EN → `/?lang=en`, PL → `/`.
+  // Skopiowany link otworzy się w tym samym języku u kogoś bez zapisanej preferencji.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const current = url.searchParams.get('lang');
+    if (language === 'en' ? current === 'en' : current === null) return;
+
+    if (language === 'en') url.searchParams.set('lang', 'en');
+    else url.searchParams.delete('lang');
+
+    // Zachowujemy history.state (klucz/indeks React Routera).
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [language]);
 }

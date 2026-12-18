@@ -80,6 +80,19 @@
   }
 }
 
+// Tekst hero (nagłówek h1, opis) to kandydat na LCP — przeglądarka liczy LCP dopiero,
+// gdy element jest widoczny, więc start od opacity: 0 opóźniał LCP o czas animacji.
+// Dla tekstu animujemy tylko przesunięcie; tekst jest widoczny od pierwszej klatki.
+@keyframes hero-enter-rise {
+  from {
+    transform: translate3d(0, 14px, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .landing-reveal {
   --l-reveal-delay: 0ms;
   --l-reveal-duration: 0.62s;
@@ -162,7 +175,12 @@
   }
 
   .hero__headline,
-  .hero__details,
+  .hero__details {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: hero-enter-rise 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+
   .hero__visual {
     @media (prefers-reduced-motion: no-preference) {
       opacity: 0;

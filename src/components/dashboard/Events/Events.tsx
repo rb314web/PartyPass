@@ -10,6 +10,7 @@ import {
   Bell,
   Calendar,
   Crown,
+  ArrowUpRight,
 } from 'lucide-react';
 import { EventService } from '../../../services/firebase/eventService';
 import { canCreateEvent, getEventLimitErrorMessage, PlanType } from '../../../services/firebase/planLimitsService';
@@ -30,6 +31,7 @@ import PlanLimitPopover from '../../common/PlanLimitPopover/PlanLimitPopover';
 import PageHeader from '../../common/PageHeader/PageHeader';
 import EmptyState from '../../common/EmptyState/EmptyState';
 import './Events.scss';
+import './EventsGallery.scss';
 
 const CreateEvent = lazy(() => import('./CreateEvent/CreateEvent'));
 const EventDetails = lazy(() => import('./EventDetails/EventDetails'));
@@ -159,7 +161,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
           : 'wydarzeń';
 
   return (
-    <div className={listClassName}>
+    <div className={`${listClassName} events-gallery`}>
       <PageHeader
         title="Wydarzenia"
         subtitle={
@@ -227,11 +229,14 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
                   className="events__action-btn events__action-btn--upgrade"
                   onClick={onUpgrade}
                 >
-                  <Crown size={16} aria-hidden="true" />
-                  <span>Ulepsz plan</span>
-                  <span className="pp-badge pp-badge--warning pp-badge--sm events__action-btn-badge">
-                    Limit osiągnięty
+                  <span className="events__upgrade-icon">
+                    <Crown size={19} aria-hidden="true" />
                   </span>
+                  <span className="events__upgrade-copy">
+                    <strong>Ulepsz plan</strong>
+                    <span>Osiągnięto limit wydarzeń</span>
+                  </span>
+                  <ArrowUpRight size={18} aria-hidden="true" />
                 </button>
               )}
             </PlanLimitPopover>

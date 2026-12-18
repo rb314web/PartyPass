@@ -52,7 +52,7 @@
   bottom: 0;
   width: 90%;
   max-width: 400px;
-  background: white;
+  background: var(--bg-elevated, white);
   z-index: calc(var(--z-overlay) + 1);
   animation: slideInRight 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   overflow-y: auto;
@@ -101,7 +101,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: var(--z-modal);
-  background: white;
+  background: var(--bg-elevated, white);
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   animation: modalFadeIn 0.3s cubic-bezier(0.4, 0, 0.6, 1);
@@ -135,7 +135,7 @@
 .dropdown {
   position: absolute;
   z-index: var(--z-dropdown);
-  background: white;
+  background: var(--bg-elevated, white);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
   animation: dropdownFadeIn 0.2s ease;

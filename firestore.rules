@@ -43,33 +43,8 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
     
-    // Publiczna aktualizacja liczników RSVP (tylko pola statusów, bez guestCount)
-    function isPublicRsvpEventCountUpdate() {
-      let diff = request.resource.data.diff(resource.data);
-      return !isAuthenticated()
-        && diff.affectedKeys().hasOnly(['acceptedCount', 'pendingCount', 'declinedCount', 'maybeCount', 'updatedAt'])
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.title == resource.data.title
-        && request.resource.data.date == resource.data.date
-        && request.resource.data.location == resource.data.location
-        && request.resource.data.maxGuests == resource.data.maxGuests
-        && request.resource.data.status == resource.data.status
-        && request.resource.data.guestCount == resource.data.guestCount;
-    }
-
-    // Publiczny zapis odpowiedzi RSVP na dokumencie gościa (fallback bez Cloud Function)
-    function isPublicRsvpGuestUpdate() {
-      let diff = request.resource.data.diff(resource.data);
-      let allowed = [
-        'status', 'respondedAt', 'updatedAt', 'plusOneType', 'plusOneDetails',
-        'dietaryRestrictions', 'eventSpecificNotes'
-      ];
-      return !isAuthenticated()
-        && diff.affectedKeys().hasOnly(allowed)
-        && request.resource.data.eventId == resource.data.eventId
-        && request.resource.data.status in ['accepted', 'declined', 'maybe']
-        && request.resource.data.respondedAt is timestamp
-        && request.resource.data.updatedAt is timestamp;
+    function ownsEvent(eventId) {
+      return isAuthenticated() && get(/databases/$(database)/documents/events/$(eventId)).data.userId == request.auth.uid;
     }
 
     // Wydarzenia
@@ -78,42 +53,22 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isAuthenticated() && isOwner(resource.data.userId);
       allow create: if isAuthenticated() && hasValidEventData();
-      allow update: if (isAuthenticated() && isOwner(resource.data.userId) && hasValidEventUpdate())
-        || isPublicRsvpEventCountUpdate();
+      allow update: if isAuthenticated() && isOwner(resource.data.userId) && hasValidEventUpdate();
       allow delete: if isAuthenticated() && isOwner(resource.data.userId);
     }
     
     // Goście
     match /guests/{guestId} {
-      // Odczyt - publiczny dostęp wymagany dla strony RSVP, ale tylko gdy istnieje ważny token RSVP
-      allow get: if true;
-      // Zapytania - tylko dla zalogowanych
-      allow list: if isAuthenticated();
-      
-      allow create: if isAuthenticated() && (
-        isOwner(request.resource.data.userId) ||
-        exists(/databases/$(database)/documents/events/$(request.resource.data.eventId))
-      );
-      
-      // Aktualizacja — organizator (zalogowany) lub publiczny RSVP (ograniczone pola).
-      allow update: if isPublicRsvpGuestUpdate() || (
-        isAuthenticated() && (
-          isOwner(resource.data.userId) ||
-          resource.data.email == request.auth.token.email ||
-          (
-            exists(/databases/$(database)/documents/events/$(resource.data.eventId)) &&
-            get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.userId == request.auth.uid
-          )
-        )
-      );
-      
-      allow delete: if isAuthenticated() && (
-        isOwner(resource.data.userId) ||
-        exists(/databases/$(database)/documents/events/$(resource.data.eventId)) &&
-        get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.userId == request.auth.uid
-      );
+      // Publiczne RSVP przechodzi przez readInvitation i processRSVPResponse.
+      allow read: if isAuthenticated() && (resource.data.get('userId', '') == request.auth.uid || ownsEvent(resource.data.eventId));
+      allow create: if ownsEvent(request.resource.data.eventId)
+        && request.resource.data.userId == request.auth.uid
+        && !('contactId' in request.resource.data);
+      allow update: if ownsEvent(resource.data.eventId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['contactId','userId','eventId']);
+      allow delete: if ownsEvent(resource.data.eventId);
     }
-    
+
     // Aktywności
     match /activities/{activityId} {
       allow read: if isAuthenticated() && isOwner(resource.data.userId);
@@ -126,7 +81,8 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isAuthenticated() && isOwner(userId);
       allow create: if isAuthenticated() && request.auth.uid == userId;
-      allow update: if isAuthenticated() && request.auth.uid == userId;
+      allow update: if isAuthenticated() && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['planType']);
       allow delete: if isAuthenticated() && request.auth.uid == userId;
     }
 
@@ -154,10 +110,8 @@ service cloud.firestore {
     // Kontakty
     match /contacts/{contactId} {
       allow read: if isAuthenticated() && isOwner(resource.data.userId);
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      // Aktualizacja wyłącznie przez właściciela — RSVP (dieta/notatki) przez Cloud Function.
-      allow update: if isAuthenticated() && isOwner(resource.data.userId);
-      allow delete: if isAuthenticated() && isOwner(resource.data.userId);
+      // Tylko contactCommand może tworzyć, edytować i odłączać kontakty.
+      allow write: if false;
     }
 
     // Log wysyłek zaproszeń (zapis tylko przez Cloud Functions / Admin SDK)
@@ -168,26 +122,14 @@ service cloud.firestore {
     
     // Tokeny RSVP
     match /rsvpTokens/{tokenId} {
-      // Odczyt tokenu po stringu (query where token==…) — publiczny, token jest sekretem w URL
-      allow read: if true;
-      
-      // Tworzenie tokenu - tylko dla zalogowanych użytkowników
-      allow create: if isAuthenticated() && (
-        request.resource.data.eventGuestId is string &&
-        request.resource.data.eventId is string &&
-        request.resource.data.token is string &&
-        request.resource.data.isUsed == false &&
-        request.resource.data.createdAt is timestamp &&
-        (request.resource.data.expiresAt is timestamp || request.resource.data.expiresAt == null)
-      );
-      
-      // Aktualizacja tokenu - tylko zalogowany właściciel (organizator).
-      // Tokeny są wielokrotnego użytku i nie są modyfikowane przez stronę publiczną,
-      // dlatego publiczny zapis jest zablokowany.
-      allow update: if isAuthenticated();
-      
-      // Usuwanie tokenów - tylko dla zalogowanych użytkowników
-      allow delete: if isAuthenticated();
+      allow read, delete: if ownsEvent(resource.data.eventId);
+      allow create: if ownsEvent(request.resource.data.eventId)
+        && request.resource.data.eventGuestId is string
+        && get(/databases/$(database)/documents/guests/$(request.resource.data.eventGuestId)).data.eventId == request.resource.data.eventId
+        && request.resource.data.token is string
+        && request.resource.data.isUsed == false
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.expiresAt is timestamp;
     }
   }
 }

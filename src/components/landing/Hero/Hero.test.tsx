@@ -21,6 +21,15 @@ vi.mock('react-router-dom', () => ({
   ),
 }));
 
+const mockAuth: { user: { uid: string } | null; loading: boolean } = {
+  user: null,
+  loading: false,
+};
+
+vi.mock('../../../hooks/useAuth', () => ({
+  useAuth: () => mockAuth,
+}));
+
 vi.mock('../../../services/landingAnalytics', () => ({
   trackLandingCtaClick: vi.fn(),
 }));
@@ -28,6 +37,8 @@ vi.mock('../../../services/landingAnalytics', () => ({
 describe('Hero', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
+    mockAuth.user = null;
+    mockAuth.loading = false;
   });
 
   it('renders hero section with title', () => {
@@ -78,5 +89,24 @@ describe('Hero', () => {
     fireEvent.click(screen.getByRole('button', { name: /rozpocznij za darmo/i }));
 
     expect(mockNavigate).toHaveBeenCalledWith('/register?plan=starter');
+  });
+
+  it('shows dashboard CTA for signed-in users', () => {
+    mockAuth.user = { uid: 'user-1' };
+    render(<Hero />);
+
+    fireEvent.click(screen.getByRole('button', { name: /przejdź do panelu/i }));
+
+    expect(screen.queryByRole('button', { name: /rozpocznij za darmo/i })).not.toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('ignores CTA clicks while auth state is still loading', () => {
+    mockAuth.loading = true;
+    render(<Hero />);
+
+    fireEvent.click(screen.getByRole('button', { name: /rozpocznij za darmo/i }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

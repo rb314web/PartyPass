@@ -10,6 +10,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { Event } from '../../../types';
 import { getFromCache, saveToCache } from '../../../utils/geocodeCache';
 import 'leaflet/dist/leaflet.css';
+import '../../../styles/leaflet-overrides.css';
 import './EventsMap.scss';
 
 // Fix for default markers in react-leaflet
@@ -77,14 +78,9 @@ const DynamicTileLayer: React.FC<{ isDark: boolean; onMapReady?: (map: L.Map) =>
       return;
     }
 
-    // Utwórz nowy tile layer w zależności od motywu
-    const tileLayerUrl = isDark
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-    
-    const tileLayerAttribution = isDark
-      ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-      : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+    const tileLayerUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const tileLayerAttribution =
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
     // Znajdź i usuń wszystkie istniejące tile layers
     const layersToRemove: L.TileLayer[] = [];
@@ -111,6 +107,7 @@ const DynamicTileLayer: React.FC<{ isDark: boolean; onMapReady?: (map: L.Map) =>
     // Utwórz i dodaj nowy tile layer
     const newTileLayer = L.tileLayer(tileLayerUrl, {
       attribution: tileLayerAttribution,
+      className: isDark ? 'events-map__tiles--dark' : '',
       maxZoom: 19,
     });
 

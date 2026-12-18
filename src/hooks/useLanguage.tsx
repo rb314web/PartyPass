@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
+import appI18n, {
   type AppLanguage,
   changeAppLanguage,
   LANGUAGE_STORAGE_KEY,
@@ -127,7 +127,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
         const cloudLanguage = normalizeLanguage(appearance.language);
         const nextLanguage = localLanguage ?? cloudLanguage;
 
-        if (normalizeLanguage(i18n.language) !== nextLanguage) {
+        // Bieżący język czytamy w chwili wykonania (po await), a nie z domknięcia renderu.
+        if (normalizeLanguage(appI18n.language) !== nextLanguage) {
           await changeAppLanguage(nextLanguage);
           setLanguageState(nextLanguage);
         }

@@ -23,6 +23,17 @@ const SUBMIT_TIMEOUT_MS = 10_000;
 const sanitizeInput = (value: string): string =>
   value.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
+/** Jak sanitizeInput, ale zachowuje podział na linie i akapity (max. jedna pusta linia). */
+const sanitizeMultilineInput = (value: string): string =>
+  value
+    .replace(/<[^>]*>/g, '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[^\S\n]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
 const ContactSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const turnstileRequired = isTurnstileEnabled();
@@ -132,7 +143,7 @@ const ContactSection: React.FC = () => {
       const sanitizedData: ContactFormData = {
         name: sanitizeInput(formData.name),
         email: sanitizeInput(formData.email),
-        message: sanitizeInput(formData.message),
+        message: sanitizeMultilineInput(formData.message),
       };
 
       await Promise.race([
@@ -156,6 +167,11 @@ const ContactSection: React.FC = () => {
       resetTurnstile();
       const isTimeout =
         submitError instanceof Error && submitError.message === 'timeout';
+      // Po timeoucie żądanie mogło jednak dotrzeć — blokujemy natychmiastową
+      // ponowną wysyłkę, żeby nie dublować wiadomości.
+      if (isTimeout) {
+        lastSubmitAtRef.current = now;
+      }
       setError(
         t(
           isTimeout
@@ -228,6 +244,7 @@ const ContactSection: React.FC = () => {
               <input
                 type="text"
                 name="website"
+                aria-label="Website"
                 value={honeypot}
                 onChange={(e) => setHoneypot(e.target.value)}
                 className="contact-section__honeypot"
@@ -357,7 +374,7 @@ const ContactSection: React.FC = () => {
                 </p>
                 <button
                   type="submit"
-                  className="pp-btn pp-btn--outline pp-btn--lg"
+                  className="pp-btn pp-btn--primary pp-btn--lg"
                   disabled={isSubmitting || (turnstileRequired && !turnstileToken)}
                 >
                   {isSubmitting ? (

@@ -4,26 +4,26 @@ import LoadingSpinner from './LoadingSpinner';
 
 describe('LoadingSpinner', () => {
   it('renders with default props', () => {
-    const { container } = render(<LoadingSpinner />);
-    const spinner = container.firstChild;
+    render(<LoadingSpinner />);
+    const spinner = screen.getByRole('status');
     expect(spinner).toHaveClass('loading-spinner--md');
   });
 
   it('renders with small size', () => {
-    const { container } = render(<LoadingSpinner size="sm" />);
-    const spinner = container.firstChild;
+    render(<LoadingSpinner size="sm" />);
+    const spinner = screen.getByRole('status');
     expect(spinner).toHaveClass('loading-spinner--sm');
   });
 
   it('renders with large size', () => {
-    const { container } = render(<LoadingSpinner size="lg" />);
-    const spinner = container.firstChild;
+    render(<LoadingSpinner size="lg" />);
+    const spinner = screen.getByRole('status');
     expect(spinner).toHaveClass('loading-spinner--lg');
   });
 
   it('renders without crashing', () => {
-    const { container } = render(<LoadingSpinner />);
-    expect(container.firstChild).toHaveClass('loading-spinner');
+    render(<LoadingSpinner />);
+    expect(screen.getByRole('status', { name: /ładowanie/i })).toHaveClass('loading-spinner');
   });
 
   it('does not render text when not provided', () => {
@@ -35,7 +35,7 @@ describe('LoadingSpinner', () => {
 
   it('applies correct CSS classes', () => {
     render(<LoadingSpinner size="lg" />);
-    const spinner = document.querySelector('.loading-spinner');
+    const spinner = screen.getByRole('status');
     expect(spinner).toHaveClass('loading-spinner', 'loading-spinner--lg');
   });
 });

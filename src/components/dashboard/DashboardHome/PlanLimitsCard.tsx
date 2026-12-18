@@ -58,9 +58,6 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
     (isFinite(limits.events) && eventsPercentage >= 80) ||
     (isFinite(limits.guests) && guestsPercentage >= 80);
 
-  const remainingEvents = !isFinite(limits.events) ? null : limits.events - usedEvents;
-  const remainingGuests = !isFinite(limits.guests) ? null : limits.guests - usedGuests;
-
   const features = PLAN_FEATURES[planType] || [];
   const nextPlanBenefits = NEXT_PLAN_BENEFITS[planType] || [];
   const planPrice = PLAN_PRICES[planType] || PLAN_PRICES.starter;

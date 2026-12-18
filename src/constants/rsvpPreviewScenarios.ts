@@ -5,10 +5,21 @@ export const RSVP_PREVIEW_SCENARIO_KEYS = ['birthday', 'meetup', 'gala'] as cons
 
 export type RsvpPreviewScenarioKey = (typeof RSVP_PREVIEW_SCENARIO_KEYS)[number];
 
+/**
+ * Daty demo liczone względem „dziś”, żeby podgląd na landingu nigdy nie pokazywał
+ * wydarzenia, które „już się odbyło”.
+ */
+const daysFromToday = (days: number, hours: number, minutes: number): Date => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+};
+
 export const RSVP_PREVIEW_SCENARIO_DATES: Record<RsvpPreviewScenarioKey, Date> = {
-  birthday: new Date(2026, 5, 14, 20, 0),
-  meetup: new Date(2026, 5, 22, 18, 30),
-  gala: new Date(2026, 7, 2, 15, 0),
+  birthday: daysFromToday(18, 20, 0),
+  meetup: daysFromToday(26, 18, 30),
+  gala: daysFromToday(45, 15, 0),
 };
 
 export const RSVP_PREVIEW_SCENARIO_SELECTION: Record<RsvpPreviewScenarioKey, number> = {

@@ -3,6 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Calendar,
   MapPin,
+  Search,
+  AlignLeft,
+  Send,
   Users,
   ArrowLeft,
   Edit,
@@ -13,7 +16,6 @@ import {
   Clock,
   AlertTriangle,
   Settings,
-  Mail,
   Download,
   Plus,
   HelpCircle,
@@ -39,15 +41,15 @@ import LazyEventLocationMap from './EventLocationMap/LazyEventLocationMap';
 import LoadingSpinner from '../../../common/LoadingSpinner/LoadingSpinner';
 import Toast, { ToastType } from '../../../common/Toast/Toast';
 import Modal from '../../../common/Modal/Modal';
-import PageHeader from '../../../common/PageHeader/PageHeader';
 import EventStatsPanel from './EventStatsPanel';
 import {
   getGuestStatusLabel,
   getGuestStatusIcon,
-  getEventStatusColor,
   getEventStatusLabel,
 } from './eventStatusHelpers';
 import './EventDetails.scss';
+import EventArtwork from '../shared/EventArtwork';
+import './Occasion.scss';
 
 const DuplicateEventModal = lazy(
   () => import('../DuplicateEventModal/DuplicateEventModal')
@@ -71,6 +73,8 @@ const EventDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();  const [event, setEvent] = useState<Event | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
   const [eventGuests, setEventGuests] = useState<Array<EventGuest & { contact: Contact }>>([]);
   const [loading, setLoading] = useState(true);
   const [showGuestOptions, setShowGuestOptions] = useState(false);
@@ -124,9 +128,6 @@ const EventDetails: React.FC = () => {
       const counts = aggregateRsvpCountsFromGuests(guests);
       setEventGuests(guests);
       setEvent({ ...eventData, ...counts });
-      void EventGuestService.persistEventCounts(eventData.id, counts).catch(error => {
-        console.warn('Nie udało się zsynchronizować liczników wydarzenia:', error);
-      });
     },
     []
   );
@@ -334,7 +335,7 @@ const EventDetails: React.FC = () => {
   };
 
   const handleRemoveGuest = (contactId: string) => {
-    const guest = eventGuests.find(g => g.contactId === contactId);
+    const guest = eventGuests.find(g => g.contact.id === contactId);
     if (guest) {
       setGuestToDelete(guest.contact);
       setShowDeleteGuestModal(true);
@@ -346,7 +347,9 @@ const EventDetails: React.FC = () => {
 
     setIsDeletingGuest(true);
     try {
-      await EventGuestService.removeContactFromEvent(event.id, guestToDelete.id);
+      const guest = eventGuests.find(item => item.contact.id === guestToDelete.id);
+      if (!guest) throw new Error('Nie znaleziono gościa');
+      await EventGuestService.removeGuestById(event.id, guest.id);
       // Przeładuj listę gości
       await handleGuestAdded();
       setShowDeleteGuestModal(false);
@@ -561,8 +564,16 @@ const EventDetails: React.FC = () => {
     );
   }
 
+  const term = query.trim().toLocaleLowerCase('pl');
+  const visibleGuests = eventGuests.filter(guest => {
+    if (filter !== 'all' && (guest.status || 'pending') !== filter) return false;
+    const { firstName, lastName, email, phone } = guest.contact;
+    return !term || [firstName, lastName, email, phone, getPartyDisplayLabel(guest)]
+      .join(' ').toLocaleLowerCase('pl').includes(term);
+  });
+
   return (
-    <div className="event-details">
+    <div className="event-details occasion">
       {toast && (
         <Toast
           message={toast.message}
@@ -570,125 +581,73 @@ const EventDetails: React.FC = () => {
           onClose={() => setToast(null)}
         />
       )}
-      <button
-        type="button"
-        onClick={handleBack}
-        className="pp-btn pp-btn--ghost pp-btn--sm event-details__back"
-      >
-        <ArrowLeft size={18} />
-        Wróć do listy wydarzeń
-      </button>
-
-      <PageHeader
-        title={event.title}
-        subtitle={format(event.date, "EEEE, d MMMM yyyy · HH:mm", { locale: pl })}
-        icon={Calendar}
-        meta={
-          <span
-            className="event-details__status"
-            style={{ backgroundColor: getEventStatusColor(event.status) }}
-          >
-            {getEventStatusLabel(event.status)}
-          </span>
-        }
-        className="event-details__page-header"
-        actions={
-          <div className="event-details__actions">
-            <button type="button" onClick={handleEdit} className="pp-btn pp-btn--outline event-details__action">
-              <Edit size={20} />
-              Edytuj
-            </button>
-            <button type="button" onClick={handleDuplicate} className="pp-btn pp-btn--outline event-details__action">
-              <Copy size={20} />
-              Duplikuj
-            </button>
-            <button type="button" onClick={handleDelete} className="pp-btn pp-btn--danger event-details__action">
-              <Trash2 size={20} />
-              Usuń
-            </button>
-          </div>
-        }
-      />
-
-      {/* Główne informacje */}
-      <div className="event-details__main">
-        <div className="event-details__meta">
-          <div className="event-details__meta-item">
-            <Calendar size={20} />
-            <div className="event-details__meta-content">
-              <span className="event-details__meta-label">Data</span>
-              <span className="event-details__meta-value">{format(event.date, 'EEEE, d MMMM yyyy', { locale: pl })}</span>
-            </div>
-          </div>
-          <div className="event-details__meta-item">
-            <Clock size={20} />
-            <div className="event-details__meta-content">
-              <span className="event-details__meta-label">Godzina</span>
-              <span className="event-details__meta-value">{format(event.date, 'HH:mm')}</span>
-            </div>
-          </div>
-          <div className="event-details__meta-item">
-            <MapPin size={20} />
-            <div className="event-details__meta-content">
-              <span className="event-details__meta-label">Lokalizacja</span>
-              <span className="event-details__meta-value">{event.location}</span>
-            </div>
-          </div>
-          <div className="event-details__meta-item">
-            <Users size={20} />
-            <div className="event-details__meta-content">
-              <span className="event-details__meta-label">Goście</span>
-              <span className="event-details__meta-value">{guestStats.guestCount} / {event.maxGuests}</span>
-            </div>
-          </div>
-          <div className="event-details__meta-item">
-            <Clock size={20} />
-            <div className="event-details__meta-content">
-              <span className="event-details__meta-label">Termin RSVP</span>
-              <span className="event-details__meta-value">
-                {event.rsvpDeadline
-                  ? format(new Date(event.rsvpDeadline), "d MMMM yyyy, HH:mm", { locale: pl })
-                  : 'Do dnia wydarzenia'}
-              </span>
-            </div>
-          </div>
+      <div className="occasion-tools">
+        <button type="button" onClick={handleBack}><ArrowLeft />Wydarzenia</button>
+        <div>
+          <button type="button" onClick={handleEdit}><Edit />Edytuj</button>
+          <button type="button" onClick={handleDuplicate}><Copy />Duplikuj</button>
+          <button type="button" onClick={handleDelete} aria-label="Usuń wydarzenie" title="Usuń wydarzenie"><Trash2 /></button>
         </div>
       </div>
-
-      {/* Grid Layout: Opis + Lokalizacja oraz Statystyki */}
-      <div className="event-details__content-grid">
-        {/* Lewa kolumna: Opis i Mapa */}
-        <div className="event-details__content-column">
-          {/* Opis i Mapa w jednej karcie */}
-          <div className="event-details__info-card">
-            {/* Opis */}
-            <div className="event-details__description">
-              <h2>Opis wydarzenia</h2>
-              <p>{event.description}</p>
-            </div>
-
-            {/* Mapa lokalizacji */}
-            <div className="event-details__location-section">
-              <LazyEventLocationMap location={event.location} />
-            </div>
+      <header className="occasion-banner">
+        <time className="occasion-date" dateTime={new Date(event.date).toISOString()} aria-hidden="true">
+          <span>{format(event.date, 'LLL', { locale: pl })}</span>
+          <strong>{format(event.date, 'dd')}</strong>
+          <span>{format(event.date, 'yyyy')}</span>
+        </time>
+        <div className="occasion-heading">
+          <div className="occasion-status">
+            <span data-state={event.status}>{getEventStatusLabel(event.status)}</span>
+            {timeUntilEvent && !timeUntilEvent.isPast && event.status === 'active' && (
+              <span>Za {timeUntilEvent.days > 0 && `${timeUntilEvent.days} dni `}
+                {timeUntilEvent.hours} godz. {timeUntilEvent.minutes} min</span>
+            )}
+          </div>
+          <h1>{event.title}</h1>
+          <div className="occasion-when">
+            <span><Calendar />{format(event.date, 'EEEE, d MMMM yyyy', { locale: pl })}</span>
+            <span><Clock />{format(event.date, 'HH:mm')}</span>
+            <span><MapPin />{event.location}</span>
           </div>
         </div>
+        <button type="button" className="occasion-invite" onClick={() => setShowInvitationManager(true)}>
+          <Send size={17} />Wyślij zaproszenia
+        </button>
+      </header>
 
-        {/* Prawa kolumna: Statystyki gości */}
-        <div className="event-details__content-column">
-          <EventStatsPanel
-            maxGuests={event.maxGuests}
-            stats={guestStats}
-            expectedAttendance={expectedAttendance}
-            invitationCount={eventGuests.length}
-            timeUntilEvent={timeUntilEvent}
-          />
-        </div>
+      <div className="occasion-overview">
+        <section className="occasion-panel occasion-info">
+          <h2><AlignLeft size={18} />O wydarzeniu</h2>
+          <EventArtwork event={event} className="occasion-cover" />
+          <p>{event.description?.trim() || 'Brak opisu wydarzenia.'}</p>
+          <div className="occasion-deadline">
+            <Clock size={18} />
+            <div>Termin RSVP<strong>{event.rsvpDeadline
+              ? format(new Date(event.rsvpDeadline), 'd MMMM yyyy, HH:mm', { locale: pl })
+              : 'Do dnia wydarzenia'}</strong></div>
+          </div>
+        </section>
+        <section className="occasion-panel occasion-map">
+          <h2><MapPin size={18} />Lokalizacja</h2>
+          <LazyEventLocationMap location={event.location} />
+        </section>
+
+        <EventStatsPanel
+          maxGuests={event.maxGuests}
+          stats={guestStats}
+          expectedAttendance={expectedAttendance}
+          invitationCount={eventGuests.length}
+          filter={filter}
+          onFilter={next => {
+            setFilter(next);
+            setQuery('');
+          }}
+        />
       </div>
-
-      {/* Lista gości */}
+      <div className="occasion-workspace">
       <div className="event-details__guests">
-        <div className="event-details__section-header">          <h2>Lista gości</h2>
+        <div className="event-details__section-header">
+          <h2><Users size={18} />Lista gości <small>{eventGuests.length}</small></h2>
           <div className="event-details__guest-actions">
             <button
               type="button"
@@ -698,25 +657,6 @@ const EventDetails: React.FC = () => {
             >
               <Download size={20} />
               Pobierz listę
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowInvitationManager(true)}
-              className="pp-btn pp-btn--outline event-details__invitations-btn"
-            >
-              <Mail size={20} />
-              Zaproszenia i przypomnienia
-              {eventGuests.filter(
-                g => g.status === 'pending' || g.status === 'maybe'
-              ).length > 0 && (
-                <span className="event-details__invitations-badge">
-                  {
-                    eventGuests.filter(
-                      g => g.status === 'pending' || g.status === 'maybe'
-                    ).length
-                  }
-                </span>
-              )}
             </button>
             <button type="button" onClick={handleAddGuests} className="pp-btn pp-btn--primary">
               <Plus size={20} />
@@ -739,7 +679,19 @@ const EventDetails: React.FC = () => {
 
         {eventGuests.length > 0 ? (
           <div className="event-details__guests-list">
-            {eventGuests.map((eventGuest) => {
+            <div className="occasion-search">
+              <label><Search size={17} /><input type="search" aria-label="Szukaj gościa"
+                placeholder="Szukaj gościa…" value={query} onChange={e => setQuery(e.target.value)} /></label>
+              <select aria-label="Filtruj według statusu" value={filter} onChange={e => setFilter(e.target.value)}>
+                <option value="all">Wszystkie statusy</option>
+                <option value="accepted">Potwierdzeni</option>
+                <option value="pending">Oczekujący</option>
+                <option value="maybe">Niezdecydowani</option>
+                <option value="declined">Odmówili</option>
+              </select>
+            </div>
+            {!visibleGuests.length && <p role="status">Brak gości spełniających te kryteria.</p>}
+            {visibleGuests.map((eventGuest) => {
               const isPartyGuest = isMultiSeatInvitation(eventGuest);
               const displayName =
                 getPartyDisplayLabel(eventGuest) ||
@@ -751,6 +703,9 @@ const EventDetails: React.FC = () => {
                 className="event-details__guest"
               >
                 <div className="event-details__guest-info">
+                  <span className="occasion-avatar" aria-hidden="true">
+                    {displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
+                  </span>
                   <div className="event-details__guest-name">
                     {displayName}
                   </div>
@@ -875,17 +830,16 @@ const EventDetails: React.FC = () => {
         )}
       </div>
 
-      {/* Ustawienia wydarzenia */}
       <div className="event-details__settings">
         <div className="event-details__section-header">
-          <h2>Ustawienia wydarzenia</h2>
+          <h2><Settings size={18} />Dodatkowe informacje</h2>
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
             className="pp-btn pp-btn--outline"
           >
             <Settings size={20} />
-            Zarządzaj ustawieniami
+            Zmień ustawienia
           </button>
         </div>
 
@@ -895,7 +849,7 @@ const EventDetails: React.FC = () => {
             <p>{event.dresscode || 'Nie określono'}</p>
           </div>
           <div className="event-details__setting">
-            <h4>Dodatkowe informacje</h4>
+            <h4>Uwagi</h4>
             <p>{event.additionalInfo || 'Brak dodatkowych informacji'}</p>
           </div>
         </div>
@@ -963,7 +917,10 @@ const EventDetails: React.FC = () => {
             </form>
           </Modal>
         )}
-      </div>      {/* Modal duplikowania wydarzenia */}
+      </div>
+
+      </div>
+      {/* Modal duplikowania wydarzenia */}
       {event && showDuplicateModal && (
         <Suspense fallback={null}>
           <DuplicateEventModal

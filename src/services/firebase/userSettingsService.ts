@@ -1,6 +1,5 @@
 // services/firebase/userSettingsService.ts
-import { db } from '../../config/firebase';
-import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import { safeStorage } from '../../utils/safeStorage';
 
 export interface UserNotificationSettings {
   email: {
@@ -59,6 +58,18 @@ export interface UserAppearanceSettings {
   highContrast: boolean;
 }
 
+/**
+ * Serwis jest w paczce startowej (LanguageProvider) — Firestore ładujemy dopiero
+ * przy pierwszym odczycie/zapisie (tylko dla zalogowanych).
+ */
+const loadFirestore = async () => {
+  const [firestore, { db }] = await Promise.all([
+    import('firebase/firestore'),
+    import('../../config/firestore'),
+  ]);
+  return { ...firestore, db };
+};
+
 export class UserSettingsService {
   private static readonly COLLECTION = 'userSettings';
 
@@ -101,11 +112,11 @@ export class UserSettingsService {
 
   static getDefaultAppearanceSettings(): UserAppearanceSettings {
     const accentColor =
-      (localStorage.getItem('accentColor') as AccentColorId | null) || 'blue';
+      (safeStorage.getItem('accentColor') as AccentColorId | null) || 'blue';
 
     return {
       accentColor,
-      customColor: localStorage.getItem('customAccentColor') || '#5b7fd4',
+      customColor: safeStorage.getItem('customAccentColor') || '#5b7fd4',
       language: 'pl',
       dateFormat: 'DD/MM/YYYY',
       timeFormat: '24h',
@@ -145,6 +156,7 @@ export class UserSettingsService {
     userId: string
   ): Promise<UserNotificationSettings> {
     try {
+      const { doc, getDoc, db } = await loadFirestore();
       const docRef = doc(db, this.COLLECTION, userId);
       const docSnap = await getDoc(docRef);
 
@@ -169,6 +181,7 @@ export class UserSettingsService {
     userId: string
   ): Promise<UserAppearanceSettings> {
     try {
+      const { doc, getDoc, db } = await loadFirestore();
       const docRef = doc(db, this.COLLECTION, userId);
       const docSnap = await getDoc(docRef);
 
@@ -194,6 +207,7 @@ export class UserSettingsService {
     settings: UserNotificationSettings
   ): Promise<void> {
     try {
+      const { doc, setDoc, Timestamp, db } = await loadFirestore();
       const docRef = doc(db, this.COLLECTION, userId);
       await setDoc(
         docRef,
@@ -218,6 +232,7 @@ export class UserSettingsService {
     settings: UserAppearanceSettings
   ): Promise<void> {
     try {
+      const { doc, setDoc, Timestamp, db } = await loadFirestore();
       const docRef = doc(db, this.COLLECTION, userId);
       await setDoc(
         docRef,
@@ -229,11 +244,11 @@ export class UserSettingsService {
         { merge: true }
       );
 
-      localStorage.setItem('accentColor', settings.accentColor);
+      safeStorage.setItem('accentColor', settings.accentColor);
       if (settings.accentColor === 'custom') {
-        localStorage.setItem('customAccentColor', settings.customColor);
+        safeStorage.setItem('customAccentColor', settings.customColor);
       } else {
-        localStorage.removeItem('customAccentColor');
+        safeStorage.removeItem('customAccentColor');
       }
     } catch (error) {
       console.error('Error saving appearance settings:', error);

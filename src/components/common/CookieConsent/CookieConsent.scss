@@ -1,4 +1,11 @@
 .cookie-consent {
+  // Baner jest poza `.landing` (cała aplikacja), więc nie widzi tokenów `--l-*` —
+  // ma własne. Przycisk: biały tekst na ciemnym niebieskim (oba motywy).
+  // Link: w ciemnym motywie jaśniejszy, żeby mieć kontrast ≥ 4.5:1 na ciemnym tle.
+  --cookie-accent: #1d4ed8;
+  --cookie-link: #1d4ed8;
+  --cookie-link-hover: #1e3a8a;
+
   position: fixed;
   inset: auto 0 0;
   z-index: 10000;
@@ -16,7 +23,7 @@
     gap: 1rem 1.5rem;
     padding: 1rem 1.25rem;
     border-radius: 1rem;
-    border: 1px solid color-mix(in srgb, var(--l-accent, #1d4ed8) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cookie-link) 18%, transparent);
     background: color-mix(in srgb, var(--bg-primary, #fff) 92%, transparent);
     backdrop-filter: blur(12px);
     box-shadow:
@@ -44,12 +51,12 @@
   }
 
   &__link {
-    color: var(--l-accent, #1d4ed8);
+    color: var(--cookie-link);
     text-decoration: underline;
     text-underline-offset: 2px;
 
     &:hover {
-      color: color-mix(in srgb, var(--l-accent, #1d4ed8) 80%, #000);
+      color: var(--cookie-link-hover);
     }
   }
 
@@ -70,11 +77,11 @@
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 
     &--primary {
-      background: var(--l-accent, #1d4ed8);
+      background: var(--cookie-accent);
       color: #fff;
 
       &:hover {
-        background: color-mix(in srgb, var(--l-accent, #1d4ed8) 88%, #000);
+        background: color-mix(in srgb, var(--cookie-accent) 88%, #000);
       }
     }
 
@@ -98,4 +105,10 @@
       flex: 1 1 auto;
     }
   }
+}
+
+.dark .cookie-consent {
+  --cookie-accent: var(--btn-primary-bg);
+  --cookie-link: var(--night-accent);
+  --cookie-link-hover: #ded8ff;
 }

@@ -5,7 +5,6 @@ import {
   addDoc,
   getDoc,
   getDocs,
-  updateDoc,
   query,
   where,
   Timestamp,
@@ -14,7 +13,8 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { resolveRsvpDeadlineFromDates } from '../../utils/rsvpEventHelpers';
-import { db, getFirebaseFunctions } from '../../config/firebase';
+import { getFirebaseFunctions } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import {
   EventGuest,
   Contact,
@@ -29,14 +29,19 @@ import {
 import { COLLECTIONS } from '../../types/firebase';
 import { EventGuestService } from './eventGuestService';
 import { InvitationService } from './invitationService';
-import { isRSVPTokenActive, parseFirestoreDate } from '../../utils/rsvpTokenUtils';
-import { buildRsvpUpdatePayload } from '../../utils/partyInvitationUtils';
+import {
+  isRSVPTokenActive,
+  parseFirestoreDate,
+} from '../../utils/rsvpTokenUtils';
+
 import QRCode from 'qrcode';
 
 export class NewRSVPService {
   private static readonly RSVP_TOKENS_COLLECTION = 'rsvpTokens';
   private static readonly BASE_URL =
-    process.env.REACT_APP_BASE_URL || 'http://localhost:3000';
+    process.env.REACT_APP_BASE_URL ||
+    globalThis.location?.origin ||
+    'http://localhost:3000';
 
   /**
    * Generuje unikalny token RSVP dla EventGuest
@@ -97,23 +102,52 @@ export class NewRSVPService {
   /**
    * Pobiera token RSVP po tokenie
    */
+  private static async readInvitation(token: string) {
+    type Preview = {
+      meta: {
+        id: string;
+        eventGuestId: string;
+        eventId: string;
+        token: string;
+        createdAt: number;
+        isUsed: boolean;
+        expiresAt: number | null;
+      };
+      guest:
+        | (Omit<
+            EventGuest,
+            | 'id'
+            | 'eventId'
+            | 'invitedAt'
+            | 'respondedAt'
+            | 'createdAt'
+            | 'updatedAt'
+          > & {
+            invitedAt?: number;
+            respondedAt?: number;
+            createdAt?: number;
+            updatedAt?: number;
+          })
+        | null;
+    };
+    const read = httpsCallable<{ token: string }, Preview | null>(
+      await getFirebaseFunctions(),
+      'readInvitation'
+    );
+    const { data } = await read({ token });
+    if (!data) return null;
+    const rsvpToken: RSVPToken = {
+      ...data.meta,
+      createdAt: new Date(data.meta.createdAt),
+      expiresAt: data.meta.expiresAt
+        ? new Date(data.meta.expiresAt)
+        : undefined,
+    };
+    return { rsvpToken, guest: data.guest };
+  }
+
   static async getRSVPToken(token: string): Promise<RSVPToken | null> {
-    try {
-      const tokenQuery = query(
-        collection(db, this.RSVP_TOKENS_COLLECTION),
-        where('token', '==', token)
-      );
-
-      const snapshot = await getDocs(tokenQuery);
-
-      if (snapshot.empty) {
-        return null;
-      }
-
-      return this.mapTokenDocument(snapshot.docs[0]);
-    } catch (error: any) {
-      throw new Error(`Błąd podczas pobierania tokenu RSVP: ${error.message}`);
-    }
+    return (await this.readInvitation(token))?.rsvpToken ?? null;
   }
 
   /**
@@ -158,7 +192,10 @@ export class NewRSVPService {
         : !isRSVPTokenActive(rsvpToken);
 
       if (deadlinePassed) {
-        return { valid: false, reason: 'Termin na przesłanie odpowiedzi minął' };
+        return {
+          valid: false,
+          reason: 'Termin na przesłanie odpowiedzi minął',
+        };
       }
 
       return { valid: true };
@@ -171,65 +208,14 @@ export class NewRSVPService {
    * Pobiera dane gościa i wydarzenia na podstawie tokenu
    */
   static async getRSVPData(token: string): Promise<{
-    eventGuest: EventGuest & { contact: Contact };
+    eventGuest: (EventGuest & { contact: Contact }) | null;
     event: Event;
     rsvpToken: RSVPToken;
   } | null> {
     try {
-      const rsvpToken = await this.getRSVPToken(token);
-
-      if (!rsvpToken) {
-        return null;
-      }
-
-      // Pobierz dane EventGuest
-      const eventGuestRef = doc(db, COLLECTIONS.GUESTS, rsvpToken.eventGuestId);
-      const eventGuestDoc = await getDoc(eventGuestRef);
-
-      if (!eventGuestDoc.exists()) {
-        throw new Error('Gość wydarzenia nie istnieje');
-      }
-
-      const eventGuestData = eventGuestDoc.data();
-
-      // Pobierz dane Contact (jeśli istnieje)
-      let contactData: any = null;
-      if (eventGuestData.contactId) {
-      const contactRef = doc(db, 'contacts', eventGuestData.contactId);
-      const contactDoc = await getDoc(contactRef);
-
-        if (contactDoc.exists()) {
-          contactData = contactDoc.data();
-        }
-      }
-
-      // Jeśli brak kontaktu (osoba towarzysząca), użyj legacy fields
-      const contact: Contact = contactData
-        ? {
-            id: contactData.id || eventGuestData.contactId,
-            userId: contactData.userId,
-            firstName: contactData.firstName || '',
-            lastName: contactData.lastName || '',
-            email: contactData.email || '',
-            phone: contactData.phone || '',
-            dietaryRestrictions: contactData.dietaryRestrictions || '',
-            notes: contactData.notes || '',
-            createdAt: contactData.createdAt?.toDate() || new Date(),
-            updatedAt: contactData.updatedAt?.toDate(),
-          }
-        : {
-            id: '',
-            userId: '',
-            firstName: eventGuestData.firstName || '',
-            lastName: eventGuestData.lastName || '',
-            email: eventGuestData.email || '',
-            phone: eventGuestData.phone || '',
-            dietaryRestrictions: eventGuestData.dietaryRestrictions || '',
-            notes: '',
-            createdAt: eventGuestData.createdAt?.toDate() || new Date(),
-            updatedAt: eventGuestData.updatedAt?.toDate(),
-          };
-
+      const preview = await this.readInvitation(token);
+      if (!preview) return null;
+      const { rsvpToken, guest } = preview;
       // Pobierz dane Event
       const eventRef = doc(db, COLLECTIONS.EVENTS, rsvpToken.eventId);
       const eventDoc = await getDoc(eventRef);
@@ -239,32 +225,6 @@ export class NewRSVPService {
       }
 
       const eventData = eventDoc.data();
-
-      const eventGuest = {
-        id: eventGuestDoc.id,
-        eventId: eventGuestData.eventId,
-        contactId: eventGuestData.contactId,
-        status: eventGuestData.status,
-        invitedAt: eventGuestData.invitedAt.toDate(),
-        respondedAt: eventGuestData.respondedAt?.toDate(),
-        invitationKind: eventGuestData.invitationKind,
-        invitedSeatCount: eventGuestData.invitedSeatCount,
-        partyMembers: eventGuestData.partyMembers,
-        attendingMemberIds: eventGuestData.attendingMemberIds,
-        attendingCount: eventGuestData.attendingCount,
-        plusOneType: eventGuestData.plusOneType || 'none',
-        plusOneDetails: eventGuestData.plusOneDetails,
-        rsvpToken: token,
-        eventSpecificNotes: eventGuestData.eventSpecificNotes || '',
-        createdAt: eventGuestData.createdAt.toDate(),
-        updatedAt: eventGuestData.updatedAt?.toDate(),
-        firstName: contact.firstName,
-        lastName: contact.lastName,
-        email: contact.email,
-        phone: contact.phone,
-        dietaryRestrictions: contact.dietaryRestrictions,
-        notes: contact.notes,
-      };
 
       const event: Event = {
         id: eventDoc.id,
@@ -294,30 +254,48 @@ export class NewRSVPService {
         updatedAt: eventData.updatedAt?.toDate(),
       };
 
+      if (!guest) return { eventGuest: null, event, rsvpToken };
+      const createdAt = new Date(guest.createdAt ?? 0);
+      const contact: Contact = {
+        id: '',
+        userId: '',
+        firstName: guest.firstName,
+        lastName: guest.lastName,
+        email: guest.email,
+        phone: guest.phone,
+        dietaryRestrictions: guest.dietaryRestrictions,
+        createdAt,
+      };
+      const eventGuest = {
+        ...guest,
+        id: rsvpToken.eventGuestId,
+        eventId: rsvpToken.eventId,
+        contact,
+        createdAt,
+        invitedAt: new Date(guest.invitedAt ?? createdAt.getTime()),
+        respondedAt: guest.respondedAt
+          ? new Date(guest.respondedAt)
+          : undefined,
+        updatedAt: guest.updatedAt ? new Date(guest.updatedAt) : undefined,
+        rsvpToken: token,
+      };
       return {
         eventGuest: eventGuest as EventGuest & { contact: Contact },
         event,
         rsvpToken,
       };
     } catch (error: any) {
-      throw new Error(
-        `Błąd podczas pobierania danych RSVP: ${error.message}`
-      );
+      throw new Error(`Błąd podczas pobierania danych RSVP: ${error.message}`);
     }
   }
 
   /**
-   * Przetwarza odpowiedź RSVP (Cloud Function, z fallbackiem zapisu w Firestore).
+   * Przetwarza odpowiedź RSVP przez Cloud Functions.
    */
   static async processRSVPResponse(
     token: string,
     response: RSVPResponse
   ): Promise<void> {
-    const validation = await this.validateRSVPToken(token);
-    if (!validation.valid) {
-      throw new Error(validation.reason || 'Token jest nieważny');
-    }
-
     try {
       const functions = await getFirebaseFunctions();
       const callable = httpsCallable<
@@ -327,27 +305,8 @@ export class NewRSVPService {
 
       await callable({ token, response });
     } catch (error: unknown) {
-      if (this.shouldFallbackToLocalRsvp(error)) {
-        console.warn(
-          'Cloud Function processRSVPResponse niedostępna — zapis lokalny RSVP'
-        );
-        await this.processRSVPResponseLocally(token, response);
-        return;
-      }
       throw new Error(this.formatRsvpError(error));
     }
-  }
-
-  private static shouldFallbackToLocalRsvp(error: unknown): boolean {
-    const code = (error as { code?: string })?.code ?? '';
-    const normalized = code.replace(/^functions\//, '');
-    return [
-      'internal',
-      'not-found',
-      'unavailable',
-      'deadline-exceeded',
-      'unknown',
-    ].includes(normalized);
   }
 
   private static formatRsvpError(error: unknown): string {
@@ -355,7 +314,11 @@ export class NewRSVPService {
     const code = err?.code?.replace(/^functions\//, '') ?? '';
     const message = (err?.message ?? '').trim();
 
-    if (message && message !== 'internal' && !message.startsWith('FirebaseError')) {
+    if (
+      message &&
+      message !== 'internal' &&
+      !message.startsWith('FirebaseError')
+    ) {
       return message.includes('Błąd podczas przetwarzania')
         ? message
         : `Błąd podczas przetwarzania odpowiedzi RSVP: ${message}`;
@@ -378,85 +341,6 @@ export class NewRSVPService {
   }
 
   /**
-   * Zapis odpowiedzi RSVP bez Cloud Function (wymaga reguł Firestore dla gości).
-   */
-  private static async processRSVPResponseLocally(
-    token: string,
-    response: RSVPResponse
-  ): Promise<void> {
-    const rsvpToken = await this.getRSVPToken(token);
-    if (!rsvpToken) {
-      throw new Error('Token nie istnieje');
-    }
-
-    const deadline = await this.getEventDeadline(rsvpToken.eventId);
-    const deadlinePassed = deadline
-      ? deadline.getTime() < Date.now()
-      : !isRSVPTokenActive(rsvpToken);
-
-    if (deadlinePassed) {
-      throw new Error('Termin na przesłanie odpowiedzi minął');
-    }
-
-    const eventGuestRef = doc(db, COLLECTIONS.GUESTS, rsvpToken.eventGuestId);
-    const eventGuestSnap = await getDoc(eventGuestRef);
-
-    if (!eventGuestSnap.exists()) {
-      throw new Error('Gość wydarzenia nie istnieje');
-    }
-
-    const eventGuestData = eventGuestSnap.data();
-    if (eventGuestData.eventId !== rsvpToken.eventId) {
-      throw new Error('Token nie pasuje do gościa wydarzenia');
-    }
-
-    const eventRef = doc(db, COLLECTIONS.EVENTS, rsvpToken.eventId);
-    const eventSnap = await getDoc(eventRef);
-    const allowPlusOne = Boolean(eventSnap.data()?.allowPlusOne);
-
-    const { guestUpdate, beforeState, afterState } = buildRsvpUpdatePayload(
-      eventGuestData as unknown as EventGuest,
-      response,
-      allowPlusOne
-    );
-
-    const firestoreUpdate = {
-      ...guestUpdate,
-      updatedAt: Timestamp.now(),
-      respondedAt: Timestamp.now(),
-    };
-
-    await EventGuestService.applyRsvpResponseToGuest(
-      rsvpToken.eventGuestId,
-      rsvpToken.eventId,
-      eventGuestData,
-      firestoreUpdate,
-      beforeState,
-      afterState
-    );
-  }
-
-  private static resolvePlusOneType(
-    response: RSVPResponse
-  ): 'none' | 'withoutDetails' | 'withDetails' {
-    if (response.status !== 'accepted') {
-      return 'none';
-    }
-    if (response.plusOneType) {
-      return response.plusOneType;
-    }
-    if (!response.plusOne) {
-      return 'none';
-    }
-    const details = response.plusOneDetails;
-    const hasDetails =
-      Boolean(details?.firstName?.trim()) ||
-      Boolean(details?.lastName?.trim()) ||
-      Boolean(details?.dietaryRestrictions?.trim());
-    return hasDetails ? 'withDetails' : 'withoutDetails';
-  }
-
-  /**
    * Generuje link RSVP
    */
   static generateRSVPUrl(token: string): string {
@@ -468,7 +352,7 @@ export class NewRSVPService {
    */
   static async generateQRCode(token: string): Promise<string> {
     try {
-    const url = this.generateRSVPUrl(token);
+      const url = this.generateRSVPUrl(token);
       const qrCodeDataUrl = await QRCode.toDataURL(url, {
         width: 300,
         margin: 2,
@@ -491,7 +375,10 @@ export class NewRSVPService {
     eventId: string
   ): Promise<{ rsvpUrl: string; qrCode: string; token: string }> {
     try {
-      let rsvpToken = await this.getActiveRSVPTokenForEventGuest(eventGuestId);
+      let rsvpToken = await this.getActiveRSVPTokenForEventGuest(
+        eventGuestId,
+        eventId
+      );
 
       if (!rsvpToken) {
         rsvpToken = await this.generateRSVPToken(eventGuestId, eventId);
@@ -506,9 +393,7 @@ export class NewRSVPService {
         token: rsvpToken.token,
       };
     } catch (error: any) {
-      throw new Error(
-        `Błąd podczas generowania linku RSVP: ${error.message}`
-      );
+      throw new Error(`Błąd podczas generowania linku RSVP: ${error.message}`);
     }
   }
 
@@ -524,7 +409,10 @@ export class NewRSVPService {
       const invitations: GuestInvitation[] = [];
 
       for (const eventGuest of eventGuests) {
-        let rsvpToken = await this.getActiveRSVPTokenForEventGuest(eventGuest.id);
+        let rsvpToken = await this.getActiveRSVPTokenForEventGuest(
+          eventGuest.id,
+          eventId
+        );
 
         if (!rsvpToken) {
           rsvpToken = await this.generateRSVPToken(eventGuest.id, eventId);
@@ -557,15 +445,18 @@ export class NewRSVPService {
    * Najnowszy aktywny token RSVP dla gościa (nie wygasły, nie użyte)
    */
   private static async getActiveRSVPTokenForEventGuest(
-    eventGuestId: string
+    eventGuestId: string,
+    eventId: string
   ): Promise<RSVPToken | null> {
     try {
       const byEventGuestId = query(
         collection(db, this.RSVP_TOKENS_COLLECTION),
+        where('eventId', '==', eventId),
         where('eventGuestId', '==', eventGuestId)
       );
       const byGuestId = query(
         collection(db, this.RSVP_TOKENS_COLLECTION),
+        where('eventId', '==', eventId),
         where('guestId', '==', eventGuestId)
       );
 
@@ -616,9 +507,7 @@ export class NewRSVPService {
    * Generuje unikalny token
    */
   private static generateUniqueToken(): string {
-    const timestamp = Date.now().toString(36);
-    const randomString = Math.random().toString(36).substring(2, 15);
-    return `${timestamp}-${randomString}`;
+    return crypto.randomUUID();
   }
 
   /**

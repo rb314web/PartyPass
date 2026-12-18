@@ -185,10 +185,6 @@ function generateMockEvents(userId) {
 
 async function seedEvents() {
   try {
-    // Get current user from auth
-    const auth = admin.auth();
-    console.log('🔍 Fetching auth user...');
-
     // If you have a specific user UID, use it directly
     // For demo purposes, we'll create a test user or use an existing one
     const userId = process.argv[2] || 'demo-user-123';

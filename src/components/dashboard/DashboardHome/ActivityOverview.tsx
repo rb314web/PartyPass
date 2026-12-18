@@ -4,12 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   XCircle,
-  Clock,
-  MapPin,
-  Users,
   ArrowRight,
   MessageSquare,
-  CalendarDays,
 } from 'lucide-react';
 import './ActivityOverview.scss';
 
@@ -42,30 +38,6 @@ const ActivityOverview: React.FC<ActivityOverviewProps> = ({
   isLoadingNextEvent = false,
 }) => {
   const navigate = useNavigate();
-
-  const formatEventDate = (date: Date | string) => {
-    const eventDate = new Date(date);
-    const now = new Date();
-    const diffTime = eventDate.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'Dzisiaj';
-    if (diffDays === 1) return 'Jutro';
-    if (diffDays <= 7) return `Za ${diffDays} dni`;
-
-    return eventDate.toLocaleDateString('pl-PL', {
-      day: 'numeric',
-      month: 'short',
-      year: eventDate.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
-    });
-  };
-
-  const formatEventTime = (date: Date | string) => {
-    return new Date(date).toLocaleTimeString('pl-PL', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const formatResponseTime = (timestamp: string | Date) => {
     return new Date(timestamp).toLocaleDateString('pl-PL', {

@@ -3,7 +3,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Palette, Globe, Type, Check, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
-import { changeAppLanguage, LANGUAGE_STORAGE_KEY, normalizeLanguage } from '../../../../i18n';
+import appI18n, {
+  changeAppLanguage,
+  LANGUAGE_STORAGE_KEY,
+  normalizeLanguage,
+} from '../../../../i18n';
 import {
   UserSettingsService,
   UserAppearanceSettings,
@@ -12,6 +16,7 @@ import {
 import AccentColorSection from './AccentColorSection';
 import PageHeader from '../../../common/PageHeader/PageHeader';
 import './AppearanceSettings.scss';
+import { safeStorage } from '../../../../utils/safeStorage';
 
 // Kolory akcentu z wartościami CSS - stonowane odcienie
 const accentColors = [
@@ -67,7 +72,7 @@ const accentColors = [
 ];
 
 const AppearanceSettings: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [settings, setSettings] = useState<UserAppearanceSettings>(
     UserSettingsService.getDefaultAppearanceSettings()
@@ -92,8 +97,8 @@ const AppearanceSettings: React.FC = () => {
     root.style.setProperty('--color-primary-dark', dark);
     root.style.setProperty('--primary-dark', dark);
 
-    localStorage.setItem('customAccentColor', hexColor);
-    localStorage.setItem('accentColor', 'custom');
+    safeStorage.setItem('customAccentColor', hexColor);
+    safeStorage.setItem('accentColor', 'custom');
   }, []);
 
   const applyAccentColor = useCallback((colorId: string) => {
@@ -107,8 +112,8 @@ const AppearanceSettings: React.FC = () => {
       root.style.setProperty('--color-primary-dark', color.dark);
       root.style.setProperty('--primary-dark', color.dark);
 
-      localStorage.setItem('accentColor', colorId);
-      localStorage.removeItem('customAccentColor');
+      safeStorage.setItem('accentColor', colorId);
+      safeStorage.removeItem('customAccentColor');
     }
   }, []);
 
@@ -140,7 +145,7 @@ const AppearanceSettings: React.FC = () => {
 
       try {
         const saved = await UserSettingsService.getAppearanceSettings(user.id);
-        const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+        const stored = safeStorage.getItem(LANGUAGE_STORAGE_KEY);
         const normalizedLanguage = stored
           ? normalizeLanguage(stored)
           : normalizeLanguage(saved.language);
@@ -149,7 +154,8 @@ const AppearanceSettings: React.FC = () => {
           language: normalizedLanguage,
         });
 
-        if (normalizeLanguage(i18n.language) !== normalizedLanguage) {
+        // Bieżący język czytamy w chwili wykonania (po await), a nie z domknięcia renderu.
+        if (normalizeLanguage(appI18n.language) !== normalizedLanguage) {
           await changeAppLanguage(normalizedLanguage);
         }
       } catch (error) {

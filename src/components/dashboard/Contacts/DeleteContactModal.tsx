@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Contact } from '../../../types';
 import Modal from '../../common/Modal/Modal';
+import './ContactDialogs.scss';
 import './DeleteContactModal.scss';
 
 interface DeleteContactModalProps {
@@ -10,6 +11,9 @@ interface DeleteContactModalProps {
   onClose: () => void;
   onConfirm: () => void;
   isDeleting?: boolean;
+  pending: boolean;
+  eventCount: number;
+  error?: string | null;
 }
 
 const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
@@ -18,7 +22,19 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
   onClose,
   onConfirm,
   isDeleting = false,
+  pending,
+  eventCount,
+  error,
 }) => {
+  const [seconds, setSeconds] = React.useState(5);
+  React.useEffect(() => {
+    if (!pending) {
+      setSeconds(5);
+      return;
+    }
+    const timer = setInterval(() => setSeconds(s => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [pending]);
   if (!contact) return null;
 
   return (
@@ -38,16 +54,18 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
             onClick={onClose}
             disabled={isDeleting}
           >
-            Anuluj
+            {pending ? 'Cofnij' : 'Anuluj'}
           </button>
-          <button
-            type="button"
-            className="pp-btn pp-btn--danger"
-            onClick={onConfirm}
-            disabled={isDeleting}
-          >
-            {isDeleting ? 'Usuwanie...' : 'Usuń kontakt'}
-          </button>
+          {!pending && (
+            <button
+              type="button"
+              className="pp-btn pp-btn--danger"
+              onClick={onConfirm}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Usuwanie...' : 'Usuń kontakt'}
+            </button>
+          )}
         </>
       }
     >
@@ -63,10 +81,25 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
           <div className="delete-contact-modal__email">{contact.email}</div>
         </div>
       </div>
-      <p className="delete-contact-modal__message">
-        Czy na pewno chcesz usunąć ten kontakt?
-        <strong> Ta akcja jest nieodwracalna.</strong>
-      </p>
+      {error && <p role="alert">{error}</p>}
+      {pending ? (
+        <p className="delete-contact-modal__message" role="status">
+          {isDeleting
+            ? 'Usuwanie…'
+            : `Usunięcie za ${seconds} s. Zamknięcie okna anuluje operację.`}
+        </p>
+      ) : (
+        <p className="delete-contact-modal__message">
+          Usunąć ten kontakt z listy?
+          {!!eventCount && (
+            <span>
+              Powiązane wydarzenia: {eventCount}. Dane gościa i odpowiedzi RSVP
+              pozostaną w wydarzeniach.
+            </span>
+          )}
+          <span>Po potwierdzeniu masz 5 sekund na cofnięcie usunięcia.</span>
+        </p>
+      )}
     </Modal>
   );
 };

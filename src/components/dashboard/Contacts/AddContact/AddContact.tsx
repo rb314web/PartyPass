@@ -1,10 +1,17 @@
+import { validateContact } from '../contactValidation';
 // components/dashboard/Contacts/AddContact/AddContact.tsx
 import React, { useState } from 'react';
 import { Tag, X, AlertCircle, UserPlus } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { ContactService } from '../../../../services/firebase/contactService';
 import { CreateContactData } from '../../../../types';
+import {
+  getPlanLimits,
+  PlanType,
+} from '../../../../services/firebase/planLimitsService';
 import Modal from '../../../common/Modal/Modal';
+import '../ContactDialogs.scss';
+import '../ContactForm.scss';
 import './AddContact.scss';
 
 interface AddContactProps {
@@ -68,23 +75,31 @@ const AddContact: React.FC<AddContactProps> = ({
       return;
     }
 
-    if (
-      !formData.firstName.trim() ||
-      !formData.lastName.trim() ||
-      !formData.email.trim()
-    ) {
-      setError('Imię, nazwisko i email są wymagane');
+    const issue = validateContact(formData);
+    if (issue) {
+      setError(issue);
       return;
     }
-
+    if (newTag.trim()) {
+      setError('Dodaj wpisany tag lub wyczyść pole tagu.');
+      return;
+    }
     setLoading(true);
     setError(null);
 
     try {
+      const limit = getPlanLimits(user.planType as PlanType).contacts;
+      if (
+        Number.isFinite(limit) &&
+        (await ContactService.getContactCount(user.id)) >= limit
+      ) {
+        setError('Osiągnięto limit kontaktów w planie.');
+        return;
+      }
       // Sprawdź czy email już istnieje
       const emailExists = await ContactService.checkEmailExists(
         user.id,
-        formData.email.trim()
+        formData.email.trim().toLowerCase()
       );
       if (emailExists) {
         setError('Kontakt z tym adresem email już istnieje');
@@ -96,7 +111,7 @@ const AddContact: React.FC<AddContactProps> = ({
         ...formData,
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
-        email: formData.email.trim(),
+        email: formData.email.trim().toLowerCase(),
         phone: formData.phone?.trim() || undefined,
         dietaryRestrictions: formData.dietaryRestrictions?.trim() || undefined,
         notes: formData.notes?.trim() || undefined,
@@ -124,10 +139,20 @@ const AddContact: React.FC<AddContactProps> = ({
     }
   };
 
+  const initial: Partial<typeof formData> | undefined = undefined;
+  const dirty =
+    !!newTag.trim() ||
+    Object.keys(formData).some(key => {
+      const field = key as keyof typeof formData;
+      const empty = field === 'tags' ? [] : '';
+      return (
+        JSON.stringify(formData[field] ?? empty) !==
+        JSON.stringify(initial?.[field] ?? empty)
+      );
+    });
   const handleClose = () => {
-    if (!loading) {
+    if (!loading && (!dirty || window.confirm('Odrzucić niezapisane zmiany?')))
       onClose();
-    }
   };
 
   if (!open) return null;
@@ -164,167 +189,196 @@ const AddContact: React.FC<AddContactProps> = ({
       <form
         id="add-contact-form"
         onSubmit={handleSubmit}
-        className="add-contact-modal__form"
+        className="add-contact-modal"
       >
-        <div className="add-contact-modal__content">
+        <div className="contact-form__content">
           {error && (
-            <div className="pp-form-alert pp-form-alert--error add-contact-modal__error">
+            <div className="pp-form-alert pp-form-alert--error contact-form__error">
               <AlertCircle size={16} />
               {error}
             </div>
           )}
 
-            <div className="add-contact-modal__contact-preview">
-              <div className="add-contact-modal__avatar">
-                {formData.firstName?.[0] || '-'}
-                {formData.lastName?.[0] || '-'}
+          <div className="contact-form__contact-preview">
+            <div className="contact-form__avatar">
+              {!formData.firstName && !formData.lastName ? (
+                <UserPlus size={21} />
+              ) : (
+                formData.firstName?.[0]
+              )}
+              {formData.lastName?.[0]}
+            </div>
+            <div className="contact-form__preview-info">
+              <div className="contact-form__preview-name">
+                {[formData.firstName, formData.lastName]
+                  .filter(Boolean)
+                  .join(' ') || 'Nowy kontakt'}
               </div>
-              <div className="add-contact-modal__preview-info">
-                <div className="add-contact-modal__preview-name">
-                  {formData.firstName || 'Imię'}{' '}
-                  {formData.lastName || 'Nazwisko'}
-                </div>
-                <div className="add-contact-modal__preview-email">
-                  {formData.email || 'email@example.com'}
-                </div>
+              <div className="contact-form__preview-email">
+                {formData.email || 'Wpisz dane kontaktu poniżej'}
+              </div>
+            </div>
+          </div>
+
+          <div className="contact-form__fields">
+            <div className="contact-form__row">
+              <div className="pp-field">
+                <label
+                  className="pp-label"
+                  htmlFor="add-contact-modal-firstName"
+                >
+                  Imię <span className="contact-form__required">*</span>
+                </label>
+                <input
+                  id="add-contact-modal-firstName"
+                  type="text"
+                  className="pp-input"
+                  value={formData.firstName}
+                  onChange={handleInputChange('firstName')}
+                  required
+                  disabled={loading}
+                  placeholder="Wprowadź imię"
+                />
+              </div>
+              <div className="pp-field">
+                <label
+                  className="pp-label"
+                  htmlFor="add-contact-modal-lastName"
+                >
+                  Nazwisko <span className="contact-form__required">*</span>
+                </label>
+                <input
+                  id="add-contact-modal-lastName"
+                  type="text"
+                  className="pp-input"
+                  value={formData.lastName}
+                  onChange={handleInputChange('lastName')}
+                  required
+                  disabled={loading}
+                  placeholder="Wprowadź nazwisko"
+                />
               </div>
             </div>
 
-            <div className="add-contact-modal__fields">
-              <div className="add-contact-modal__row">
-                <div className="pp-field">
-                  <label className="pp-label">
-                    Imię <span className="add-contact-modal__required">*</span>
-                  </label>
+            <div className="pp-field">
+              <label className="pp-label" htmlFor="add-contact-modal-email">
+                E-mail <span className="contact-form__required">*</span>
+              </label>
+              <input
+                id="add-contact-modal-email"
+                type="email"
+                className="pp-input"
+                value={formData.email}
+                onChange={handleInputChange('email')}
+                required
+                disabled={loading}
+                placeholder="np. anna@example.com"
+              />
+            </div>
+
+            <div className="pp-field">
+              <label className="pp-label" htmlFor="add-contact-modal-phone">
+                Telefon
+              </label>
+              <input
+                id="add-contact-modal-phone"
+                type="tel"
+                className="pp-input"
+                value={formData.phone}
+                onChange={handleInputChange('phone')}
+                disabled={loading}
+                placeholder="np. +48 500 123 456"
+              />
+            </div>
+
+            <div className="pp-field">
+              <label
+                className="pp-label"
+                htmlFor="add-contact-modal-dietaryRestrictions"
+              >
+                Preferencje dietetyczne
+              </label>
+              <textarea
+                id="add-contact-modal-dietaryRestrictions"
+                className="pp-textarea"
+                value={formData.dietaryRestrictions}
+                onChange={handleInputChange('dietaryRestrictions')}
+                disabled={loading}
+                placeholder="Np. dieta wegetariańska"
+                rows={2}
+              />
+            </div>
+
+            <div className="pp-field">
+              <label className="pp-label" htmlFor="add-contact-modal-notes">
+                Notatki
+              </label>
+              <textarea
+                id="add-contact-modal-notes"
+                className="pp-textarea"
+                value={formData.notes}
+                onChange={handleInputChange('notes')}
+                disabled={loading}
+                placeholder="Dodaj notatki..."
+                rows={2}
+              />
+            </div>
+
+            <div className="pp-field">
+              <label className="pp-label" htmlFor="add-contact-modal-tag">
+                Tagi
+              </label>
+
+              <div className="contact-form__tag-container">
+                <div className="contact-form__tag-input">
                   <input
+                    id="add-contact-modal-tag"
                     type="text"
                     className="pp-input"
-                    value={formData.firstName}
-                    onChange={handleInputChange('firstName')}
-                    required
+                    value={newTag}
+                    onChange={e => setNewTag(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
                     disabled={loading}
-                    placeholder="Wprowadź imię"
+                    placeholder="Dodaj tag"
                   />
+                  <button
+                    type="button"
+                    className="pp-btn pp-btn--outline contact-form__tag-add-btn"
+                    onClick={handleAddTag}
+                    disabled={loading || !newTag.trim()}
+                  >
+                    <Tag size={16} /> Dodaj
+                  </button>
                 </div>
-                <div className="pp-field">
-                  <label className="pp-label">
-                    Nazwisko{' '}
-                    <span className="add-contact-modal__required">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="pp-input"
-                    value={formData.lastName}
-                    onChange={handleInputChange('lastName')}
-                    required
-                    disabled={loading}
-                    placeholder="Wprowadź nazwisko"
-                  />
-                </div>
-              </div>
 
-              <div className="pp-field">
-                <label className="pp-label">
-                  Email <span className="add-contact-modal__required">*</span>
-                </label>
-                <input
-                  type="email"
-                  className="pp-input"
-                  value={formData.email}
-                  onChange={handleInputChange('email')}
-                  required
-                  disabled={loading}
-                  placeholder="Wprowadź adres email"
-                />
-              </div>
-
-              <div className="pp-field">
-                <label className="pp-label">Telefon</label>
-                <input
-                  type="tel"
-                  className="pp-input"
-                  value={formData.phone}
-                  onChange={handleInputChange('phone')}
-                  disabled={loading}
-                  placeholder="Wprowadź numer telefonu"
-                />
-              </div>
-
-              <div className="pp-field">
-                <label className="pp-label">Preferencje żywieniowe</label>
-                <textarea
-                  className="pp-textarea"
-                  value={formData.dietaryRestrictions}
-                  onChange={handleInputChange('dietaryRestrictions')}
-                  disabled={loading}
-                  placeholder="Opisz preferencje żywieniowe..."
-                  rows={2}
-                />
-              </div>
-
-              <div className="pp-field">
-                <label className="pp-label">Notatki</label>
-                <textarea
-                  className="pp-textarea"
-                  value={formData.notes}
-                  onChange={handleInputChange('notes')}
-                  disabled={loading}
-                  placeholder="Dodaj notatki..."
-                  rows={3}
-                />
-              </div>
-
-              <div className="pp-field">
-                <label className="pp-label">Tagi</label>
-
-                <div className="add-contact-modal__tag-container">
-                  <div className="add-contact-modal__tag-input">
-                    <input
-                      type="text"
-                      className="pp-input"
-                      value={newTag}
-                      onChange={e => setNewTag(e.target.value)}
-                      onKeyPress={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddTag();
-                        }
-                      }}
-                      disabled={loading}
-                      placeholder="Dodaj tag"
-                    />
-                    <button
-                      type="button"
-                      className="pp-btn pp-btn--outline add-contact-modal__tag-add-btn"
-                      onClick={handleAddTag}
-                      disabled={loading || !newTag.trim()}
-                    >
-                      <Tag size={16} />
-                    </button>
-                  </div>
-
-                  <div className="add-contact-modal__tags">
-                    {formData.tags &&
-                      formData.tags.length > 0 &&
-                      formData.tags.map((tag, index) => (
-                        <div key={index} className="add-contact-modal__tag">
-                          <span>{tag}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTag(tag)}
-                            className="add-contact-modal__tag-remove"
-                            disabled={loading}
-                          >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
-                  </div>
+                <div className="contact-form__tags">
+                  {formData.tags &&
+                    formData.tags.length > 0 &&
+                    formData.tags.map((tag, index) => (
+                      <div key={index} className="contact-form__tag">
+                        <span>{tag}</span>
+                        <button
+                          type="button"
+                          aria-label={`Usuń tag ${tag}`}
+                          onClick={() => handleRemoveTag(tag)}
+                          className="contact-form__tag-remove"
+                          disabled={loading}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
                 </div>
               </div>
             </div>
           </div>
-        </form>
+        </div>
+      </form>
     </Modal>
   );
 };

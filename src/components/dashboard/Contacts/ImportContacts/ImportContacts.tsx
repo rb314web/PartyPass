@@ -1,3 +1,5 @@
+import { queryKeys } from '../../../../config/queryClient';
+import type { Contact } from '../../../../types';
 import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -7,12 +9,17 @@ import {
   CheckCircle,
   ArrowLeft,
   Download,
-  FileDown,
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { ContactService } from '../../../../services/firebase/contactService';
-import { Contact } from '../../../../types';
+
 import PageHeader from '../../../common/PageHeader/PageHeader';
+import { previewCsv } from '../contactCsv';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getPlanLimits,
+  PlanType,
+} from '../../../../services/firebase/planLimitsService';
 import './ImportContacts.scss';
 
 interface ImportError {
@@ -24,8 +31,32 @@ interface ImportError {
 const ImportContacts: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const client = useQueryClient();
 
-  const [file, setFile] = useState<File | null>(null);
+  const [file, changeFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<
+    Awaited<ReturnType<typeof previewCsv>>
+  >([]);
+  const [problem, setProblem] = useState('');
+  const [progress, setProgress] = useState(0);
+  const [previewPage, setPreviewPage] = useState(0);
+  const ready = preview.filter(row => !row.error);
+  const setFile = useCallback((value: File | null) => {
+    setPreview([]);
+    setPreviewPage(0);
+    setProblem('');
+    setProgress(0);
+    if (
+      value &&
+      (!value.name.toLowerCase().endsWith('.csv') ||
+        value.size > 5 * 1024 * 1024)
+    ) {
+      changeFile(null);
+      setProblem('Wybierz plik CSV o rozmiarze do 5 MB.');
+      return;
+    }
+    changeFile(value);
+  }, []);
   const [isImporting, setIsImporting] = useState(false);
   const [importResults, setImportResults] = useState<{
     success: number;
@@ -33,12 +64,6 @@ const ImportContacts: React.FC = () => {
     total: number;
   } | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
-  const [exportStatus, setExportStatus] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
-
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -49,21 +74,19 @@ const ImportContacts: React.FC = () => {
     }
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setDragActive(false);
 
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const droppedFile = e.dataTransfer.files[0];
-      if (
-        droppedFile.type === 'text/csv' ||
-        droppedFile.name.endsWith('.csv')
-      ) {
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        const droppedFile = e.dataTransfer.files[0];
         setFile(droppedFile);
       }
-    }
-  }, []);
+    },
+    [setFile]
+  );
 
   const handleFileChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -71,114 +94,57 @@ const ImportContacts: React.FC = () => {
         setFile(e.target.files[0]);
       }
     },
-    []
+    [setFile]
   );
 
-  const parseCSV = (text: string): any[] => {
-    const lines = text.split('\n').filter(line => line.trim());
-    if (lines.length < 2) return [];
-
-    const headers = lines[0]
-      .split(',')
-      .map(h => h.trim().toLowerCase().replace(/^"|"$/g, ''));
-    const rows = lines.slice(1);
-
-    return rows.map((row, index) => {
-      // Parsowanie CSV z obsługą cudzysłowów
-      const values: string[] = [];
-      let current = '';
-      let inQuotes = false;
-
-      for (let i = 0; i < row.length; i++) {
-        const char = row[i];
-
-        if (char === '"') {
-          inQuotes = !inQuotes;
-        } else if (char === ',' && !inQuotes) {
-          values.push(current.trim());
-          current = '';
-        } else {
-          current += char;
-        }
-      }
-      values.push(current.trim());
-
-      const obj: any = { rowNumber: index + 2 };
-
-      headers.forEach((header, i) => {
-        // Usuń cudzysłowy z wartości
-        obj[header] = (values[i] || '').replace(/^"|"$/g, '');
-      });
-
-      return obj;
-    });
-  };
-
-  const handleImport = async () => {
+  const prepare = async () => {
     if (!file || !user?.id) return;
-
     setIsImporting(true);
-    const errors: ImportError[] = [];
-    let successCount = 0;
-
+    setProblem('');
     try {
-      const text = await file.text();
-      const data = parseCSV(text);
-
-      for (const row of data) {
-        try {
-          const contactData = {
-            firstName: row.firstname || row['first name'] || row.imie || '',
-            lastName: row.lastname || row['last name'] || row.nazwisko || '',
-            email: row.email || row['e-mail'] || '',
-            phone: row.phone || row.telefon || row.tel || '',
-            dietaryRestrictions:
-              row.dietary || row.dieta || row.preferencje || '',
-          };
-
-          if (
-            !contactData.firstName ||
-            !contactData.lastName ||
-            !contactData.email
-          ) {
-            errors.push({
-              row: row.rowNumber,
-              message: 'Brak wymaganych pól: imię, nazwisko, email',
-              data: row,
-            });
-            continue;
-          }
-
-          await ContactService.createContact(user.id, contactData);
-          successCount++;
-        } catch (err: any) {
-          errors.push({
-            row: row.rowNumber,
-            message: err.message || 'Nieznany błąd',
-            data: row,
-          });
-        }
-      }
-
-      setImportResults({
-        success: successCount,
-        errors,
-        total: data.length,
+      const current = await client.fetchQuery<Contact[]>({
+        queryKey: queryKeys.contacts(user.id),
+        queryFn: () => ContactService.getAllContacts(user.id),
+        staleTime: 30000,
       });
-    } catch (err: any) {
-      console.error('Import error:', err);
-      errors.push({
-        row: 0,
-        message: 'Błąd podczas odczytu pliku: ' + err.message,
-      });
-      setImportResults({
-        success: 0,
-        errors,
-        total: 0,
-      });
+      setPreview(
+        await previewCsv(
+          await file.text(),
+          current.map(c => c.email),
+          getPlanLimits(user.planType as PlanType).contacts
+        )
+      );
+    } catch (error) {
+      setProblem(
+        error instanceof Error ? error.message : 'Nie udało się odczytać pliku.'
+      );
     } finally {
       setIsImporting(false);
     }
+  };
+  const handleImport = async () => {
+    if (!user?.id || !ready.length || isImporting) return;
+    setIsImporting(true);
+    let success = 0;
+    const errors: ImportError[] = preview
+      .filter(r => r.error)
+      .map(r => ({ row: r.rowNumber, message: r.error }));
+    for (const [index, row] of ready.entries()) {
+      try {
+        await ContactService.createContact(user.id, row.data);
+        success++;
+      } catch (error) {
+        errors.push({
+          row: row.rowNumber,
+          message: error instanceof Error ? error.message : 'Błąd zapisu',
+        });
+      }
+      setProgress(index + 1);
+    }
+    setImportResults({ success, errors, total: preview.length });
+    if (success)
+      await client.invalidateQueries({ queryKey: ['contacts', user.id] });
+    setIsImporting(false);
   };
 
   const downloadTemplate = () => {
@@ -193,93 +159,16 @@ const ImportContacts: React.FC = () => {
     window.URL.revokeObjectURL(url);
   };
 
-  const handleExport = useCallback(async () => {
-    if (!user?.id) {
-      setExportStatus({
-        type: 'error',
-        message: 'Brak danych użytkownika do eksportu.',
-      });
-      return;
-    }
-
-    setIsExporting(true);
-    setExportStatus(null);
-
-    try {
-      const allContacts: Contact[] = [];
-      let lastDocument: any = undefined;
-      let hasMore = true;
-
-      while (hasMore) {
-        const result = await ContactService.getUserContacts(
-          user.id,
-          {},
-          500,
-          lastDocument
-        );
-        allContacts.push(...result.contacts);
-
-        if (result.hasMore && result.lastDoc) {
-          lastDocument = result.lastDoc;
-        } else {
-          hasMore = false;
-        }
-      }
-
-      if (!allContacts.length) {
-        setExportStatus({
-          type: 'error',
-          message: 'Brak kontaktów do eksportu.',
-        });
-        return;
-      }
-
-      const headers = ['firstname', 'lastname', 'email', 'phone', 'dietary'];
-      const rows = allContacts.map(contact => [
-        contact.firstName || '',
-        contact.lastName || '',
-        contact.email || '',
-        contact.phone || '',
-        contact.dietaryRestrictions || '',
-      ]);
-
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
-      ].join('\n');
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `kontakty_${new Date().toISOString().split('T')[0]}.csv`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
-      setExportStatus({
-        type: 'success',
-        message: `Wyeksportowano ${allContacts.length} kontaktów.`,
-      });
-    } catch (error: any) {
-      console.error('Export error:', error);
-      setExportStatus({
-        type: 'error',
-        message: error?.message || 'Nie udało się wyeksportować kontaktów.',
-      });
-    } finally {
-      setIsExporting(false);
-    }
-  }, [user?.id]);
-
   return (
     <div className="import-contacts">
       <PageHeader
-        title="Import i eksport kontaktów"
-        subtitle="Zarządzaj bazą kontaktów za pomocą plików CSV"
+        title="Import kontaktów"
+        subtitle="Dodaj kontakty z pliku CSV"
         icon={Upload}
         className="import-contacts__page-header"
         actions={
           <button
+            disabled={isImporting}
             type="button"
             className="pp-btn pp-btn--outline"
             onClick={() => navigate('/dashboard/contacts')}
@@ -294,15 +183,19 @@ const ImportContacts: React.FC = () => {
         <div className="import-contacts__content">
           <section className="import-contacts__card import-contacts__card--import">
             <div className="import-contacts__instructions">
-              <h2>Jak zaimportować kontakty?</h2>
-              <ol>
-                <li>Pobierz szablon CSV lub przygotuj własny plik</li>
-                <li>
-                  Wypełnij dane kontaktów (wymagane: imię, nazwisko, email)
-                </li>
-                <li>Przeciągnij plik tutaj lub wybierz z dysku</li>
-                <li>Kliknij "Importuj kontakty"</li>
-              </ol>
+              <h2>Przygotuj plik</h2>
+              <p>
+                Użyj szablonu lub własnego pliku CSV. Każdy kontakt umieść w
+                osobnym wierszu.
+              </p>
+              <h3>Wymagane kolumny</h3>
+              <div className="import-contacts__chips">
+                <span>Imię</span>
+                <span>Nazwisko</span>
+                <span>E-mail</span>
+              </div>
+              <h3>Opcjonalne kolumny</h3>
+              <p>Telefon, dieta, notatki i tagi</p>
               <button
                 className="import-contacts__template-btn"
                 onClick={downloadTemplate}
@@ -312,94 +205,110 @@ const ImportContacts: React.FC = () => {
               </button>
             </div>
 
-            <div
-              className={`import-contacts__dropzone ${dragActive ? 'import-contacts__dropzone--active' : ''} ${file ? 'import-contacts__dropzone--has-file' : ''}`}
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-            >
-              {file ? (
-                <div className="import-contacts__file-info">
-                  <FileText size={48} />
-                  <p className="import-contacts__file-name">{file.name}</p>
-                  <p className="import-contacts__file-size">
-                    {(file.size / 1024).toFixed(2)} KB
-                  </p>
-                  <button
-                    className="import-contacts__remove-file"
-                    onClick={() => setFile(null)}
-                  >
-                    Usuń plik
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <Upload size={48} />
-                  <p className="import-contacts__dropzone-text">
-                    Przeciągnij plik CSV tutaj
-                  </p>
-                  <p className="import-contacts__dropzone-subtext">lub</p>
-                  <label className="import-contacts__file-label">
-                    Wybierz plik
-                    <input
-                      type="file"
-                      accept=".csv"
-                      onChange={handleFileChange}
-                      className="import-contacts__file-input"
-                    />
-                  </label>
-                </>
+            <div className="import-contacts__upload">
+              <h2>Wczytaj kontakty</h2>
+              <div
+                className={`import-contacts__dropzone ${dragActive ? 'import-contacts__dropzone--active' : ''} ${file ? 'import-contacts__dropzone--has-file' : ''}`}
+                onDragEnter={handleDrag}
+                onDragLeave={handleDrag}
+                onDragOver={handleDrag}
+                onDrop={isImporting ? e => e.preventDefault() : handleDrop}
+              >
+                {file ? (
+                  <div className="import-contacts__file-info">
+                    <FileText size={48} />
+                    <p className="import-contacts__file-name">{file.name}</p>
+                    <p className="import-contacts__file-size">
+                      {(file.size / 1024).toFixed(2)} KB
+                    </p>
+                    <button
+                      className="import-contacts__remove-file"
+                      disabled={isImporting}
+                      onClick={() => setFile(null)}
+                    >
+                      Usuń plik
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <Upload size={48} />
+                    <p className="import-contacts__dropzone-text">
+                      Przeciągnij tutaj plik CSV (do 5 MB)
+                    </p>
+                    <p className="import-contacts__dropzone-subtext">lub</p>
+                    <label className="import-contacts__file-label">
+                      Wybierz plik
+                      <input
+                        type="file"
+                        accept=".csv"
+                        onChange={handleFileChange}
+                        className="import-contacts__file-input"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+
+              {problem && <p role="alert">{problem}</p>}
+              {file && !preview.length && (
+                <button
+                  className="import-contacts__import-btn"
+                  onClick={prepare}
+                  disabled={isImporting}
+                >
+                  {isImporting ? 'Sprawdzanie…' : 'Sprawdź plik'}
+                </button>
               )}
             </div>
-
-            {file && (
-              <button
-                className="import-contacts__import-btn"
-                onClick={handleImport}
-                disabled={isImporting}
-              >
-                {isImporting ? 'Importowanie...' : 'Importuj kontakty'}
-              </button>
-            )}
           </section>
-
-          <section className="import-contacts__card import-contacts__card--export">
-            <div className="import-contacts__export-header">
-              <h2>Eksport kontaktów</h2>
-              <p>Pobierz aktualną bazę kontaktów w formacie CSV.</p>
-            </div>
-            <ul className="import-contacts__export-list">
-              <li>
-                Eksport obejmuje wszystkie kontakty przypisane do Twojego konta.
-              </li>
-              <li>Plik CSV jest kompatybilny z Excel oraz Google Sheets.</li>
-              <li>
-                Zawiera pola: imię, nazwisko, email, telefon i preferencje
-                dietetyczne.
-              </li>
-            </ul>
-            <button
-              className="import-contacts__export-btn"
-              onClick={handleExport}
-              disabled={isExporting}
-            >
-              <FileDown size={18} />
-              {isExporting ? 'Eksportowanie...' : 'Eksportuj kontakty'}
-            </button>
-            {exportStatus && (
-              <div
-                className={`import-contacts__export-status import-contacts__export-status--${exportStatus.type}`}
-              >
-                {exportStatus.type === 'success' ? (
-                  <CheckCircle size={18} aria-hidden="true" />
-                ) : (
-                  <AlertCircle size={18} aria-hidden="true" />
+          {!!preview.length && (
+            <section className="import-contacts__results">
+              <h2>Podgląd importu</h2>
+              <p>
+                Gotowe do dodania: {ready.length} z {preview.length}. Duplikaty:{' '}
+                {preview.filter(r => r.error.startsWith('Duplikat')).length}. Do
+                pominięcia łącznie: {preview.length - ready.length}.
+              </p>
+              <ol start={previewPage * 25 + 2}>
+                {preview
+                  .slice(previewPage * 25, previewPage * 25 + 25)
+                  .map(r => (
+                    <li key={r.rowNumber}>
+                      {r.data.firstName} {r.data.lastName} · {r.data.email} —{' '}
+                      <strong>{r.error || 'Gotowy'}</strong>
+                    </li>
+                  ))}
+              </ol>
+              <div className="import-contacts__actions">
+                {previewPage > 0 && (
+                  <button onClick={() => setPreviewPage(previewPage - 1)}>
+                    Wstecz
+                  </button>
                 )}
-                <span>{exportStatus.message}</span>
+                {(previewPage + 1) * 25 < preview.length && (
+                  <button onClick={() => setPreviewPage(previewPage + 1)}>
+                    Dalej
+                  </button>
+                )}
+                <button
+                  disabled={isImporting || !ready.length}
+                  className="import-contacts__import-btn"
+                  onClick={handleImport}
+                >
+                  {isImporting
+                    ? `Zapisywanie ${progress} / ${ready.length}`
+                    : `Importuj kontakty (${ready.length})`}
+                </button>
               </div>
-            )}
-          </section>
+              {isImporting && (
+                <progress
+                  aria-label="Postęp importu"
+                  max={ready.length}
+                  value={progress}
+                />
+              )}
+            </section>
+          )}
         </div>
       ) : (
         <div className="import-contacts__results">
@@ -443,9 +352,7 @@ const ImportContacts: React.FC = () => {
           <div className="import-contacts__actions">
             <button
               className="import-contacts__action-btn import-contacts__action-btn--primary"
-              onClick={() =>
-                navigate('/dashboard/contacts', { state: { fromImport: true } })
-              }
+              onClick={() => navigate('/dashboard/contacts')}
             >
               Przejdź do kontaktów
             </button>

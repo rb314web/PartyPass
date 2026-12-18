@@ -17,6 +17,8 @@
   &__layout {
     @include l.l-section-split;
     grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    // Krótki nagłówek obok wysokiej siatki — wyśrodkowany zamiast „wisieć” u góry z pustką pod spodem.
+    align-items: center;
   }
 
   &__header {
@@ -92,6 +94,12 @@
     @media (min-width: 700px) {
       &:nth-last-child(-n + 2) {
         border-bottom: none;
+      }
+
+      // Dwie kolumny: cały pierwszy wiersz ma ten sam odstęp od góry (wcześniej tylko
+      // :first-child, przez co prawa kolumna była 12 px niżej).
+      &:nth-child(-n + 2) {
+        padding-top: 0.15rem;
       }
     }
 

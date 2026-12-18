@@ -92,6 +92,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
             key={item.id}
             type="button"
             role="radio"
+            disabled={phase === 'sending'}
             aria-checked={method === item.id}
             className={`inv-modal__method${method === item.id ? ' is-active' : ''}`}
             onClick={() => onMethodChange(item.id)}
@@ -142,8 +143,9 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
 
       {method === 'sms' && (
         <p className="inv-modal__hint">
-          Otworzy się aplikacja SMS z treścią dla pierwszego gościa z numerem.
-          Pozostałych wyślij osobno lub użyj e-maila.
+          Twilio wyśle płatny SMS z osobistym linkiem RSVP. Wybierz maksymalnie
+          50 gości. Limit konta to 100 prób dziennie. Pomijamy brak numeru
+          i ponowne próby tego samego rodzaju dla gościa w tym samym dniu UTC.
         </p>
       )}
 
@@ -166,7 +168,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
           }`}
         >
           <p>
-            Wysłano {sendResult.sent}
+            {method === 'sms' ? 'Przyjęte przez Twilio' : 'Wysłano'} {sendResult.sent}
             {sendResult.failed > 0 && ` · błędy ${sendResult.failed}`}
             {sendResult.skipped > 0 && ` · pominięto ${sendResult.skipped}`}
           </p>

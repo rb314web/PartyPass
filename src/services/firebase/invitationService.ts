@@ -8,7 +8,8 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import EmailService from '../emailService';
-import { db, getFirebaseFunctions } from '../../config/firebase';
+import { getFirebaseFunctions } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import {
   Event,
   GuestInvitation,

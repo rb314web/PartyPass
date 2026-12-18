@@ -65,7 +65,15 @@ describe('useLandingScrollDepthAnalytics', () => {
       value: 1000,
     });
 
+    vi.useFakeTimers();
     renderHook(() => useLandingScrollDepthAnalytics());
+
+    // Pierwszy odczyt jest odroczony (idle / timeout) — nie w trakcie montowania.
+    expect(trackLandingScrollDepth).not.toHaveBeenCalled();
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.useRealTimers();
 
     expect(trackLandingScrollDepth).toHaveBeenCalledWith(25);
     expect(trackLandingScrollDepth).toHaveBeenCalledWith(50);

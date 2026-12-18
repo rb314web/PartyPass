@@ -115,7 +115,7 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data }) => {
           viewBox={`0 0 ${CHART.width} ${CHART.height}`}
           className="trends-chart__svg"
           role="img"
-          aria-label="Trendy wydarzeń i gości z ostatnich 6 miesięcy"
+          aria-label="Trendy wydarzeń i gości w wybranym okresie"
         >
           <defs>
             <linearGradient

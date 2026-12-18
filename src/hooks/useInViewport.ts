@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export interface UseInViewportOptions {
+  enabled?: boolean;
   root?: Element | Document | null;
   rootMargin?: string;
   threshold?: number | number[];
@@ -9,14 +10,14 @@ export interface UseInViewportOptions {
 }
 
 export function useInViewport(options: UseInViewportOptions = {}) {
-  const { once = true, rootMargin = '120px', threshold = 0, root = null } =
+  const { enabled = true, once = true, rootMargin = '120px', threshold = 0, root = null } =
     options;
   const ref = useRef<HTMLElement | null>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!enabled || !element) return;
 
     if (once && isVisible) return;
 
@@ -36,7 +37,7 @@ export function useInViewport(options: UseInViewportOptions = {}) {
 
     observer.observe(element);
     return () => observer.disconnect();
-  }, [once, rootMargin, threshold, root, isVisible]);
+  }, [enabled, once, rootMargin, threshold, root, isVisible]);
 
   return { ref, isVisible };
 }

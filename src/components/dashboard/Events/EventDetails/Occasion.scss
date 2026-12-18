@@ -1,0 +1,549 @@
+.event-details.occasion {
+  --ink: var(--dashboard-ink);
+  --muted: var(--dashboard-muted);
+  --surface: var(--dashboard-surface);
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --accent: color-mix(in srgb, #846cff 68%, var(--ink));
+  --pad: clamp(16px, 1.65vw, 26px);
+  container: occasion / inline-size;
+  background: var(--dashboard-canvas-bg);
+  max-width: none;
+  padding: clamp(16px, 2vw, 32px);
+  --gap: clamp(18px, 1.6vw, 28px);
+  color: var(--ink);
+  .occasion-tools,
+  .occasion-tools div,
+  .occasion-tools button,
+  .occasion-status,
+  .occasion-when,
+  .occasion-when span,
+  .occasion-invite,
+  .occasion-panel h2,
+  .occasion-search,
+  .occasion-search label,
+  .occasion-rsvp-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .occasion-tools {
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    button {
+      background: transparent;
+      color: var(--muted);
+      padding: 8px;
+      border: none;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 9px;
+      &:hover {
+        background: var(--line);
+        color: var(--ink);
+      }
+      &[title]:hover {
+        color: #ef637b;
+      }
+    }
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  .occasion-banner {
+    display: flex;
+    gap: clamp(18px, 2.4cqw, 34px);
+    align-items: center;
+    padding: 16px 0 34px;
+    flex-wrap: wrap;
+  }
+  .occasion-date {
+    background: #886bff1a;
+    color: var(--accent);
+    border-radius: 18px;
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    width: clamp(100px, 10cqw, 128px);
+    padding: 14px 0;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    position: relative;
+    overflow: hidden;
+    strong {
+      font-size: clamp(42px, 5cqw, 64px);
+      letter-spacing: -0.06em;
+      line-height: 1;
+    }
+    &::before,
+    &::after {
+      position: absolute;
+      content: '';
+      width: 15px;
+      height: 15px;
+      background: var(--surface);
+      top: 46%;
+      border-radius: 50%;
+      left: -8px;
+    }
+    &::after {
+      left: auto;
+      right: -8px;
+    }
+  }
+  .occasion-heading {
+    flex: 1 1 340px;
+    min-width: 0;
+    h1 {
+      font-size: clamp(28px, 3.2cqw, 46px);
+      line-height: 1.08;
+      letter-spacing: -0.05em;
+      margin: 10px 0 15px;
+      overflow-wrap: anywhere;
+      color: var(--ink);
+    }
+  }
+  .occasion-status,
+  .occasion-when {
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    font-size: 14px;
+    color: var(--muted);
+    span {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    svg {
+      width: 16px;
+      height: 16px;
+      color: var(--accent);
+      flex: none;
+    }
+  }
+  .occasion-status {
+    font-size: 13px;
+    [data-state] {
+      padding: 4px 10px;
+      background: var(--line);
+      border-radius: 20px;
+      font-weight: 600;
+      &::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      &[data-state='active'] {
+        color: var(--accent);
+        background: #886bff17;
+      }
+      &[data-state='cancelled'] {
+        color: color-mix(in srgb, #f47289 68%, var(--ink));
+      }
+    }
+  }
+  .occasion-invite {
+    padding: 15px 20px;
+    background: #5948df;
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    justify-content: center;
+    border: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    &:hover {
+      background: #4937c6;
+    }
+  }
+  .occasion-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+  }
+  .occasion-cover {
+    border-radius: 14px;
+    min-height: 135px;
+    flex: 1;
+  }
+  .occasion-workspace {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .occasion-panel,
+  .event-details__guests,
+  .event-details__settings {
+    margin: 0;
+    min-width: 0;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: var(--pad);
+    box-shadow: 0 4px 20px #00000006;
+    h2 {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: clamp(18px, 1.4cqw, 22px);
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+    }
+    h2 svg {
+      flex: none;
+      width: 36px;
+      height: 36px;
+      padding: 8px;
+      border-radius: 11px;
+      background: #886bff1a;
+      color: var(--accent);
+    }
+  }
+  .occasion-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    font-size: 14px;
+  }
+  .occasion-info p {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+    color: var(--muted);
+    max-height: 240px;
+    overflow: auto;
+  }
+  .occasion-deadline {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+    color: var(--muted);
+    font-size: 13px;
+    svg {
+      color: var(--accent);
+    }
+    strong {
+      display: block;
+      color: var(--ink);
+      margin-top: 4px;
+      font-size: 14px;
+    }
+  }
+  .occasion-workspace {
+    container: guests / inline-size;
+  }
+  .occasion-rsvp-head {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    strong {
+      color: var(--ink);
+    }
+  }
+  .occasion-track {
+    background: var(--line);
+    display: flex;
+    height: 10px;
+    border-radius: 20px;
+    overflow: hidden;
+    span + span {
+      border-left: 3px solid var(--surface);
+    }
+  }
+  .occasion-breakdown,
+  .occasion-capacity {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .occasion-breakdown button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    text-align: left;
+    gap: 6px 10px;
+    padding: 10px;
+    font: inherit;
+    border-radius: 12px;
+    background: var(--dashboard-surface-muted);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    color: var(--ink);
+    &:hover {
+      background: var(--line);
+    }
+    &[aria-pressed='true'] {
+      border-color: var(--accent);
+      background: #886bff10;
+    }
+    strong {
+      font-size: 32px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+    span {
+      grid-column: 1/-1;
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+  }
+  .occasion-capacity {
+    border-top: 1px solid var(--line);
+    margin: auto 0 0;
+    padding: 16px 0 0;
+    div {
+      padding-left: 10px;
+    }
+    dt {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    dd {
+      color: var(--ink);
+      margin: 4px 0 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+  }
+  .occasion-search {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    label,
+    select {
+      background: var(--bg-secondary);
+      color: var(--muted);
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 14px;
+      min-height: 42px;
+      min-width: 0;
+      &:focus-within {
+        outline: 2px solid var(--accent);
+      }
+    }
+    label {
+      flex: 1;
+      max-width: 420px;
+    }
+    input {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      color: var(--ink);
+      outline: none;
+      font: inherit;
+    }
+  }
+  .event-details__guest {
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding: 16px 0;
+    flex-wrap: wrap;
+  }
+  .event-details__guest-info {
+    position: relative;
+    padding-left: 54px;
+    min-height: 42px;
+    flex: 1 1 210px;
+    overflow-wrap: anywhere;
+  }
+  .occasion-avatar {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    color: var(--accent);
+    background: #886bff20;
+    font-weight: 650;
+  }
+  .event-details__guest .event-details__guest-actions {
+    flex-shrink: 1;
+    max-width: 100%;
+  }
+  .event-details__setting {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .event-details__settings-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  }
+  .event-details__settings .event-details__setting h4 {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .event-details__guest:nth-child(3n) .occasion-avatar {
+    background: #a58af522;
+    color: color-mix(in srgb, #986aff 65%, var(--ink));
+  }
+  .event-details__guest:nth-child(3n + 1) .occasion-avatar {
+    background: #ffaa5522;
+    color: color-mix(in srgb, #ec9944 65%, var(--ink));
+  }
+  @container occasion (max-width: 1250px) {
+    .occasion-overview {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .occasion-rsvp {
+      grid-column: 1 / -1;
+    }
+    .occasion-breakdown, .occasion-capacity {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @container occasion (max-width: 760px) {
+    .occasion-overview {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .occasion-breakdown, .occasion-capacity {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .occasion-date {
+      width: 76px;
+      font-size: 11px;
+    }
+    .occasion-date strong {
+      font-size: 34px;
+    }
+    .occasion-banner {
+      align-items: start;
+      padding: 6px 0 20px;
+      gap: 14px;
+    }
+    .occasion-heading {
+      flex-basis: calc(100% - 90px);
+    }
+    .occasion-invite {
+      width: 100%;
+    }
+    .occasion-when {
+      font-size: 13px;
+    }
+    .occasion-status {
+      font-size: 12px;
+    }
+    .occasion-search label,
+    .occasion-search select {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    .event-details__guest-actions {
+      width: 100%;
+    }
+    .event-details__section-header button.pp-btn {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .occasion-tools {
+      font-size: 12px;
+      gap: 2px;
+      button {
+        font-size: inherit;
+        padding: 5px;
+      }
+    }
+  }
+}
+
+html.dark .event-details.occasion {
+  color-scheme: dark;
+  background: radial-gradient(ellipse 75% 420px at 12% 0%, #7661ff12, transparent), var(--dashboard-canvas);
+
+  .occasion-panel,
+  .event-details__guests,
+  .event-details__settings {
+    box-shadow: inset 0 1px #ffffff05, 0 8px 24px #03061226;
+  }
+  .occasion-date {
+    background: linear-gradient(145deg, #393164, #211e40);
+    border: 1px solid #514782;
+    color: #d3cbff;
+    strong { color: var(--ink); }
+    &::before, &::after { background: #101322; }
+  }
+  .occasion-status [data-state='active'] {
+    background: #14332f;
+    color: #71e6bf;
+  }
+  .occasion-search input::placeholder,
+  .event-details__guest-email {
+    color: var(--muted);
+  }
+  .occasion-search select { color: var(--ink); }
+  .event-location-map__info { background: var(--bg-secondary); }
+
+  .event-details__section-header .pp-btn--outline,
+  .event-details__guest-rsvp,
+  .event-details__guest-edit,
+  .event-details__guest-remove {
+    background: var(--bg-elevated);
+    border-color: var(--border-secondary);
+    color: #dee4f7;
+    box-shadow: none;
+    &:enabled:hover {
+      background: #303451;
+      border-color: #887bdb;
+      color: white;
+    }
+  }
+  .event-details__guest-remove,
+  .occasion-tools button[title] {
+    color: #fda4b2;
+    &:enabled:hover {
+      background: #492437;
+      border-color: #924055;
+      color: #ffccd5;
+    }
+  }
+  .occasion-invite,
+  .event-details__section-header .pp-btn--primary,
+  .event-location-map__btn--primary {
+    background: var(--btn-primary-bg);
+    border-color: #8171ef;
+    color: white;
+    box-shadow: 0 3px 12px #35259c38;
+    &:enabled:hover { background: var(--btn-primary-hover); }
+  }
+  .occasion-breakdown button {
+    &:hover { background: #222a40; }
+    &[aria-pressed='true'] {
+      background: #2c284d;
+      border-color: #9486f6;
+    }
+  }
+  button:focus-visible, select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}

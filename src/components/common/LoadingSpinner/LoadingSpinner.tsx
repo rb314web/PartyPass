@@ -22,7 +22,12 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   // Simple spinner for inline use
   if (variant === 'simple') {
     return (
-      <div className={`loading-spinner loading-spinner--${size} ${className}`}>
+      <div
+        className={`loading-spinner loading-spinner--${size} ${className}`}
+        role="status"
+        aria-live="polite"
+        aria-label={title}
+      >
         <div className="loading-spinner__circle"></div>
       </div>
     );
@@ -30,7 +35,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
 
   // Full spinner with icon and text for page-level loading
   return (
-    <div className={`loading-spinner-full ${className}`}>
+    <div className={`loading-spinner-full ${className}`} role="status" aria-live="polite">
       <div className="loading-spinner-full__wrapper">
         <div className="loading-spinner-full__ring"></div>
         <div className="loading-spinner-full__ring loading-spinner-full__ring--delay"></div>

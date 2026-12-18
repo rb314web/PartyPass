@@ -1,16 +1,13 @@
 /// <reference types="vitest/globals" />
 import { vi, beforeAll } from 'vitest';
 import i18n from './i18n';
+// jest-dom: dodatkowe matchery DOM, np. expect(element).toHaveTextContent(/react/i)
+import '@testing-library/jest-dom';
 
 beforeAll(async () => {
   await i18n.changeLanguage('pl');
 });
 
-// jest-dom adds custom jest matchers for asserting on DOM nodes.
-// allows you to do things like:
-// expect(element).toHaveTextContent(/react/i)
-// learn more: https://github.com/testing-library/jest-dom
-import '@testing-library/jest-dom';
 
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {

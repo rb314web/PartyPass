@@ -6,5 +6,28 @@
   "rules": {
     "@typescript-eslint/no-unused-vars": "warn",
     "react-hooks/exhaustive-deps": "warn"
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "e2e/**/*.ts"
+      ],
+      "rules": {
+        "testing-library/prefer-screen-queries": "off",
+        "testing-library/no-node-access": "off"
+      }
+    },
+    {
+      "files": [
+        "public/sw.js"
+      ],
+      "env": {
+        "browser": false,
+        "serviceworker": true
+      },
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    }
+  ]
 }

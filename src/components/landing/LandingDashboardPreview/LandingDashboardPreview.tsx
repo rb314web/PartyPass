@@ -63,7 +63,7 @@ const LandingDashboardPreview: React.FC = () => {
             {t('landing.cta.previewNextEvent')}
           </span>
           <strong className="landing-dashboard-preview__event-title">
-            {previewNextEvent.title}
+            {t('landing.cta.previewEventTitle')}
           </strong>
           <span className="landing-dashboard-preview__event-date">{eventDate}</span>
         </div>

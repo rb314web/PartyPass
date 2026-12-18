@@ -438,7 +438,7 @@
       }
 
       svg {
-        color: #93c5fd;
+        color: var(--dashboard-sidebar-icon);
         transform: scale(1.08);
       }
 
@@ -448,7 +448,7 @@
         transform: none;
 
         svg {
-          color: #93c5fd;
+          color: var(--dashboard-sidebar-icon);
         }
       }
     }

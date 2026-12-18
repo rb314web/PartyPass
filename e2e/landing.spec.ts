@@ -61,7 +61,7 @@ test.describe('Landing page smoke', () => {
   test('header anchor navigates to faq section', async ({ page }) => {
     await page
       .getByRole('navigation', { name: /primary navigation/i })
-      .getByRole('button', { name: /^faq$/i })
+      .getByRole('link', { name: /^faq$/i })
       .click();
     await expect(page.locator('#faq')).toBeInViewport();
   });
@@ -82,12 +82,12 @@ test.describe('Cookie consent', () => {
     });
     await page.goto('/');
 
-    await expect(page.getByRole('dialog', { name: /pliki cookie|cookies and analytics/i })).toBeVisible();
+    await expect(page.getByRole('region', { name: /pliki cookie|cookies and analytics/i })).toBeVisible();
 
     await page.waitForTimeout(1500);
     expect(gtagRequested).toBe(false);
 
     await page.getByRole('button', { name: /akceptuję analitykę|accept analytics/i }).click();
-    await expect(page.getByRole('dialog', { name: /pliki cookie|cookies and analytics/i })).toBeHidden();
+    await expect(page.getByRole('region', { name: /pliki cookie|cookies and analytics/i })).toBeHidden();
   });
 });

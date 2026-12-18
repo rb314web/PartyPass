@@ -1,47 +1,23 @@
-.delete-contact-modal {
-  &__contact-info {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 1rem;
-    background: var(--bg-secondary);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-primary);
-    margin-bottom: 1rem;
+.pp-modal:has(.delete-contact-modal__contact-info) {
+  .pp-modal__icon--danger {
+    color: color-mix(in srgb, #ef4459 80%, var(--text-primary));
+    background: #ef445918;
   }
-
-  &__avatar {
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 50%;
-    background: var(--color-primary);
-    color: var(--text-inverse);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .delete-contact-modal__message {
+    margin: 18px 0 0;
+    hyphens: none;
+    font-size: 16px;
     font-weight: 600;
-    flex-shrink: 0;
-    text-transform: uppercase;
-  }
-
-  &__name {
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.25rem;
-  }
-
-  &__email {
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
-    word-break: break-all;
-  }
-
-  &__message {
-    margin: 0;
-    text-align: center;
-
-    strong {
-      color: var(--color-error);
+    line-height: 1.5;
+    span {
+      display: block;
+      margin-top: 5px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      font-size: 14px;
     }
+  }
+  [role='alert'] {
+    margin-bottom: 0;
   }
 }

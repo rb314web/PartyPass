@@ -1,5 +1,6 @@
 // hooks/useTheme.tsx
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { safeStorage } from '../utils/safeStorage';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -41,7 +42,7 @@ const prefersReducedMotion = (): boolean => {
 export const useTheme = (): UseThemeReturn => {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'system';
-    const saved = localStorage.getItem('partypass_theme') as Theme | null;
+    const saved = safeStorage.getItem('partypass_theme') as Theme | null;
     return saved || 'system';
   });
 
@@ -93,7 +94,7 @@ export const useTheme = (): UseThemeReturn => {
 
   const setTheme = useCallback((newTheme: Theme) => {
     setThemeState(newTheme);
-    localStorage.setItem('partypass_theme', newTheme);
+    safeStorage.setItem('partypass_theme', newTheme);
     applyTheme(newTheme, { animate: true });
   }, [applyTheme]);
 

@@ -1,5 +1,6 @@
 // components/dashboard/Events/EditEvent/EditEvent.tsx
 import React, { useState, useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,6 +12,7 @@ import {
   Save,
   X,
   Upload,
+  Image as ImageIcon,
   AlertTriangle,
 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -21,6 +23,12 @@ import LazyLocationPicker from '../shared/LazyLocationPicker';
 import Toast, { ToastType } from '../../../common/Toast/Toast';
 import Modal from '../../../common/Modal/Modal';
 import PageHeader from '../../../common/PageHeader/PageHeader';
+import CoverPicker from '../CreateEvent/CoverPicker';
+import EventArtwork from '../shared/EventArtwork';
+import {
+  resolveEventCover,
+  type EventCover,
+} from '../../../../constants/eventCovers';
 import './EditEvent.scss';
 
 interface EventFormData {
@@ -35,6 +43,8 @@ interface EventFormData {
   dresscode: string;
   additionalInfo: string;
   image?: File;
+  coverPattern?: EventCover;
+  coverSource?: Event['coverSource'];
 }
 
 const EditEvent: React.FC = () => {
@@ -62,9 +72,10 @@ const EditEvent: React.FC = () => {
   const [imagePreview, setImagePreview] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showCancelModal, setShowCancelModal] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(
-    null
-  );
+  const [toast, setToast] = useState<{
+    message: string;
+    type: ToastType;
+  } | null>(null);
 
   // Blokuj scrollowanie SYNCHRONICZNIE z renderowaniem modala
   useLayoutEffect(() => {
@@ -201,7 +212,15 @@ const EditEvent: React.FC = () => {
           const deadline = eventData.rsvpDeadline
             ? new Date(eventData.rsvpDeadline)
             : null;
-          const initialData = {
+          const initialData: EventFormData = {
+            coverPattern: resolveEventCover(
+              eventData.id,
+              eventData.coverPattern
+            ),
+            coverSource:
+              eventData.imageUrl && eventData.coverSource !== 'pattern'
+                ? 'photo'
+                : 'pattern',
             title: eventData.title,
             description: eventData.description,
             date: format(eventDate, 'yyyy-MM-dd'),
@@ -224,7 +243,7 @@ const EditEvent: React.FC = () => {
     };
 
     loadEvent();
-  }, [id, user]);
+  }, [id, user?.id]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -241,18 +260,25 @@ const EditEvent: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!formData.image) {
+      setImagePreview('');
+      return;
+    }
+    const url = URL.createObjectURL(formData.image);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [formData.image]);
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setFormData(prev => ({ ...prev, image: file }));
-
-      // Create preview
-      const reader = new FileReader();
-      reader.onload = e => {
-        setImagePreview(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    e.target.value = '';
+    if (!file.type.startsWith('image/')) {
+      setToast({ message: 'Wybierz plik graficzny.', type: 'error' });
+      return;
     }
+    setFormData(prev => ({ ...prev, image: file, coverSource: 'photo' }));
   };
 
   const validateForm = (): boolean => {
@@ -335,7 +361,13 @@ const EditEvent: React.FC = () => {
         maxGuests: formData.maxGuests,
         dresscode: formData.dresscode,
         additionalInfo: formData.additionalInfo,
-        image: formData.image,
+        ...(formData.coverPattern !== initialFormData?.coverPattern && {
+          coverPattern: formData.coverPattern,
+        }),
+        ...(formData.coverSource !== initialFormData?.coverSource && {
+          coverSource: formData.coverSource,
+        }),
+        image: formData.coverSource === 'photo' ? formData.image : undefined,
       };
 
       await EventService.updateEvent(event.id, updateData);
@@ -364,7 +396,9 @@ const EditEvent: React.FC = () => {
         formData.maxGuests !== initialFormData.maxGuests ||
         formData.dresscode !== initialFormData.dresscode ||
         formData.additionalInfo !== initialFormData.additionalInfo ||
-        formData.image !== undefined);
+        formData.coverPattern !== initialFormData.coverPattern ||
+        formData.coverSource !== initialFormData.coverSource ||
+        (formData.coverSource === 'photo' && formData.image !== undefined));
 
     if (hasChanges) {
       setShowCancelModal(true);
@@ -422,59 +456,177 @@ const EditEvent: React.FC = () => {
         className="pp-btn pp-btn--ghost pp-btn--sm edit-event__back"
       >
         <ArrowLeft size={18} />
-        Anuluj edycję
+        Wróć do wydarzenia
       </button>
 
       <PageHeader
         title="Edytuj wydarzenie"
-        subtitle="Zaktualizuj szczegóły wydarzenia i zapisz zmiany"
+        subtitle={event.title}
         icon={Calendar}
         className="edit-event__page-header"
       />
 
-      <form onSubmit={handleSubmit} className="edit-event__form">
-        <div className="edit-event__main">
-          <div className="edit-event__section">
-            <h2>Podstawowe informacje</h2>
+      <form
+        id="edit-event-form"
+        onSubmit={handleSubmit}
+        className="edit-event__form"
+      >
+        <div className="edit-event__layout">
+          <div className="edit-event__main">
+            <div className="edit-event__section">
+              <h2>
+                <FileText />
+                Podstawowe informacje
+              </h2>
 
-            <div className="pp-field edit-event__field">
-              <label className="pp-label" htmlFor="title">
-                <FileText size={20} />
-                Tytuł wydarzenia *
-              </label>
-              <input
-                type="text"
-                id="title"
-                name="title"
-                value={formData.title}
-                onChange={handleInputChange}
-                placeholder="Wprowadź tytuł wydarzenia"
-                className={`pp-input${errors.title ? ' pp-input--error' : ''}`}
-              />
-              {errors.title && (
-                <span className="pp-field-error edit-event__error">{errors.title}</span>
-              )}
+              <div className="pp-field edit-event__field">
+                <label className="pp-label" htmlFor="title">
+                  Tytuł wydarzenia *
+                </label>
+                <input
+                  type="text"
+                  id="title"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleInputChange}
+                  placeholder="Wprowadź tytuł wydarzenia"
+                  className={`pp-input${errors.title ? ' pp-input--error' : ''}`}
+                />
+                {errors.title && (
+                  <span className="pp-field-error edit-event__error">
+                    {errors.title}
+                  </span>
+                )}
+              </div>
+
+              <div className="pp-field edit-event__field">
+                <label className="pp-label" htmlFor="description">
+                  Opis wydarzenia *
+                </label>
+                <textarea
+                  id="description"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  placeholder="Opisz swoje wydarzenie..."
+                  rows={4}
+                  className={`pp-textarea${errors.description ? ' pp-input--error' : ''}`}
+                />
+                {errors.description && (
+                  <span className="pp-field-error edit-event__error">
+                    {errors.description}
+                  </span>
+                )}
+              </div>
+
+              <div className="pp-field edit-event__field">
+                <label className="pp-label" htmlFor="dresscode">
+                  Dress code
+                </label>
+                <input
+                  type="text"
+                  className="pp-input"
+                  id="dresscode"
+                  name="dresscode"
+                  value={formData.dresscode}
+                  onChange={handleInputChange}
+                  placeholder="np. Strój elegancki, Casual"
+                />
+              </div>
+
+              <div className="pp-field edit-event__field">
+                <label className="pp-label" htmlFor="additionalInfo">
+                  Dodatkowe informacje
+                </label>
+                <textarea
+                  className="pp-textarea"
+                  id="additionalInfo"
+                  name="additionalInfo"
+                  value={formData.additionalInfo}
+                  onChange={handleInputChange}
+                  placeholder="Dodatkowe informacje dla gości..."
+                  rows={3}
+                />
+              </div>
             </div>
+            <div className="edit-event__section">
+              <h2>
+                <Users />
+                Goście i RSVP
+              </h2>
+              <div className="pp-field edit-event__field">
+                <label className="pp-label" htmlFor="maxGuests">
+                  <Users size={20} />
+                  Maksymalna liczba gości *
+                </label>
+                <input
+                  type="number"
+                  id="maxGuests"
+                  name="maxGuests"
+                  value={formData.maxGuests}
+                  onChange={handleInputChange}
+                  min="1"
+                  className={`pp-input${errors.maxGuests ? ' pp-input--error' : ''}`}
+                />
+                {errors.maxGuests && (
+                  <span className="pp-field-error edit-event__error">
+                    {errors.maxGuests}
+                  </span>
+                )}
+              </div>
+              <div className="edit-event__row">
+                <div className="pp-field edit-event__field">
+                  <label className="pp-label" htmlFor="rsvpDeadlineDate">
+                    <Clock size={20} />
+                    Termin potwierdzeń (RSVP)
+                  </label>
+                  <input
+                    type="date"
+                    id="rsvpDeadlineDate"
+                    name="rsvpDeadlineDate"
+                    value={formData.rsvpDeadlineDate}
+                    onChange={handleInputChange}
+                    max={formData.date || undefined}
+                    className={`pp-input${errors.rsvpDeadlineDate ? ' pp-input--error' : ''}`}
+                  />
+                  {errors.rsvpDeadlineDate && (
+                    <span className="pp-field-error edit-event__error">
+                      {errors.rsvpDeadlineDate}
+                    </span>
+                  )}
+                </div>
 
-            <div className="pp-field edit-event__field">
-              <label className="pp-label" htmlFor="description">
-                <FileText size={20} />
-                Opis wydarzenia *
-              </label>
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleInputChange}
-                placeholder="Opisz swoje wydarzenie..."
-                rows={4}
-                className={`pp-textarea${errors.description ? ' pp-input--error' : ''}`}
-              />
-              {errors.description && (
-                <span className="pp-field-error edit-event__error">{errors.description}</span>
-              )}
+                <div className="pp-field edit-event__field">
+                  <label className="pp-label" htmlFor="rsvpDeadlineTime">
+                    <Clock size={20} />
+                    Godzina terminu
+                  </label>
+                  <input
+                    type="time"
+                    id="rsvpDeadlineTime"
+                    name="rsvpDeadlineTime"
+                    value={formData.rsvpDeadlineTime}
+                    onChange={handleInputChange}
+                    className={`pp-input${errors.rsvpDeadlineTime ? ' pp-input--error' : ''}`}
+                  />
+                  {errors.rsvpDeadlineTime && (
+                    <span className="pp-field-error edit-event__error">
+                      {errors.rsvpDeadlineTime}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <p className="edit-event__field-hint">
+                Pozostaw puste, aby zezwolić na zmiany odpowiedzi do dnia
+                wydarzenia.
+              </p>
             </div>
-
+          </div>
+          <section className="edit-event__section edit-event__schedule">
+            <h2>
+              <Calendar />
+              Termin i miejsce
+            </h2>
             <div className="edit-event__row">
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="date">
@@ -490,7 +642,9 @@ const EditEvent: React.FC = () => {
                   className={`pp-input${errors.date ? ' pp-input--error' : ''}`}
                 />
                 {errors.date && (
-                  <span className="pp-field-error edit-event__error">{errors.date}</span>
+                  <span className="pp-field-error edit-event__error">
+                    {errors.date}
+                  </span>
                 )}
               </div>
 
@@ -508,7 +662,9 @@ const EditEvent: React.FC = () => {
                   className={`pp-input${errors.time ? ' pp-input--error' : ''}`}
                 />
                 {errors.time && (
-                  <span className="pp-field-error edit-event__error">{errors.time}</span>
+                  <span className="pp-field-error edit-event__error">
+                    {errors.time}
+                  </span>
                 )}
               </div>
             </div>
@@ -527,137 +683,121 @@ const EditEvent: React.FC = () => {
                 placeholder="Gdzie odbędzie się wydarzenie?"
               />
             </div>
+          </section>
 
-            <div className="pp-field edit-event__field">
-              <label className="pp-label" htmlFor="maxGuests">
-                <Users size={20} />
-                Maksymalna liczba gości *
-              </label>
-              <input
-                type="number"
-                id="maxGuests"
-                name="maxGuests"
-                value={formData.maxGuests}
-                onChange={handleInputChange}
-                min="1"
-                className={`pp-input${errors.maxGuests ? ' pp-input--error' : ''}`}
+          <aside className="edit-event__section edit-event__art">
+            <h2>
+              <ImageIcon />
+              Podgląd wydarzenia
+            </h2>
+            <div className="edit-event__preview">
+              <EventArtwork
+                className="edit-event__cover"
+                event={{
+                  id: event.id,
+                  coverPattern: formData.coverPattern,
+                  coverSource: formData.coverSource,
+                  imageUrl: imagePreview || event.imageUrl,
+                }}
               />
-              {errors.maxGuests && (
-                <span className="pp-field-error edit-event__error">{errors.maxGuests}</span>
-              )}
-            </div>
-          </div>
-
-          <div className="edit-event__section">
-            <h2>Dodatkowe ustawienia</h2>
-
-            <div className="edit-event__row">
-              <div className="pp-field edit-event__field">
-                <label className="pp-label" htmlFor="rsvpDeadlineDate">
-                  <Clock size={20} />
-                  Termin potwierdzeń (RSVP)
-                </label>
-                <input
-                  type="date"
-                  id="rsvpDeadlineDate"
-                  name="rsvpDeadlineDate"
-                  value={formData.rsvpDeadlineDate}
-                  onChange={handleInputChange}
-                  max={formData.date || undefined}
-                  className={`pp-input${errors.rsvpDeadlineDate ? ' pp-input--error' : ''}`}
-                />
-                {errors.rsvpDeadlineDate && (
-                  <span className="pp-field-error edit-event__error">
-                    {errors.rsvpDeadlineDate}
-                  </span>
-                )}
-              </div>
-
-              <div className="pp-field edit-event__field">
-                <label className="pp-label" htmlFor="rsvpDeadlineTime">
-                  <Clock size={20} />
-                  Godzina terminu
-                </label>
-                <input
-                  type="time"
-                  id="rsvpDeadlineTime"
-                  name="rsvpDeadlineTime"
-                  value={formData.rsvpDeadlineTime}
-                  onChange={handleInputChange}
-                  className={`pp-input${errors.rsvpDeadlineTime ? ' pp-input--error' : ''}`}
-                />
-                {errors.rsvpDeadlineTime && (
-                  <span className="pp-field-error edit-event__error">
-                    {errors.rsvpDeadlineTime}
-                  </span>
-                )}
+              <div className="edit-event__preview-text">
+                <h3>{formData.title.trim() || 'Tytuł wydarzenia'}</h3>
+                <span>
+                  <Calendar />
+                  {formData.date
+                    ? format(new Date(formData.date + 'T12:00'), 'dd.MM.yyyy')
+                    : 'Brak daty'}{' '}
+                  · {formData.time || '–'}
+                </span>
+                <span>
+                  <MapPin />
+                  {formData.location.trim() || 'Brak lokalizacji'}
+                </span>
+                <span>
+                  <Users />
+                  {event.guestCount} / {formData.maxGuests} miejsc
+                </span>
               </div>
             </div>
-            <p className="edit-event__field-hint">
-              Pozostaw puste, aby zezwolić na zmiany odpowiedzi do dnia
-              wydarzenia.
-            </p>
 
-            <div className="pp-field edit-event__field">
-              <label className="pp-label" htmlFor="dresscode">Dress code</label>
-              <input
-                type="text"
-                id="dresscode"
-                name="dresscode"
-                value={formData.dresscode}
-                onChange={handleInputChange}
-                placeholder="np. Strój elegancki, Casual"
-              />
-            </div>
-
-            <div className="pp-field edit-event__field">
-              <label className="pp-label" htmlFor="additionalInfo">Dodatkowe informacje</label>
-              <textarea
-                id="additionalInfo"
-                name="additionalInfo"
-                value={formData.additionalInfo}
-                onChange={handleInputChange}
-                placeholder="Dodatkowe informacje dla gości..."
-                rows={3}
-              />
-            </div>
-
-            <div className="pp-field edit-event__field">
-              <label className="pp-label" htmlFor="image">
-                <Upload size={20} />
-                Zdjęcie wydarzenia
+            <CoverPicker
+              value={
+                formData.coverSource === 'photo'
+                  ? undefined
+                  : formData.coverPattern
+              }
+              onChange={coverPattern =>
+                setFormData(prev => ({
+                  ...prev,
+                  coverPattern,
+                  coverSource: 'pattern',
+                }))
+              }
+            />
+            <div className="edit-event__photos">
+              <label className="edit-event__upload">
+                <Upload size={17} /> Wybierz zdjęcie
+                <input
+                  type="file"
+                  name="image"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                />
               </label>
-              <input
-                type="file"
-                id="image"
-                name="image"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="edit-event__file-input"
-              />
-              {imagePreview && (
-                <div className="edit-event__image-preview">
-                  <img src={imagePreview} alt="Podgląd" />
-                </div>
+              {formData.image && (
+                <button
+                  type="button"
+                  aria-pressed={formData.coverSource === 'photo'}
+                  onClick={() =>
+                    setFormData(prev => ({ ...prev, coverSource: 'photo' }))
+                  }
+                >
+                  {formData.image.name}
+                </button>
+              )}
+              {event.imageUrl && (
+                <button
+                  type="button"
+                  aria-pressed={
+                    !formData.image && formData.coverSource === 'photo'
+                  }
+                  onClick={() =>
+                    setFormData(prev => ({
+                      ...prev,
+                      coverSource: 'photo',
+                      image: undefined,
+                    }))
+                  }
+                >
+                  Zapisane zdjęcie
+                </button>
               )}
             </div>
-          </div>
+          </aside>
         </div>
-
-        <div className="edit-event__actions">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="edit-event__cancel"
-          >
-            <X size={20} />
-            Anuluj
-          </button>
-          <button type="submit" disabled={saving} className="pp-btn pp-btn--primary edit-event__save">
-            <Save size={20} />
-            {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
-          </button>
-        </div>
+        {createPortal(
+          <div className="edit-event__actions">
+            <button
+              type="button"
+              onClick={handleCancel}
+              disabled={saving}
+              className="pp-btn pp-btn--outline edit-event__cancel"
+            >
+              <X size={20} />
+              Anuluj
+            </button>
+            <button
+              type="submit"
+              form="edit-event-form"
+              disabled={saving}
+              className="pp-btn pp-btn--primary edit-event__save"
+            >
+              <Save size={20} />
+              {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
+            </button>
+          </div>,
+          document.body
+        )}
       </form>
 
       <Modal
@@ -679,7 +819,7 @@ const EditEvent: React.FC = () => {
               onClick={confirmCancel}
               className="pp-btn pp-btn--danger edit-event__modal-btn"
             >
-              Anuluj edycję
+              Wróć do wydarzenia
             </button>
           </>
         }

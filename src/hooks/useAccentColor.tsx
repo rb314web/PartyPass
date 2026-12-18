@@ -1,5 +1,6 @@
 // hooks/useAccentColor.tsx
 import { useEffect } from 'react';
+import { safeStorage } from '../utils/safeStorage';
 
 const accentColors = {
   blue: {
@@ -71,13 +72,13 @@ export const useAccentColor = () => {
   useEffect(() => {
     // Załaduj zapisany kolor przy montowaniu
     const savedColorId =
-      (localStorage.getItem('accentColor') as
+      (safeStorage.getItem('accentColor') as
         | keyof typeof accentColors
         | 'custom') || 'blue';
 
     if (savedColorId === 'custom') {
       const customColor =
-        localStorage.getItem('customAccentColor') || '#6366f1';
+        safeStorage.getItem('customAccentColor') || '#6366f1';
       applyCustomColor(customColor);
     } else {
       applyAccentColor(savedColorId);

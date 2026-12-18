@@ -19,13 +19,11 @@ describe('LandingReveal', () => {
 
   it('reveals content when observed', async () => {
     render(
-      <LandingReveal>
-        <p>Visible copy</p>
-      </LandingReveal>
+      <LandingReveal>Visible copy</LandingReveal>
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Visible copy').parentElement).toHaveClass('landing-reveal--visible');
+      expect(screen.getByText('Visible copy')).toHaveClass('landing-reveal--visible');
     });
   });
 

@@ -250,3 +250,19 @@
     }
   }
 }
+
+.dark {
+  .pp-input, .pp-textarea, .pp-select, .pp-search {
+    background-color: var(--night-inset);
+    border-color: var(--border-secondary);
+
+    &:focus, &:focus-within {
+      border-color: var(--border-focus);
+      box-shadow: var(--shadow-focus);
+    }
+  }
+
+  .pp-input--error, .pp-textarea--error, .pp-select--error {
+    border-color: var(--color-error);
+  }
+}

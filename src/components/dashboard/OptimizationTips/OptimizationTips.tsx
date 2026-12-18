@@ -1,12 +1,9 @@
 import React from 'react';
 import {
-  Zap,
-  Users,
   Calendar,
   Clock,
   Sparkles,
   Trophy,
-  Gift,
   Send,
   Bell,
 } from 'lucide-react';

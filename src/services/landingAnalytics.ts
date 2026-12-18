@@ -1,4 +1,3 @@
-import { logEvent } from 'firebase/analytics';
 import { getFirebaseAnalytics } from '../config/firebase';
 import { hasAnalyticsConsent } from './cookieConsent';
 import { trackEvent } from '../hooks/useAnalytics';
@@ -24,10 +23,12 @@ function sendEvent(name: string, params: EventParams) {
 
   trackEvent(name, params);
 
-  void getFirebaseAnalytics().then(analytics => {
-    if (analytics) {
-      logEvent(analytics, name, params);
-    }
+  // SDK analityki (i `logEvent`) ładujemy dopiero po zgodzie — dynamiczny import
+  // trzyma go poza paczką startową strony głównej.
+  void getFirebaseAnalytics().then(async analytics => {
+    if (!analytics) return;
+    const { logEvent } = await import('firebase/analytics');
+    logEvent(analytics, name, params);
   });
 }
 
@@ -53,7 +54,10 @@ export function trackLandingContactSubmit(success: boolean) {
   });
 }
 
-export function trackLandingPricingSelect(plan: string, action: 'register' | 'contact') {
+export function trackLandingPricingSelect(
+  plan: string,
+  action: 'register' | 'contact' | 'manage_plan'
+) {
   sendEvent('landing_pricing_select', { plan, action });
 }
 

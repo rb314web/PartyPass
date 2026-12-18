@@ -1,11 +1,9 @@
-import logger from '../../../utils/logger';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Users,
   Search,
-  Filter,
   Plus,
   Download,
   Mail,

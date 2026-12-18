@@ -1,3 +1,5 @@
+/* eslint-disable testing-library/no-node-access -- test sprawdza tagi <meta> w <head>,
+   których Testing Library nie odpytuje (to nie jest DOM komponentu). */
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
@@ -50,5 +52,23 @@ describe('useLandingSeo', () => {
     expect(
       document.querySelector('meta[property="og:url"]')?.getAttribute('content')
     ).toBe('https://partypass.pl/?lang=en');
+  });
+
+  it('keeps the URL in sync with the language and preserves the hash', async () => {
+    window.history.replaceState({ key: 'r1' }, '', '/#pricing');
+    const { rerender } = renderHook(() => useLandingSeo(), { wrapper });
+    expect(window.location.search).toBe('');
+
+    await changeAppLanguage('en');
+    rerender();
+    expect(window.location.search).toBe('?lang=en');
+    expect(window.location.hash).toBe('#pricing');
+    expect(window.history.state).toEqual({ key: 'r1' });
+
+    await changeAppLanguage('pl');
+    rerender();
+    expect(window.location.search).toBe('');
+
+    window.history.replaceState(null, '', '/');
   });
 });

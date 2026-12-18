@@ -27,7 +27,7 @@
   .event-card,
   .events__summary-item,
   .events__toolbar,
-  .contacts__card,
+  .contacts__list,
   .activities__item,
   .analytics__trends-panel,
   .search-page__result,
@@ -49,7 +49,6 @@
   }
 
   .events__summary-item,
-  .contacts__card,
   .activities__item,
   .search-page__result {
     border-radius: var(--dashboard-radius-md);

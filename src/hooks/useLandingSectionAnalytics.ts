@@ -15,6 +15,22 @@ const LANDING_SECTIONS: { id: string; section: LandingSection }[] = [
   { id: 'contact', section: 'contact' },
 ];
 
+/** Sekcja widoczna w co najmniej 35% własnej wysokości… */
+const MIN_SECTION_RATIO = 0.35;
+/** …albo zajmuje co najmniej połowę ekranu (długie sekcje, np. cennik na telefonie,
+ * nigdy nie osiągną 35% własnej wysokości). */
+const MIN_VIEWPORT_COVERAGE = 0.5;
+/** Gęste progi, żeby callback odpalał się też dla sekcji wyższych niż ekran. */
+const VIEW_THRESHOLDS = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, MIN_SECTION_RATIO];
+
+function isMeaningfulView(entry: IntersectionObserverEntry): boolean {
+  if (entry.intersectionRatio >= MIN_SECTION_RATIO) return true;
+
+  const viewportHeight = entry.rootBounds?.height || window.innerHeight;
+  const visibleHeight = entry.intersectionRect?.height ?? 0;
+  return viewportHeight > 0 && visibleHeight / viewportHeight >= MIN_VIEWPORT_COVERAGE;
+}
+
 /** Tracks first meaningful view of each landing section (IntersectionObserver). */
 export function useLandingSectionAnalytics() {
   const seenRef = useRef(new Set<LandingSection>());
@@ -23,7 +39,7 @@ export function useLandingSectionAnalytics() {
     const observer = new IntersectionObserver(
       entries => {
         entries.forEach(entry => {
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.35) {
+          if (!entry.isIntersecting || !isMeaningfulView(entry)) {
             return;
           }
 
@@ -41,7 +57,7 @@ export function useLandingSectionAnalytics() {
           trackLandingSectionView(match.section);
         });
       },
-      { threshold: [0.35] }
+      { threshold: VIEW_THRESHOLDS }
     );
 
     const observeSections = () => {

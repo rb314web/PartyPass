@@ -1,6 +1,7 @@
 // hooks/useNavigationHistory.tsx
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { safeStorage } from '../utils/safeStorage';
 
 interface NavigationHistoryItem {
   path: string;
@@ -100,12 +101,12 @@ export const useNavigationHistory = () => {
       currentIndex,
       timestamp: Date.now(),
     };
-    localStorage.setItem('navigationHistory', JSON.stringify(historyData));
+    safeStorage.setItem('navigationHistory', JSON.stringify(historyData));
   }, [history, currentIndex]);
 
   // Wczytaj historię z localStorage przy starcie
   useEffect(() => {
-    const saved = localStorage.getItem('navigationHistory');
+    const saved = safeStorage.getItem('navigationHistory');
     if (saved) {
       try {
         const data = JSON.parse(saved);

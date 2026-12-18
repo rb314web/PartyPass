@@ -6,7 +6,7 @@ describe('HowItWorks', () => {
   it('renders section with accessible title', () => {
     render(<HowItWorks />);
 
-    const section = document.getElementById('how-it-works');
+    const section = screen.getByRole('region', { name: /od pomysłu do potwierdzeń/i });
     expect(section).toBeInTheDocument();
     expect(section).toHaveAttribute('aria-labelledby', 'how-it-works-title');
     expect(

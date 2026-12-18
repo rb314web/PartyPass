@@ -3,8 +3,9 @@ import * as admin from 'firebase-admin';
 import axios from 'axios';
 
 admin.initializeApp();
+export { contactCommand } from './contacts';
 
-export { processRSVPResponse } from './rsvp';
+export { readInvitation, processRSVPResponse } from './rsvp';
 export { sendInvitations } from './invitations';
 
 // EmailJS Configuration - ustaw w Firebase Functions config:
@@ -112,3 +113,4 @@ export const sendContactFormEmail = functions.https.onCall(
     }
   }
 );
+export { sendSmsInvitations } from './sms';

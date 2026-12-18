@@ -3,21 +3,6 @@ import type { Event } from '../types';
 import i18n from '../i18n';
 import { formatAppDate } from './locale';
 
-const polishPlural = (
-  count: number,
-  one: string,
-  few: string,
-  many: string
-): string => {
-  const abs = Math.abs(count);
-  const mod10 = abs % 10;
-  const mod100 = abs % 100;
-
-  if (abs === 1) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
-};
-
 const DEFAULT_EVENT_DURATION_MS = 3 * 60 * 60 * 1000;
 
 /** Termin zmiany RSVP: ustawiony przez organizatora lub godzina rozpoczęcia wydarzenia. */
@@ -328,29 +313,19 @@ export const getWazeUrl = (target: NavigationTarget): string => {
 const isRainyIcon = (icon: string): boolean =>
   icon.includes('09') || icon.includes('10') || icon.includes('11');
 
-const isSnowyIcon = (icon: string): boolean => icon.includes('13');
-
 const isRainyDescription = (description: string): boolean =>
   /deszcz|mżaw|burz|opad/i.test(description);
-
-const isSnowyDescription = (description: string): boolean =>
-  /śnieg|szron/i.test(description);
 
 const isClearIcon = (icon: string): boolean => icon.includes('01');
 
 const isCloudyIcon = (icon: string): boolean =>
   icon.includes('02') || icon.includes('03') || icon.includes('04');
 
-const isFoggyIcon = (icon: string): boolean => icon.includes('50');
-
 const isClearDescription = (description: string): boolean =>
   /bezchmurn|słoneczn|jasno|clear|sunny|mainly clear/i.test(description);
 
 const isCloudyDescription = (description: string): boolean =>
   /zachmurzen|pochmurn|chmur|cloud|overcast/i.test(description);
-
-const isFoggyDescription = (description: string): boolean =>
-  /mgł|szron|fog|mist/i.test(description);
 
 /** Wskazówki na podstawie prognozy od godziny wydarzenia do końca dnia. */
 export const getWeatherPackingTips = (

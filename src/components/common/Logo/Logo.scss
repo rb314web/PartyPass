@@ -43,6 +43,11 @@
   }
 
   // Text fallback (legacy)
+  // Opakowanie wizualnego napisu (aria-hidden) — nie zmienia układu.
+  &__visual-text {
+    display: contents;
+  }
+
   &__text {
     display: inline-flex;
     align-items: center;
@@ -184,7 +189,7 @@
 
     .logo__text--accent {
       color: var(--logo-wordmark-accent, var(--color-primary-dark, #1d4ed8));
-      margin-left: 0.15rem;
+      margin-left: 0; // wordmark „PartyPass” bez odstępu — rozróżnia go tylko kolor
       -webkit-text-fill-color: currentColor;
       background: none;
     }

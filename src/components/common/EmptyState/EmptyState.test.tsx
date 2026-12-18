@@ -1,11 +1,16 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { Calendar } from 'lucide-react';
+import { Calendar, type LucideIcon } from 'lucide-react';
 import EmptyState from './EmptyState';
+
+// Ikona z data-testid — pozwala sprawdzić, co EmptyState jej przekazuje, bez szukania <svg> w DOM.
+const TestIcon = React.forwardRef<SVGSVGElement, React.ComponentProps<typeof Calendar>>(
+  (props, ref) => <Calendar ref={ref} data-testid="empty-state-icon" {...props} />
+) as LucideIcon;
 
 describe('EmptyState', () => {
   const defaultProps = {
-    icon: Calendar,
+    icon: TestIcon,
     title: 'No events found',
     description: 'Create your first event to get started',
   };
@@ -15,9 +20,7 @@ describe('EmptyState', () => {
 
     expect(screen.getByText(defaultProps.title)).toBeInTheDocument();
     expect(screen.getByText(defaultProps.description)).toBeInTheDocument();
-    // Check for the icon SVG
-    const icon = document.querySelector('svg');
-    expect(icon).toBeInTheDocument();
+    expect(screen.getByTestId('empty-state-icon')).toBeInTheDocument();
   });
 
   it('renders action button when provided', () => {
@@ -54,14 +57,13 @@ describe('EmptyState', () => {
   });
 
   it('applies correct CSS classes', () => {
-    const { container } = render(<EmptyState {...defaultProps} />);
-    const emptyState = container.firstChild;
-    expect(emptyState).toHaveClass('empty-state');
+    render(<EmptyState {...defaultProps} className="custom" />);
+    expect(screen.getByTestId('empty-state')).toHaveClass('empty-state', 'custom');
   });
 
   it('renders icon with correct size', () => {
     render(<EmptyState {...defaultProps} />);
-    const icon = document.querySelector('.empty-state__icon svg');
+    const icon = screen.getByTestId('empty-state-icon');
     expect(icon).toHaveAttribute('width', '48');
     expect(icon).toHaveAttribute('height', '48');
   });

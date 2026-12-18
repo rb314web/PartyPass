@@ -9,6 +9,8 @@ import NavigationLinks, {
   buildLandingNavItems,
 } from './components/NavigationLinks/NavigationLinks';
 import { trackLandingNavClick } from '../../../services/landingAnalytics';
+import { useActiveSection } from '../../../hooks/useActiveSection';
+import { scrollToSectionWhenReady } from '../../../utils/scrollToSection';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import LanguageSwitcher from '../LanguageSwitcher/LanguageSwitcher';
 import UserMenu from '../UserMenu/UserMenu';
@@ -146,10 +148,8 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
       if (location.pathname !== '/') {
         navigate('/', { state: { scrollTo: item.href } });
       } else {
-        const element = document.querySelector(item.href);
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth' });
-        }
+        // Czeka na sekcje ładowane lazy zamiast przewijać do skeletonu.
+        scrollToSectionWhenReady(item.href);
       }
     } else {
       // Regular route
@@ -290,12 +290,21 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
 
   const landingHeaderNavItems = useMemo(
     () => buildLandingNavItems(t, 'header'),
-    [t, i18n.language]
+    [t]
   );
   const landingFullNavItems = useMemo(
     () => buildLandingNavItems(t, 'full'),
-    [t, i18n.language]
+    [t]
   );
+  const landingSectionIds = useMemo(
+    () => landingFullNavItems.map((item) => item.href.replace(/^#/, '')),
+    [landingFullNavItems]
+  );
+  const activeLandingId = useActiveSection(
+    landingSectionIds,
+    variant === 'landing' && location.pathname === '/'
+  );
+  const activeLandingHref = activeLandingId ? `#${activeLandingId}` : null;
 
   const navigateToAuth = useCallback(
     (path: '/login' | '/register') => {
@@ -461,13 +470,18 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
           {variant !== 'dashboard' && (
             <div className="unified-header__left">
               <div className="unified-header__logo">
-                <h1
+                {/* Link, nie <h1>: jedyny <h1> na stronie należy do treści (np. hero). */}
+                <a
+                  href="/"
                   className="logo"
-                  onClick={handleLogoClick}
-                  style={{ cursor: 'pointer' }}
+                  aria-label={t('nav.homeAria')}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    handleLogoClick();
+                  }}
                 >
                   <LogoText />
-                </h1>
+                </a>
               </div>
             </div>
           )}
@@ -487,6 +501,7 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
               <NavigationLinks
                 onItemClick={handleNavigationClick}
                 items={landingHeaderNavItems}
+                activeHref={activeLandingHref}
                 showDescriptions={false}
                 showIcons={false}
               />
@@ -506,9 +521,9 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
           >
             <div ref={leftMeasureRef} className="unified-header__left">
               <div className="unified-header__logo">
-                <h1 className="logo">
+                <span className="logo">
                   <LogoText />
-                </h1>
+                </span>
               </div>
             </div>
             {(variant === 'landing' || variant === 'auth') && (
@@ -584,6 +599,7 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
                 <NavigationLinks
                   onItemClick={handleNavigationClick}
                   items={landingFullNavItems}
+                  activeHref={activeLandingHref}
                   vertical
                   showDescriptions={false}
                   showIcons

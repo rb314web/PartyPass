@@ -8,21 +8,17 @@ import React, {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import { Icon } from 'leaflet';
+import { divIcon } from 'leaflet';
 import { MapPin, ExternalLink, Copy } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
+import '../../../../../styles/leaflet-overrides.css';
 import { formatRsvpLocationDisplay } from '../../../../../utils/rsvpEventHelpers';
 import './EventLocationMap.scss';
 
-// Fix for default markers in react-leaflet
-delete (Icon.Default.prototype as any)._getIconUrl;
-Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+const locationPin = divIcon({
+  className: 'event-location-map__pin',
+  iconSize: [32, 32],
+  iconAnchor: [16, 38],
 });
 
 interface EventLocationMapProps {
@@ -87,14 +83,9 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
     return () => observer.disconnect();
   }, [themeMode]);
 
-  // Choose tile layer based on theme
-  const tileLayerUrl = isDarkMode
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-
-  const tileLayerAttribution = isDarkMode
-    ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-    : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  const tileLayerUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const tileLayerAttribution =
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
   const addressLines = useMemo(() => {
     if (!location) {
@@ -330,7 +321,7 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
             url={tileLayerUrl}
             attribution={tileLayerAttribution}
           />
-          <Marker position={[coordinates.lat, coordinates.lng]} />
+          <Marker icon={locationPin} title={location} position={[coordinates.lat, coordinates.lng]} />
         </MapContainer>
 
         <div className="event-location-map__info">

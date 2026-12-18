@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 
 interface StableSearchInputProps {
@@ -12,22 +12,26 @@ const StableSearchInput: React.FC<StableSearchInputProps> = ({
   placeholder = 'Szukaj...',
 }) => {
   const [localValue, setLocalValue] = useState('');
-  const [hasInitialized, setHasInitialized] = useState(false);
+  // Najnowszy callback w refie — zmiana tożsamości onSearch nie uruchamia ponownie wyszukiwania.
+  const onSearchRef = useRef(onSearch);
+  // Ostatnio wyszukana fraza — pomija start (pusta fraza) i powtórzenia tej samej wartości.
+  const lastSearchedRef = useRef(localValue);
 
-  // Debounce the search externally - only trigger on localValue change, not onSearch callback change
   useEffect(() => {
-    // Skip the first render to avoid triggering search on mount
-    if (!hasInitialized) {
-      setHasInitialized(true);
-      return;
-    }
+    onSearchRef.current = onSearch;
+  }, [onSearch]);
+
+  // Debounce: wyszukiwanie tylko po zmianie wpisanej frazy.
+  useEffect(() => {
+    if (localValue === lastSearchedRef.current) return;
 
     const timeoutId = setTimeout(() => {
-      onSearch(localValue, localValue);
+      lastSearchedRef.current = localValue;
+      onSearchRef.current(localValue, localValue);
     }, 300);
 
     return () => clearTimeout(timeoutId);
-  }, [localValue]); // Removed onSearch dependency to prevent re-triggering when callback changes
+  }, [localValue]);
 
   return (
     <div className="contacts__search">

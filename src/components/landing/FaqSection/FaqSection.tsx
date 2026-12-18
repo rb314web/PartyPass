@@ -1,9 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import LandingReveal from '../LandingReveal/LandingReveal';
+import { FAQ_ITEMS } from './faqItems';
 import './FaqSection.scss';
-
-const FAQ_ITEMS = ['freePlan', 'guestAccount', 'emailInvites', 'changePlan', 'rsvpLink'] as const;
 
 const FaqSection: React.FC = () => {
   const { t } = useTranslation();

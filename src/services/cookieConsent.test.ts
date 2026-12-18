@@ -37,4 +37,20 @@ describe('cookieConsent', () => {
     expect(listener).toHaveBeenCalledWith('accepted');
     unsubscribe();
   });
+
+  it('keeps the choice for the session when storage is blocked', () => {
+    const getter = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+
+    setCookieConsent('accepted');
+    expect(getCookieConsent()).toBe('accepted');
+    expect(hasAnalyticsConsent()).toBe(true);
+
+    getter.mockRestore();
+    // Po odblokowaniu zapis do storage przejmuje rolę źródła prawdy.
+    setCookieConsent('rejected');
+    localStorage.clear();
+    expect(getCookieConsent()).toBeNull();
+  });
 });

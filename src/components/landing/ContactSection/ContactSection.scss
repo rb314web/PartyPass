@@ -266,8 +266,9 @@
       min-height: 65px;
     }
 
-    .pp-btn--outline {
-      @include l.l-btn-outline;
+    // Wysłanie formularza to główna akcja — przycisk pełny, nie obrysowany.
+    .pp-btn--primary {
+      @include l.l-btn-primary;
     }
 
     @media (max-width: 520px) {

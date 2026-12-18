@@ -54,7 +54,6 @@ function AppContent() {
             <LanguageProvider>
             <Router>
               <AnalyticsListener />
-              <CookieConsent />
               <ScrollToTop />
               <LanguageContentTransition>
               <div className="App">
@@ -132,6 +131,9 @@ function AppContent() {
                 <BottomNavigation />
               </div>
               </LanguageContentTransition>
+              {/* Na końcu DOM: baner jest przypięty do dołu ekranu, więc kolejność Tab
+                  zgadza się z wyglądem, a „Przejdź do treści” zostaje pierwszym linkiem. */}
+              <CookieConsent />
             </Router>
             </LanguageProvider>
           </AuthProvider>

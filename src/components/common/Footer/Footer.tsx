@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronUp, Mail } from 'lucide-react';
 import Logo from '../Logo/Logo';
 import { trackLandingFooterClick } from '../../../services/landingAnalytics';
+import { scrollToSectionWhenReady } from '../../../utils/scrollToSection';
 import './Footer.scss';
 
 interface FooterLink {
@@ -19,7 +20,7 @@ interface FooterProps {
 const CURRENT_YEAR = new Date().getFullYear();
 
 const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const isLanding = variant === 'landing';
@@ -34,7 +35,7 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
       { label: t('landing.nav.faq'), to: '/#faq' },
       { label: t('landing.nav.contact'), to: '/#contact' },
     ],
-    [t, i18n.language]
+    [t]
   );
 
   const legalLinks: FooterLink[] = useMemo(
@@ -43,7 +44,7 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
       { label: t('landing.footer.terms'), to: '/terms' },
       { label: t('landing.footer.rodo'), to: '/rodo' },
     ],
-    [t, i18n.language]
+    [t]
   );
 
   const scrollToTop = useCallback(() => {
@@ -52,6 +53,10 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
 
   const handleAnchorClick = useCallback(
     (event: React.MouseEvent<HTMLAnchorElement>, hashPath: string, label: string) => {
+      // Ctrl/Cmd/Shift/środkowy przycisk — zostaw przeglądarce (nowa karta itp.).
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
       event.preventDefault();
       const hash = hashPath.startsWith('/#') ? hashPath.slice(1) : hashPath;
 
@@ -64,10 +69,8 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
         return;
       }
 
-      const element = document.querySelector(hash);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      // Czeka na sekcje ładowane lazy zamiast przewijać do skeletonu.
+      scrollToSectionWhenReady(hash);
     },
     [isLanding, location.pathname, navigate]
   );
@@ -142,7 +145,7 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
           >
           {/* Site Map Section */}
             <section className="footer__section">
-            <h4 className="footer__section-title">{t('landing.footer.siteMap')}</h4>
+            <h2 className="footer__section-title">{t('landing.footer.siteMap')}</h2>
             <ul className="footer__links">
                 {siteMapLinks.map((link) => (
                 <li key={link.to}>
@@ -174,7 +177,7 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
           {/* Legal Section */}
             {legalLinks.length > 0 && !isLanding && (
               <section className="footer__section">
-            <h4 className="footer__section-title">{t('landing.footer.legal')}</h4>
+            <h2 className="footer__section-title">{t('landing.footer.legal')}</h2>
             <ul className="footer__links">
                   {legalLinks.map((link) => (
                     <li key={link.to}>

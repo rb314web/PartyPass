@@ -27,6 +27,8 @@ import PageHeader from '../../../common/PageHeader/PageHeader';
 import { useToast } from '../../../../hooks/useToast';
 import { useTranslation } from 'react-i18next';
 
+const PLAN_ICONS = { starter: Zap, pro: Star, enterprise: Crown } as const;
+
 const PlanSettings: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -55,14 +57,12 @@ const PlanSettings: React.FC = () => {
   const planType = (user?.planType as PlanType) || 'starter';
   const planLimits = getPlanLimits(planType);
 
-  const planIcons = { starter: Zap, pro: Star, enterprise: Crown } as const;
-
   const plans = useMemo(() => {
     const catalog = getPlanCatalog(t);
     return catalog.map(entry => ({
       id: entry.id,
       name: entry.name,
-      icon: planIcons[entry.id],
+      icon: PLAN_ICONS[entry.id],
       price: entry.pricing,
       description: entry.description,
       popular: entry.popular,

@@ -81,7 +81,7 @@
   border: none;
   border-radius: 0;
 
-  --preview-crossfade-ms: 420ms;
+  --preview-crossfade-ms: 560ms;
   --preview-crossfade-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   .rsvp__shell {
@@ -182,20 +182,31 @@
     }
   }
 
+  // Sekwencyjne przejście (fade-out → fade-in) zamiast crossfade'u: teksty o różnej
+  // szerokości nigdy nie są widoczne jednocześnie, więc nie „nakładają się” na siebie.
   .rsvp-preview__morph-layer {
+    --morph-half: calc(var(--preview-crossfade-ms) / 2);
+
     opacity: 1;
-    transition: opacity var(--preview-crossfade-ms) var(--preview-crossfade-ease);
+    transform: translateY(0);
+    transition:
+      opacity var(--morph-half) var(--preview-crossfade-ease),
+      transform var(--morph-half) var(--preview-crossfade-ease);
 
     &--base.is-dimming {
       opacity: 0;
+      transform: translateY(-4px);
     }
 
     &--overlay {
       opacity: 0;
+      transform: translateY(4px);
       pointer-events: none;
 
       &.is-visible {
         opacity: 1;
+        transform: translateY(0);
+        transition-delay: var(--morph-half);
       }
     }
   }
@@ -245,8 +256,10 @@
     margin-bottom: clamp(0.9rem, 2vw, 1.15rem);
   }
 
+  // Bez przełącznika języka etykieta nie rozciąga się na całą wolną szerokość.
   .rsvp-hero__eyebrow {
     min-width: 0;
+    justify-self: start;
   }
 
   .rsvp-hero__top-actions {
@@ -258,7 +271,7 @@
 
   .rsvp-countdown {
     min-width: 0;
-    max-width: 9.5rem;
+    max-width: 100%;
 
     span {
       @include preview-text-ellipsis;

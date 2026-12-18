@@ -1,7 +1,11 @@
 // config/firebase.ts
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import {
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+} from 'firebase/auth';
 import type { Analytics } from 'firebase/analytics';
 import type { FirebaseStorage } from 'firebase/storage';
 import type { Functions } from 'firebase/functions';
@@ -26,9 +30,24 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 
 const app = initializeApp(firebaseConfig);
 
-/** Wymagane przy starcie — logowanie i dane aplikacji. */
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+/** Instancja aplikacji Firebase (np. dla `config/firestore`). */
+export const firebaseApp = app;
+
+/**
+ * Wymagane przy starcie — stan logowania.
+ *
+ * Jak `getAuth()`, ale BEZ `popupRedirectResolver`: `getAuth()` od razu ładuje
+ * `__/auth/iframe.js` (~95 kB) i odpytuje konfigurację projektu, nawet gdy nikt się
+ * nie loguje (strona główna). Resolver przekazujemy dopiero przy logowaniu przez
+ * Google (`signInWithPopup(auth, provider, browserPopupRedirectResolver)`).
+ * Lista persistence = domyślna z `getAuth()` w przeglądarce.
+ */
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+});
+
+// Firestore (`db`) jest w `config/firestore` — osobno, żeby SDK Firestore (~60 kB gzip)
+// nie trafiał do paczki startowej strony głównej. Kod startowy ładuje go dynamicznie.
 
 let storageInstance: FirebaseStorage | null = null;
 let storageLoad: Promise<FirebaseStorage> | null = null;

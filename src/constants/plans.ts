@@ -19,6 +19,20 @@ export const PLAN_PRICING: Record<
   enterprise: { monthly: 99, yearly: 990 },
 };
 
+/**
+ * Największy rabat za płatność roczną wśród płatnych planów, w pełnych procentach
+ * (np. 290 zamiast 12 × 29 = 348 → 17%). Używane w przełączniku cyklu w cenniku.
+ */
+export function getYearlyDiscountPercent(
+  pricing: Record<PlanType, { monthly: number; yearly: number }> = PLAN_PRICING
+): number {
+  const discounts = Object.values(pricing)
+    .filter(({ monthly }) => monthly > 0)
+    .map(({ monthly, yearly }) => 1 - yearly / (monthly * 12));
+  if (discounts.length === 0) return 0;
+  return Math.round(Math.max(...discounts) * 100);
+}
+
 export const POPULAR_PLAN_ID: PlanType = 'pro';
 
 export interface PlanCatalogEntry {
@@ -64,17 +78,6 @@ export function getPlanCatalogEntry(
 export function getPlanCatalog(t: TFunction): PlanCatalogEntry[] {
   return PLAN_IDS.map(id => getPlanCatalogEntry(t, id));
 }
-
-/** @deprecated Użyj getPlanCatalog(t) */
-export const PLAN_CATALOG: PlanCatalogEntry[] = PLAN_IDS.map(id => ({
-  id,
-  name: id.charAt(0).toUpperCase() + id.slice(1),
-  description: '',
-  pricing: PLAN_PRICING[id],
-  popular: id === POPULAR_PLAN_ID,
-  features: [],
-  limitations: id === 'starter' ? [] : undefined,
-}));
 
 export function getPlanById(t: TFunction, id: PlanType): PlanCatalogEntry {
   return getPlanCatalogEntry(t, id);

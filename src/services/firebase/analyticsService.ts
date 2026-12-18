@@ -1,3 +1,6 @@
+import { normalize } from '../../utils/normalizeSearch';
+import { getInvitedSeatCount } from '../../utils/partyInvitationUtils';
+import type { EventGuest } from '../../types';
 // services/firebase/analyticsService.ts
 import {
   collection,
@@ -9,7 +12,7 @@ import {
   Timestamp,
   onSnapshot,
 } from 'firebase/firestore';
-import { db } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import { COLLECTIONS } from '../../types/firebase';
 import {
   formatEventCategory,
@@ -122,7 +125,7 @@ export function buildAnalyticsDateRange(days: number): {
   const endDate = new Date();
   endDate.setHours(23, 59, 59, 999);
   const startDate = new Date();
-  startDate.setDate(startDate.getDate() - days);
+  startDate.setDate(startDate.getDate() - days + 1);
   startDate.setHours(0, 0, 0, 0);
   return { startDate, endDate };
 }
@@ -140,7 +143,9 @@ function normalizeEventLocation(event: { location?: unknown }): string {
     : 'Brak lokalizacji';
 }
 
-function buildFilterOptions(events: Array<{ category?: string; location?: unknown }>) {
+function buildFilterOptions(
+  events: Array<{ category?: string; location?: unknown }>
+) {
   const eventTypes = new Set<string>();
   const locations = new Set<string>();
 
@@ -173,7 +178,7 @@ function applyEventFilters(
     date?: unknown;
     createdAt?: unknown;
   }>,
-  guests: Array<{ eventId: string }>,
+  guests: Array<Partial<EventGuest> & { eventId: string }>,
   filters: AnalyticsFilter
 ): typeof events {
   let result = events;
@@ -187,9 +192,7 @@ function applyEventFilters(
 
   if (filters.locations?.length) {
     const locs = new Set(filters.locations);
-    result = result.filter(event =>
-      locs.has(normalizeEventLocation(event))
-    );
+    result = result.filter(event => locs.has(normalizeEventLocation(event)));
   }
 
   if (filters.status?.length) {
@@ -200,23 +203,29 @@ function applyEventFilters(
   }
 
   if (filters.searchQuery?.trim()) {
-    const q = filters.searchQuery.trim().toLowerCase();
+    const words = normalize(filters.searchQuery.trim()).split(/\s+/);
     result = result.filter(event => {
-      const title = (event.title ?? '').toLowerCase();
-      const location = normalizeEventLocation(event).toLowerCase();
-      return title.includes(q) || location.includes(q);
+      const haystack = normalize(
+        [
+          event.title,
+          normalizeEventLocation(event),
+          formatEventCategory(event.category?.trim() || 'other'),
+        ].join(' ')
+      );
+      return words.every(word => haystack.includes(word));
     });
   }
 
   if (
     filters.guestCountMin != null ||
-    (filters.guestCountMax != null && filters.guestCountMax < Number.MAX_SAFE_INTEGER)
+    (filters.guestCountMax != null &&
+      filters.guestCountMax < Number.MAX_SAFE_INTEGER)
   ) {
     const guestsByEventId = new Map<string, number>();
     guests.forEach(guest => {
       guestsByEventId.set(
         guest.eventId,
-        (guestsByEventId.get(guest.eventId) ?? 0) + 1
+        (guestsByEventId.get(guest.eventId) ?? 0) + getInvitedSeatCount(guest)
       );
     });
     const min = filters.guestCountMin ?? 0;
@@ -314,6 +323,10 @@ export class AnalyticsService {
     userId: string,
     filters: AnalyticsFilter = {}
   ): Promise<AnalyticsReport> {
+    return this.buildReport(await this.loadReportData(userId), filters);
+  }
+
+  static async loadReportData(userId: string) {
     try {
       const eventsQuery = query(
         collection(db, COLLECTIONS.EVENTS),
@@ -329,31 +342,32 @@ export class AnalyticsService {
 
       const eventIds = events.map(e => e.id);
       let guests: any[] = [];
-      
+
       if (eventIds.length > 0) {
         // Firestore 'in' operator ma limit 10 elementów, więc dzielimy na części
         const chunks = [];
         for (let i = 0; i < eventIds.length; i += 10) {
           chunks.push(eventIds.slice(i, i + 10));
         }
-        
+
         for (const chunk of chunks) {
           const guestsQuery = query(
             collection(db, COLLECTIONS.GUESTS),
             where('eventId', 'in', chunk)
           );
           const guestsSnapshot = await getDocs(guestsQuery);
-          guests.push(...guestsSnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-          })));
+          guests.push(
+            ...guestsSnapshot.docs.map(doc => ({
+              id: doc.id,
+              ...doc.data(),
+            }))
+          );
         }
       }
 
-      const report = await this.calculateMetrics(events, guests, filters);
-
       return {
-        ...report,
+        events,
+        guests,
         filterOptions: buildFilterOptions(
           events as Array<{ category?: string; location?: unknown }>
         ),
@@ -365,11 +379,21 @@ export class AnalyticsService {
   }
 
   // Prywatna metoda do obliczania metryk
-  private static async calculateMetrics(
+  static buildReport(
+    source: Awaited<ReturnType<typeof AnalyticsService.loadReportData>>,
+    filters: AnalyticsFilter
+  ): AnalyticsReport {
+    return {
+      ...this.calculateMetrics(source.events, source.guests, filters),
+      filterOptions: source.filterOptions,
+    };
+  }
+
+  private static calculateMetrics(
     events: any[],
     guests: any[],
     filters: AnalyticsFilter
-  ): Promise<AnalyticsReport> {
+  ): AnalyticsReport {
     const now = new Date();
     const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -433,8 +457,21 @@ export class AnalyticsService {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
+    const seats = new Map<string, number>();
+    for (const guest of filteredGuests)
+      seats.set(
+        guest.eventId,
+        (seats.get(guest.eventId) ?? 0) + getInvitedSeatCount(guest)
+      );
+    const totalSeats = Array.from(seats.values()).reduce((a, b) => a + b, 0);
     const monthlyTrends = [];
-    for (let i = 5; i >= 0; i--) {
+    const start = filters.startDate;
+    const span = start
+      ? (rangeEnd.getFullYear() - start.getFullYear()) * 12 +
+        rangeEnd.getMonth() -
+        start.getMonth()
+      : 5;
+    for (let i = span; i >= 0; i--) {
       const monthStart = new Date(
         rangeEnd.getFullYear(),
         rangeEnd.getMonth() - i,
@@ -453,31 +490,26 @@ export class AnalyticsService {
       const monthEvents = filteredEvents.filter(event => {
         const eventDate = getEventScheduleDate(event);
         return (
-          eventDate != null &&
-          eventDate >= monthStart &&
-          eventDate <= monthEnd
+          eventDate != null && eventDate >= monthStart && eventDate <= monthEnd
         );
       });
 
-      const monthGuests = filteredGuests.filter(guest => {
-        const parent = filteredEvents.find(e => e.id === guest.eventId);
-        if (!parent) return false;
-        const eventDate = getEventScheduleDate(parent);
-        return (
-          eventDate != null &&
-          eventDate >= monthStart &&
-          eventDate <= monthEnd
-        );
-      });
+      const ids = new Set(monthEvents.map(event => event.id));
+      const monthGuests = filteredGuests.filter(guest =>
+        ids.has(guest.eventId)
+      );
 
-      const respondedGuests = monthGuests.filter(
-        guest => guest.status !== 'pending'
+      const respondedGuests = monthGuests.filter(guest =>
+        ['accepted', 'maybe', 'declined'].includes(guest.status)
       ).length;
 
       monthlyTrends.push({
-        month: monthStart.toLocaleDateString('pl-PL', { month: 'short' }),
+        month: monthStart.toLocaleDateString(
+          'pl-PL',
+          span >= 12 ? { month: 'short', year: '2-digit' } : { month: 'short' }
+        ),
         events: monthEvents.length,
-        guests: monthGuests.length,
+        guests: monthEvents.reduce((sum, e) => sum + (seats.get(e.id) ?? 0), 0),
         rsvpRate:
           monthGuests.length > 0
             ? (respondedGuests / monthGuests.length) * 100
@@ -488,7 +520,9 @@ export class AnalyticsService {
     // Zaangażowanie gości
     const guestEngagement = {
       confirmed: filteredGuests.filter(g => g.status === 'accepted').length,
-      pending: filteredGuests.filter(g => g.status === 'pending').length,
+      pending: filteredGuests.filter(
+        g => !['accepted', 'maybe', 'declined'].includes(g.status)
+      ).length,
       declined: filteredGuests.filter(g => g.status === 'declined').length,
       maybe: filteredGuests.filter(g => g.status === 'maybe').length,
     };
@@ -506,7 +540,7 @@ export class AnalyticsService {
       };
       locationCount.set(location, {
         count: existing.count + 1,
-        totalGuests: existing.totalGuests + (event.guestCount || 0),
+        totalGuests: existing.totalGuests + (seats.get(event.id) ?? 0),
       });
     });
 
@@ -543,8 +577,8 @@ export class AnalyticsService {
       return { day, count };
     });
 
-    const respondedGuests = filteredGuests.filter(
-      guest => guest.status !== 'pending'
+    const respondedGuests = filteredGuests.filter(guest =>
+      ['accepted', 'maybe', 'declined'].includes(guest.status)
     );
 
     let totalResponseTime = 0;
@@ -587,9 +621,9 @@ export class AnalyticsService {
 
     return {
       totalEvents: filteredEvents.length,
-      totalGuests: filteredGuests.length,
+      totalGuests: totalSeats,
       averageGuestsPerEvent:
-        filteredEvents.length > 0 ? filteredGuests.length / filteredEvents.length : 0,
+        filteredEvents.length > 0 ? totalSeats / filteredEvents.length : 0,
       rsvpRate,
       eventsThisMonth,
       eventsLastMonth,
@@ -669,21 +703,31 @@ export class AnalyticsService {
   // Subskrypcja na zmiany metryk w czasie rzeczywistym
   static subscribeToMetrics(
     userId: string,
-    callback: (metrics: AnalyticsMetric[]) => void
+    callback: (metrics: AnalyticsMetric[]) => void,
+    onError?: (error: Error) => void
   ): () => void {
     const metricsQuery = query(
       collection(db, COLLECTIONS.ANALYTICS),
       where('userId', '==', userId),
+      where(
+        'timestamp',
+        '>=',
+        Timestamp.fromMillis(Date.now() - 48 * 60 * 60 * 1000)
+      ),
       orderBy('timestamp', 'desc')
     );
 
-    return onSnapshot(metricsQuery, snapshot => {
-      const metrics: AnalyticsMetric[] = [];
-      snapshot.forEach(doc => {
-        metrics.push({ id: doc.id, ...doc.data() } as AnalyticsMetric);
-      });
-      callback(metrics);
-    });
+    return onSnapshot(
+      metricsQuery,
+      snapshot => {
+        const metrics: AnalyticsMetric[] = [];
+        snapshot.forEach(doc => {
+          metrics.push({ id: doc.id, ...doc.data() } as AnalyticsMetric);
+        });
+        callback(metrics);
+      },
+      error => onError?.(error)
+    );
   }
 
   // Porównanie okresów

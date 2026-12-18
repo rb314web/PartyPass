@@ -421,25 +421,25 @@
 
 .dark {
   .landing {
-    --l-bg: var(--bg-primary);
-    --l-surface: rgba(255, 255, 255, 0.03);
-    --l-hero-bg: var(--bg-primary);
-    --l-ink: var(--text-primary);
-    --l-muted: var(--text-secondary);
-    --l-line: rgba(255, 255, 255, 0.08);
+    --l-bg: var(--night-canvas);
+    --l-surface: var(--night-surface);
+    --l-hero-bg: var(--night-canvas);
+    --l-ink: var(--night-ink);
+    --l-muted: var(--night-muted);
+    --l-line: var(--night-line);
 
-    --l-accent: #60a5fa;
-    --l-accent-hover: #93c5fd;
-    --l-accent-bright: #3b82f6;
-    --l-accent-soft: rgba(59, 130, 246, 0.12);
-    --l-accent-soft-border: rgba(59, 130, 246, 0.28);
-    --l-accent-ring: rgba(96, 165, 250, 0.2);
-    --l-accent-shadow: rgba(59, 130, 246, 0.28);
+    --l-accent: var(--night-accent);
+    --l-accent-hover: #d5cdff;
+    --l-accent-bright: #9e8aff;
+    --l-accent-soft: #927aff20;
+    --l-accent-soft-border: #927aff4d;
+    --l-accent-ring: #927aff33;
+    --l-accent-shadow: #7156ee38;
 
-    --l-btn-from: #3b82f6;
-    --l-btn-to: #2563eb;
-    --l-btn-hover-from: #60a5fa;
-    --l-btn-hover-to: #3b82f6;
+    --l-btn-from: var(--night-action);
+    --l-btn-to: #533bc2;
+    --l-btn-hover-from: var(--night-action-hover);
+    --l-btn-hover-to: var(--night-action);
 
     --l-cta-bg: #020617;
 
@@ -579,7 +579,7 @@
       }
 
       .logo__text--accent {
-        color: #93c5fd;
+        color: var(--night-accent);
       }
 
       .unified-header__nav-auth .pp-btn--secondary {
@@ -629,7 +629,7 @@
       }
 
       .logo__text--accent {
-        color: #93c5fd;
+        color: var(--night-accent);
       }
 
       .unified-header__auth-btn--secondary {

@@ -39,8 +39,9 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     let unsubscribe: (() => void) | null = null;
 
     try {
-      setIsConnected(true);
+      setIsConnected(false);
       unsubscribe = AnalyticsService.subscribeToMetrics(user.id, rawMetrics => {
+        setIsConnected(true);
         const aggregated = aggregateRecentMetrics(rawMetrics);
 
         setMetrics([
@@ -78,7 +79,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           },
         ]);
         setLastUpdate(new Date());
-      });
+      },()=>setIsConnected(false));
     } catch (error) {
       console.error('Failed to subscribe to real-time metrics:', error);
       setIsConnected(false);

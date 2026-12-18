@@ -1,5 +1,7 @@
 import React, {
   useState,
+  useDeferredValue,
+  useLayoutEffect,
   useMemo,
   useEffect,
   useCallback,
@@ -7,13 +9,16 @@ import React, {
   Suspense,
   lazy,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Users,
   Search,
+  X,
+  ArrowUpDown,
   Plus,
-  ArrowLeftRight,
+  Upload,
   AlertCircle,
   Edit3,
   Trash2,
@@ -22,15 +27,28 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { Contact } from '../../../types';
-import { ContactService, ContactFilters } from '../../../services/firebase/contactService';
+import { ContactService } from '../../../services/firebase/contactService';
 import { queryKeys } from '../../../config/queryClient';
-import { EventGuestService } from '../../../services/firebase/eventGuestService';
-import { canCreateContact, getContactLimitErrorMessage, PlanType } from '../../../services/firebase/planLimitsService';
+import { ContactMatch } from './ContactMatch';
+import ContactDetails from './ContactDetails';
+import { loadDirectory } from './directory';
+import { safeStorage } from '../../../utils/safeStorage';
+import {
+  getPlanLimits,
+  getContactLimitErrorMessage,
+  PlanType,
+} from '../../../services/firebase/planLimitsService';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
 import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleton';
 import DashboardViewBody from '../DashboardViewBody/DashboardViewBody';
 import PlanLimitPopover from '../../common/PlanLimitPopover/PlanLimitPopover';
 import PageHeader from '../../common/PageHeader/PageHeader';
+import { createContactMatcher, matchFields } from './contactSearch';
+import {
+  extraSorts,
+  contactSortOptions,
+  createContactComparator,
+} from './contactSort';
 import './Contacts.scss';
 
 const ImportContacts = lazy(() => import('./ImportContacts/ImportContacts'));
@@ -41,9 +59,7 @@ const AddContactToEvent = lazy(
 const EditContactModal = lazy(() => import('./EditContactModal'));
 const DeleteContactModal = lazy(() => import('./DeleteContactModal'));
 
-const ContactsRouteFallback = () => (
-  <DashboardViewSkeleton variant="list" />
-);
+const ContactsRouteFallback = () => <DashboardViewSkeleton variant="list" />;
 
 const EMPTY_CONTACTS: Contact[] = [];
 
@@ -69,8 +85,10 @@ const Contacts: React.FC = () => {
   });
   const [actionError, setActionError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeSearchQuery, setActiveSearchQuery] = useState(''); // Actually applied search
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const activeSearchQuery = useDeferredValue(searchQuery.trim());
+  const [contactSort, setContactSort] = useState(
+    () => safeStorage.getItem('contacts.sort') || 'firstName-asc'
+  );
 
   // Modal state
   const [addContactOpen, setAddContactOpen] = useState(false);
@@ -78,175 +96,332 @@ const Contacts: React.FC = () => {
   const [deleteContactOpen, setDeleteContactOpen] = useState(false);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [canAddContact, setCanAddContact] = useState(true);
-  const [limitMessage, setLimitMessage] = useState('');
-  const [contactEventCounts, setContactEventCounts] = useState<Map<string, number>>(new Map());
+  const [showFilters, setShowFilters] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; id?: string } | null>(
+    null
+  );
+  const [diet, setDiet] = useState('');
+  const [favorites, setFavorites] = useState(false);
+  const [attributes, setAttributes] = useState('');
+  const [age, setAge] = useState(0);
+  const [detailId, setDetailId] = useState('');
+  const [selection, setSelection] = useState<string[]>([]);
+  const [bulk, setBulk] = useState<Contact[]>([]);
+  const [filter, setFilter] = useState('');
+  const [eventFilter, setEventFilter] = useState('');
+  const [tag, setTag] = useState('');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [preferences, setPreferences] = useState(
+    () => safeStorage.getItem('contacts.preferences') === 'true'
+  );
+  const directory = useQuery({
+    queryKey: ['contactHistory', user?.id],
+    queryFn: () => loadDirectory(user!.id),
+    enabled: !!user?.id,
+  });
+  const refreshInvitations = async (eventId: string) => {
+    if (!user || !directory.data || directory.isFetching) {
+      await directory.refetch();
+      return;
+    }
+    const key = ['contactHistory', user.id];
+    const previous = directory.data;
+    try {
+      const latest = await loadDirectory(user.id, previous, eventId);
+      if (queryClient.getQueryData(key) === previous)
+        queryClient.setQueryData(key, latest);
+      else await queryClient.invalidateQueries({ queryKey: key });
+    } catch {
+      await directory.refetch();
+    }
+  };
   const [addToEventOpen, setAddToEventOpen] = useState(false);
-  const [selectedContactForEvent, setSelectedContactForEvent] = useState<Contact | null>(null);
-  
+  const [selectedContactForEvent, setSelectedContactForEvent] =
+    useState<Contact | null>(null);
+
   // Highlight state for search navigation
-  const [highlightedContactId, setHighlightedContactId] = useState<string | null>(null);
+  const [highlightedContactId, setHighlightedContactId] = useState<
+    string | null
+  >(null);
   const contactRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
 
   const contactsQuery = useQuery({
     queryKey: queryKeys.contacts(user?.id ?? ''),
-    queryFn: async () => {
-      // Przechodzimy przez wszystkie strony (paginacja kursorowa), aby nie
-      // ukrywać kontaktów po przekroczeniu jednej paczki. Wyszukiwanie i
-      // sortowanie działają po stronie klienta na pełnej liście.
-      const filters: ContactFilters = {};
-      const PAGE_SIZE = 100;
-      const MAX_PAGES = 100; // bezpiecznik (do 10k kontaktów)
-      const all: Contact[] = [];
-      let cursor:
-        | Awaited<ReturnType<typeof ContactService.getUserContacts>>['lastDoc']
-        | undefined;
-
-      for (let page = 0; page < MAX_PAGES; page += 1) {
-        const result = await ContactService.getUserContacts(
-          user!.id,
-          filters,
-          PAGE_SIZE,
-          cursor ?? undefined
-        );
-        all.push(...result.contacts);
-        if (!result.hasMore || !result.lastDoc) break;
-        cursor = result.lastDoc;
-      }
-
-      return all;
-    },
+    queryFn: () => ContactService.getAllContacts(user!.id),
     enabled: !!user?.id,
   });
 
   const contacts = contactsQuery.data ?? EMPTY_CONTACTS;
   const error = contactsQuery.isError
-    ? ((contactsQuery.error as Error).message || 'Błąd podczas ładowania kontaktów')
-    : actionError;
+    ? (contactsQuery.error as Error).message ||
+      'Błąd podczas ładowania kontaktów'
+    : null;
 
   // Spinanie stanu ładowania React Query z animacją widoku.
   // Dzięki staleTime powrót na zakładkę nie odpala refetcha → treść od razu z cache.
   useEffect(() => {
-    if (contactsQuery.isFetching) {
+    if (contactsQuery.isLoading) {
       startLoading();
     } else {
       finishLoading();
     }
-  }, [contactsQuery.isFetching, startLoading, finishLoading]);
+  }, [contactsQuery.isLoading, startLoading, finishLoading]);
 
-  // STABLE filtered and sorted contacts - fully memoized
+  const limit = getPlanLimits(user?.planType as PlanType).contacts;
+  const canAddContact = contacts.length < limit;
+  const limitMessage = canAddContact
+    ? ''
+    : getContactLimitErrorMessage(user?.planType as PlanType);
+  const [pendingDelete, setPendingDelete] = useState<Contact | null>(null);
+  const history = directory.data?.history;
+  const details = contacts.find(c => c.id === detailId);
+  const tags = useMemo(
+    () => Array.from(new Set(contacts.flatMap(c => c.tags ?? []))).sort(),
+    [contacts]
+  );
+  const stats = useMemo(() => {
+    const linked = contacts.filter(c => history?.has(c.id)).length;
+    return [
+      { id: '', title: 'Wszystkie', count: contacts.length },
+      { id: 'linked', title: 'Z wydarzeniami', count: history ? linked : null },
+      {
+        id: 'unlinked',
+        title: 'Bez wydarzeń',
+        count: history ? contacts.length - linked : null,
+      },
+      {
+        id: 'missing',
+        title: 'Bez telefonu',
+        count: contacts.filter(c => !c.phone).length,
+      },
+    ];
+  }, [contacts, history]);
   const filteredAndSortedContacts = useMemo(() => {
-    if (!contacts.length) return [];
-
-    let filtered = [...contacts];
-
-    // Client-side filtering only - use activeSearchQuery
-    if (activeSearchQuery.trim()) {
-      const query = activeSearchQuery.toLowerCase().trim();
-      filtered = filtered.filter(
-        contact =>
-          contact.firstName.toLowerCase().includes(query) ||
-          contact.lastName.toLowerCase().includes(query) ||
-          contact.email.toLowerCase().includes(query) ||
-          (contact.phone && contact.phone.toLowerCase().includes(query))
-      );
-    }
-
-    // Sorting
-    filtered.sort((a, b) => {
-      const aName = `${a.firstName} ${a.lastName}`.toLowerCase();
-      const bName = `${b.firstName} ${b.lastName}`.toLowerCase();
-
-      if (sortDirection === 'asc') {
-        return aName.localeCompare(bName);
-      } else {
-        return bName.localeCompare(aName);
-      }
-    });
-
-    return filtered;
-  }, [contacts, activeSearchQuery, sortDirection]);
-
-  // Ładuj liczby wydarzeń per kontakt po załadowaniu listy kontaktów
+    const matches = createContactMatcher(activeSearchQuery);
+    return contacts
+      .filter(c => {
+        const events = history?.get(c.id);
+        if (
+          (filter === 'linked' && !events) ||
+          (filter === 'unlinked' && events) ||
+          (filter === 'missing' && c.phone)
+        )
+          return false;
+        if (eventFilter && !events?.some(e => e.id === eventFilter))
+          return false;
+        if (attributes === 'phone' && !c.phone) return false;
+        if (diet === 'diet' && !c.dietaryRestrictions) return false;
+        if (diet === 'noDiet' && c.dietaryRestrictions) return false;
+        if (favorites && !c.tags?.includes('Ulubione')) return false;
+        if (
+          attributes === 'complete' &&
+          !(c.firstName && c.lastName && c.email && c.phone)
+        )
+          return false;
+        if (
+          attributes === 'incomplete' &&
+          c.firstName &&
+          c.lastName &&
+          c.email &&
+          c.phone
+        )
+          return false;
+        if (age) {
+          const since = new Date();
+          since.setHours(0, 0, 0, 0);
+          since.setDate(since.getDate() - age + 1);
+          if (c.createdAt < since) return false;
+        }
+        if (tag && !c.tags?.includes(tag)) return false;
+        return (
+          !activeSearchQuery ||
+          matches(
+            c,
+            events?.map(event => event.title)
+          )
+        );
+      })
+      .sort(createContactComparator(contactSort, history));
+  }, [
+    contacts,
+    activeSearchQuery,
+    contactSort,
+    filter,
+    tag,
+    eventFilter,
+    attributes,
+    diet,
+    favorites,
+    age,
+    history,
+  ]);
+  const selectedIds = useMemo(() => new Set(selection), [selection]);
+  const chosen = useMemo(
+    () => filteredAndSortedContacts.filter(c => selectedIds.has(c.id)),
+    [filteredAndSortedContacts, selectedIds]
+  );
   useEffect(() => {
-    if (!contacts.length) {
-      setContactEventCounts(new Map());
+    // Preserve selection across pages, never across hidden results.
+    if (selection.length !== chosen.length) setSelection(chosen.map(c => c.id));
+  }, [chosen, selection.length]);
+  const pages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedContacts.length / pageSize)
+  );
+  const current = Math.min(page, pages - 1);
+  const visible = useMemo(
+    () =>
+      filteredAndSortedContacts.slice(
+        current * pageSize,
+        (current + 1) * pageSize
+      ),
+    [current, pageSize, filteredAndSortedContacts]
+  );
+  const resetFilters = useCallback(() => {
+    setFilter('');
+    setTag('');
+    setAge(0);
+    setAttributes('');
+    setDiet('');
+    setFavorites(false);
+    setEventFilter('');
+    setPage(0);
+    setSearchQuery('');
+  }, []);
+  const filtered = !!(
+    activeSearchQuery ||
+    filter ||
+    tag ||
+    age ||
+    attributes ||
+    diet ||
+    favorites ||
+    eventFilter
+  );
+  const toggle = (ids: string[], checked: boolean) =>
+    setSelection(old =>
+      checked
+        ? [...new Set([...old, ...ids])]
+        : old.filter(id => !ids.includes(id))
+    );
+
+  const previousRows = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const previous = previousRows.current;
+    const positions = new Map<string, number>();
+    previousRows.current = positions;
+    if (
+      !showContent ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
       return;
-    }
-    const loadCounts = async () => {
-      try {
-        const ids = contacts.map(c => c.id);
-        const counts = await EventGuestService.getContactEventCounts(ids);
-        setContactEventCounts(counts);
-      } catch (err) {
-        console.warn('Failed to load event counts for contacts:', err);
-      }
-    };
-    loadCounts();
-  }, [contacts]);
 
-  // Sprawdź limit kontaktów przy każdej zmianie listy
-  useEffect(() => {
-    const checkLimit = async () => {
-      if (!user?.id) return;
-      try {
-        const count = await ContactService.getContactCount(user.id);
-        const allowed = canCreateContact(count, user.planType as PlanType);
-        setCanAddContact(allowed);
-        setLimitMessage(allowed ? '' : getContactLimitErrorMessage(user.planType as PlanType));
-      } catch (error) {
-        console.error('Error checking contact limit:', error);
-      }
-    };
-    checkLimit();
-  }, [user?.id, user?.planType, contacts]);
+    // Read positions before starting animations. Limit travel for long lists.
+    for (const { id } of visible) {
+      const row = contactRefs.current[id];
+      if (row) positions.set(id, row.offsetTop);
+    }
+    positions.forEach((top, id) => {
+      const oldTop = previous.get(id);
+      if (oldTop === undefined || oldTop === top) return;
+      const distance = Math.max(-18, Math.min(18, oldTop - top));
+      contactRefs.current[id]?.animate?.(
+        [
+          { transform: `translateY(${distance}px)` },
+          { transform: 'translateY(0)' },
+        ],
+        { duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)' }
+      );
+    });
+  }, [visible, showContent]);
 
   // STABLE contact handlers - prevent unnecessary rerenders
   const handleAddContact = useCallback(() => {
     setAddContactOpen(true);
   }, []);
 
-  const handleContactAdded = useCallback((newContact: Contact) => {
-    queryClient.setQueryData(
-      queryKeys.contacts(user?.id ?? ''),
-      (old: Contact[] = []) => [newContact, ...old]
-    );
-    setAddContactOpen(false);
-  }, [queryClient, user?.id]);
+  const handleContactAdded = useCallback(
+    (newContact: Contact) => {
+      queryClient.setQueryData(
+        queryKeys.contacts(user?.id ?? ''),
+        (old: Contact[] = []) => [newContact, ...old]
+      );
+      setNotice({
+        text:
+          'Dodano kontakt: ' + newContact.firstName + ' ' + newContact.lastName,
+        id: newContact.id,
+      });
+      setAddContactOpen(false);
+    },
+    [queryClient, user?.id]
+  );
 
   const handleEditContact = useCallback((contact: Contact) => {
     setSelectedContact(contact);
     setEditContactOpen(true);
   }, []);
 
-  const handleContactUpdated = useCallback((updatedContact: Contact) => {
-    queryClient.setQueryData(
-      queryKeys.contacts(user?.id ?? ''),
-      (old: Contact[] = []) =>
-        old.map(contact =>
-          contact.id === updatedContact.id ? updatedContact : contact
-        )
-    );
-    setEditContactOpen(false);
-    setSelectedContact(null);
-  }, [queryClient, user?.id]);
-
-  const handleDeleteContact = useCallback(async (contact: Contact) => {
-    try {
-      await ContactService.deleteContact(contact.id);
+  const handleContactUpdated = useCallback(
+    (updatedContact: Contact) => {
       queryClient.setQueryData(
         queryKeys.contacts(user?.id ?? ''),
-        (old: Contact[] = []) => old.filter(c => c.id !== contact.id)
+        (old: Contact[] = []) =>
+          old.map(contact =>
+            contact.id === updatedContact.id ? updatedContact : contact
+          )
       );
-    } catch (error: any) {
-      console.error('Error deleting contact:', error);
-      setActionError('Błąd podczas usuwania kontaktu');
-      throw error;
-    }
-  }, [queryClient, user?.id]);
+      setNotice({ text: 'Zapisano zmiany.', id: updatedContact.id });
+      setEditContactOpen(false);
+      setSelectedContact(null);
+    },
+    [queryClient, user?.id]
+  );
+
+  const handleDeleteContact = useCallback(
+    async (contact: Contact) => {
+      try {
+        await ContactService.deleteContact(
+          contact.id,
+          (contact.updatedAt ?? contact.createdAt).getTime()
+        );
+        queryClient.setQueryData(
+          queryKeys.contacts(user?.id ?? ''),
+          (old: Contact[] = []) => old.filter(c => c.id !== contact.id)
+        );
+      } catch (error: any) {
+        console.error('Error deleting contact:', error);
+        setActionError(error?.message || 'Błąd podczas usuwania kontaktu');
+        throw error;
+      }
+    },
+    [queryClient, user?.id]
+  );
+
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const timer = setTimeout(async () => {
+      setIsDeleting(true);
+      try {
+        await handleDeleteContact(pendingDelete);
+        setNotice({ text: 'Usunięto kontakt z książki kontaktów.' });
+        setSelection(old => old.filter(id => id !== pendingDelete.id));
+        setDeleteContactOpen(false);
+        setSelectedContact(null);
+      } catch {
+        setSelectedContact(pendingDelete);
+        setDeleteContactOpen(true);
+      } finally {
+        setPendingDelete(null);
+        setIsDeleting(false);
+      }
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [pendingDelete, handleDeleteContact]);
 
   const handleOpenDeleteModal = useCallback((contact: Contact) => {
     setSelectedContact(contact);
+    setActionError(null);
     setDeleteContactOpen(true);
   }, []);
 
@@ -254,23 +429,15 @@ const Contacts: React.FC = () => {
     navigate('/dashboard/contacts/import');
   }, [navigate]);
 
-  const handleConfirmDelete = useCallback(async () => {
-    if (!selectedContact) return;
-
-    setIsDeleting(true);
-    try {
-      await handleDeleteContact(selectedContact);
-      setDeleteContactOpen(false);
-      setSelectedContact(null);
-    } catch (error) {
-      // Error is handled in handleDeleteContact
-    } finally {
-      setIsDeleting(false);
-    }
-  }, [selectedContact, handleDeleteContact]);
+  const handleConfirmDelete = () => {
+    if (!selectedContact || pendingDelete) return;
+    setActionError(null);
+    setPendingDelete(selectedContact);
+  };
 
   const handleCloseDeleteModal = useCallback(() => {
     if (!isDeleting) {
+      setPendingDelete(null);
       setDeleteContactOpen(false);
       setSelectedContact(null);
     }
@@ -317,87 +484,73 @@ const Contacts: React.FC = () => {
   // Simple search handler - just updates input value
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
+      setPage(0);
       setSearchQuery(e.target.value);
     },
     []
   );
 
-  // Execute search on button click or Enter
-  // Clear search
   const handleClearSearch = useCallback(() => {
+    setPage(0);
     setSearchQuery('');
-    setActiveSearchQuery('');
     if (searchInputRef.current) {
       searchInputRef.current.focus();
     }
   }, []);
 
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setActiveSearchQuery(prev => (prev === searchQuery ? prev : searchQuery));
-    }, 250);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [searchQuery]);
-
   const handleSortChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
-      const [, direction] = e.target.value.split('-');
-      setSortDirection(direction as 'asc' | 'desc');
+      setPage(0);
+      setContactSort(e.target.value);
+      safeStorage.setItem('contacts.sort', e.target.value);
     },
     []
   );
 
   // Auto-open add modal when navigating to /add
   useEffect(() => {
-    if (location.pathname === '/dashboard/contacts/add') {
-      setAddContactOpen(true);
+    if (
+      location.pathname === '/dashboard/contacts/add' &&
+      !contactsQuery.isLoading
+    ) {
+      setAddContactOpen(canAddContact);
       // Navigate back to contacts list but keep modal open
       navigate('/dashboard/contacts', { replace: true });
     }
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, canAddContact, contactsQuery.isLoading]);
 
-  // Reload contacts when returning from import page
   useEffect(() => {
-    if (
-      location.pathname === '/dashboard/contacts' &&
-      user?.id &&
-      location.state?.fromImport
-    ) {
-      queryClient.invalidateQueries({ queryKey: ['contacts', user.id] });
+    const id = location.state?.highlightContactId;
+    if (!id || !showContent || contactsQuery.isLoading) return;
+    if (filtered) {
+      resetFilters();
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, location.state]);
-
-  // Highlight contact when navigating from search
+    const index = filteredAndSortedContacts.findIndex(c => c.id === id);
+    if (index >= 0) {
+      setPage(Math.floor(index / pageSize));
+      setHighlightedContactId(id);
+    }
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [
+    location.state,
+    location.pathname,
+    showContent,
+    contactsQuery.isLoading,
+    filtered,
+    resetFilters,
+    filteredAndSortedContacts,
+    pageSize,
+    navigate,
+  ]);
   useEffect(() => {
-    if (
-      location.pathname === '/dashboard/contacts' &&
-      location.state?.highlightContactId
-    ) {
-      const contactId = location.state.highlightContactId;
-      setHighlightedContactId(contactId);
-      
-      // Scroll to contact after a short delay to ensure it's rendered
-      setTimeout(() => {
-        const contactElement = contactRefs.current[contactId];
-        if (contactElement) {
-          contactElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
-      
-      // Remove highlight after 3 seconds
-      const timer = setTimeout(() => {
-        setHighlightedContactId(null);
-      }, 3000);
-      
-      // Clear state to prevent re-highlighting on navigation
-      navigate(location.pathname, { replace: true, state: {} });
-      
-      return () => clearTimeout(timer);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, location.state]);
+    if (!highlightedContactId) return;
+    contactRefs.current[highlightedContactId]?.scrollIntoView({
+      block: 'center',
+    });
+    const timer = setTimeout(() => setHighlightedContactId(null), 3000);
+    return () => clearTimeout(timer);
+  }, [highlightedContactId]);
 
   // Render error state - memoized
   const renderError = useCallback(
@@ -427,76 +580,124 @@ const Contacts: React.FC = () => {
           <Users />
         </div>
         <h3 className="contacts__empty-state-title">
-          {activeSearchQuery ? 'Nie znaleziono kontaktów' : 'Brak kontaktów'}
+          {filtered ? 'Nie znaleziono kontaktów' : 'Brak kontaktów'}
         </h3>
         <p className="contacts__empty-state-description">
-          {activeSearchQuery
-            ? 'Spróbuj zmienić wyszukiwanie i kliknij przycisk szukaj'
-            : 'Dodaj pierwszy kontakt do swojej bazy'}
+          {filtered
+            ? 'Zmień zapytanie lub wyczyść filtry.'
+            : 'Dodaj pierwszy kontakt lub zaimportuj listę kontaktów.'}
         </p>
+        {filtered && (
+          <button className="contacts__action-btn" onClick={resetFilters}>
+            Pokaż wszystkie kontakty
+          </button>
+        )}
       </div>
     ),
-    [activeSearchQuery]
+    [filtered, resetFilters]
   );
 
-  // Render cards list - memoized
-  const renderContactsList = useCallback(
-    () => (
-      <div className="contacts__list">
-        {filteredAndSortedContacts.map(contact => {
-          const eventCount = contactEventCounts.get(contact.id) || 0;
-          return (
-          <div 
-            key={contact.id} 
-            ref={el => { contactRefs.current[contact.id] = el; }}
+  const renderContactsList = () => (
+    <div className="contacts__list" role="list" aria-label="Kontakty">
+      <div className="contacts__columns">
+        <label>
+          <input
+            type="checkbox"
+            ref={input => {
+              if (input) {
+                input.indeterminate =
+                  !input.checked && visible.some(c => selectedIds.has(c.id));
+              }
+            }}
+            checked={visible.every(c => selectedIds.has(c.id))}
+            onChange={e =>
+              toggle(
+                visible.map(c => c.id),
+                e.target.checked
+              )
+            }
+            aria-label="Zaznacz stronę"
+          />{' '}
+          Kontakt
+        </label>
+        <span>Telefon</span>
+        <span>Preferencje dietetyczne</span>
+        <span>Akcje</span>
+      </div>
+      {visible.map(contact => {
+        const eventCount = history?.get(contact.id)?.length || 0;
+        const reasons = matchFields(
+          activeSearchQuery,
+          contact,
+          history?.get(contact.id)?.map(e => e.title)
+        )?.filter(r => !['imię lub nazwisko', 'telefon', 'e-mail'].includes(r));
+        return (
+          <div
+            role="listitem"
+            onClick={e => {
+              if (
+                !(e.target as HTMLElement).closest('button,input') &&
+                !window.getSelection()?.toString()
+              )
+                setDetailId(contact.id);
+            }}
+            key={contact.id}
+            ref={el => {
+              contactRefs.current[contact.id] = el;
+            }}
             className={`contacts__card ${
-              highlightedContactId === contact.id ? 'contacts__card--highlighted' : ''
+              highlightedContactId === contact.id
+                ? 'contacts__card--highlighted'
+                : ''
             }`}
           >
             <div className="contacts__card-header">
+              <input
+                type="checkbox"
+                checked={selectedIds.has(contact.id)}
+                onChange={e => toggle([contact.id], e.target.checked)}
+                aria-label={`Zaznacz: ${contact.firstName} ${contact.lastName}`}
+              />
               <div className="contacts__card-info">
-                <div className="contacts__contact-avatar">
+                <div
+                  className="contacts__contact-avatar"
+                  data-tone={contact.id.charCodeAt(0) % 3}
+                  aria-hidden="true"
+                >
                   {contact.firstName[0]}
                   {contact.lastName[0]}
                 </div>
                 <div>
                   <div className="contacts__contact-name">
-                    {contact.firstName} {contact.lastName}
+                    <button
+                      className="contacts__name-button"
+                      onClick={() => setDetailId(contact.id)}
+                    >
+                      <ContactMatch
+                        value={contact.firstName + ' ' + contact.lastName}
+                        query={activeSearchQuery}
+                      />
+                    </button>
                     {eventCount > 0 && (
-                      <span className="contacts__event-badge" title={`Gość ${eventCount} ${eventCount === 1 ? 'wydarzenia' : 'wydarzeń'}`}>
+                      <span
+                        className="contacts__event-badge"
+                        title={`Gość ${eventCount} ${eventCount === 1 ? 'wydarzenia' : 'wydarzeń'}`}
+                      >
                         <CalendarPlus size={10} />
                         {eventCount}
                       </span>
                     )}
                   </div>
-                  <div className="contacts__contact-email">{contact.email}</div>
+                  <div className="contacts__contact-email">
+                    <ContactMatch
+                      value={contact.email}
+                      query={activeSearchQuery}
+                    />
+                  </div>
+                  {reasons?.length ? (
+                    <small>Dopasowanie: {reasons.join(', ')}</small>
+                  ) : null}
                 </div>
-              </div>
-              <div className="contacts__card-actions">
-                <button
-                  onClick={() => handleContactAction('invite', contact.id)}
-                  className="contacts__action-btn contacts__action-btn--small contacts__action-btn--invite"
-                  title="Zaproś na wydarzenie"
-                >
-                  <CalendarPlus size={14} />
-                  <span>Zaproś</span>
-                </button>
-                <button
-                  onClick={() => handleContactAction('edit', contact.id)}
-                  className="contacts__action-btn contacts__action-btn--small"
-                  title="Edytuj kontakt"
-                >
-                  <Edit3 size={14} />
-                  <span>Edytuj</span>
-                </button>
-                <button
-                  onClick={() => handleContactAction('delete', contact.id)}
-                  className="contacts__action-btn contacts__action-btn--small contacts__action-btn--danger"
-                  title="Usuń kontakt"
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                  <span>Usuń</span>
-                </button>
               </div>
             </div>
 
@@ -504,7 +705,12 @@ const Contacts: React.FC = () => {
               <div className="contacts__card-field">
                 <div className="contacts__card-label">Telefon</div>
                 <div className="contacts__card-value">
-                  {contact.phone || ''}
+                  {contact.phone && (
+                    <ContactMatch
+                      value={contact.phone}
+                      query={activeSearchQuery}
+                    />
+                  )}
                 </div>
               </div>
               <div className="contacts__card-field">
@@ -516,124 +722,389 @@ const Contacts: React.FC = () => {
                 </div>
               </div>
             </div>
+            <div className="contacts__card-actions">
+              <button
+                onClick={() => handleContactAction('invite', contact.id)}
+                className="contacts__action-btn contacts__action-btn--small contacts__action-btn--invite"
+                aria-label={`Dodaj do wydarzenia: ${contact.firstName} ${contact.lastName}`}
+                title="Dodaj do wydarzenia lub wyślij zaproszenie"
+              >
+                <CalendarPlus size={14} />
+                <span>Zaproś</span>
+              </button>
+              <button
+                onClick={() => handleContactAction('edit', contact.id)}
+                className="contacts__action-btn contacts__action-btn--small contacts__action-btn--edit"
+                aria-label={`Edytuj kontakt: ${contact.firstName} ${contact.lastName}`}
+                title="Edytuj kontakt"
+              >
+                <Edit3 size={14} />
+                <span>Edytuj</span>
+              </button>
+              <button
+                disabled={!!pendingDelete}
+                onClick={() => handleContactAction('delete', contact.id)}
+                className="contacts__action-btn contacts__action-btn--small contacts__action-btn--danger"
+                aria-label={`Usuń kontakt: ${contact.firstName} ${contact.lastName}`}
+                title="Usuń kontakt"
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span>Usuń</span>
+              </button>
+            </div>
           </div>
-          );
-        })}
-      </div>
-    ),
-    [filteredAndSortedContacts, handleContactAction, highlightedContactId, contactEventCounts]
+        );
+      })}
+    </div>
   );
-
-  // Main contacts list page - memoized to prevent re-creation
-  const contactsListPageContent = useMemo(
-    () => {
-      return (
-        <div className={viewClassName}>
-          <PageHeader
-            title="Kontakty"
-            subtitle={
-              <>
-                Zarządzaj bazą kontaktów
-                {contacts.length > 0 && (
-                  <span className="contacts__count">
-                    {' '}
-                    • {contacts.length}{' '}
-                    {contacts.length === 1
-                      ? 'kontakt'
-                      : contacts.length < 5
-                        ? 'kontakty'
-                        : 'kontaktów'}
-                  </span>
-                )}
-              </>
-            }
-            icon={Users}
-            actions={
-              <>
+  const contactsListPageContent = (
+    <div className={viewClassName}>
+      <PageHeader
+        title="Kontakty"
+        subtitle={
+          <span className="contacts__count" aria-live="polite">
+            {filtered
+              ? `Wyniki wyszukiwania: ${filteredAndSortedContacts.length} z ${contacts.length}`
+              : `Kontakty w planie: ${contacts.length} / ${Number.isFinite(limit) ? limit : '∞'}`}
+          </span>
+        }
+        icon={Users}
+        actions={
+          <>
+            <button
+              className="contacts__action-btn contacts__action-btn--secondary"
+              onClick={handleImportContacts}
+              title="Importuj kontakty z pliku CSV"
+            >
+              <Upload size={20} />
+              Importuj kontakty
+            </button>
+            <PlanLimitPopover
+              isLimitReached={!canAddContact}
+              limitMessage={limitMessage}
+            >
+              {canAddContact ? (
                 <button
-                  className="contacts__action-btn contacts__action-btn--secondary"
-                  onClick={handleImportContacts}
-                  title="Otwórz narzędzia importu i eksportu"
+                  className="contacts__action-btn contacts__action-btn--primary"
+                  onClick={handleAddContact}
+                  title="Dodaj nowy kontakt"
                 >
-                  <ArrowLeftRight size={20} />
-                  Importuj / eksportuj
+                  <Plus size={20} />
+                  Dodaj kontakt
                 </button>
-                <PlanLimitPopover isLimitReached={!canAddContact} limitMessage={limitMessage}>
-                  {canAddContact ? (
-                    <button
-                      className="contacts__action-btn contacts__action-btn--primary"
-                      onClick={handleAddContact}
-                      title="Dodaj nowy kontakt"
-                    >
-                      <Plus size={20} />
-                      Dodaj kontakt
-                    </button>
-                  ) : (
-                    <button
-                      className="contacts__action-btn contacts__action-btn--upgrade"
-                      onClick={() => navigate('/dashboard/plan')}
-                    >
-                      <Crown size={16} />
-                      <span>Ulepsz plan</span>
-                      <span className="pp-badge pp-badge--warning pp-badge--sm contacts__action-btn-badge">
-                        Limit osiągnięty
-                      </span>
-                    </button>
-                  )}
-                </PlanLimitPopover>
-              </>
-            }
-          />
+              ) : (
+                <button
+                  className="contacts__action-btn contacts__action-btn--upgrade"
+                  onClick={() => navigate('/dashboard/plan')}
+                >
+                  <Crown size={16} />
+                  <span>Ulepsz plan</span>
+                  <span className="pp-badge pp-badge--warning pp-badge--sm contacts__action-btn-badge">
+                    Limit osiągnięty
+                  </span>
+                </button>
+              )}
+            </PlanLimitPopover>
+          </>
+        }
+      />
 
-        <DashboardViewBody
-          showLoader={showLoader}
-          showContent={showContent}
-          loader={<DashboardViewSkeleton variant="list" />}
-        >
+      <DashboardViewBody
+        showLoader={showLoader}
+        showContent={showContent}
+        loader={<DashboardViewSkeleton variant="list" />}
+      >
+        {notice && (
+          <div className="contacts__tools contacts__notice" role="status">
+            <span>{notice.text}</span>
+            {notice.id && (
+              <button
+                className="contacts__action-btn"
+                onClick={() => {
+                  navigate('/dashboard/contacts', {
+                    replace: true,
+                    state: { highlightContactId: notice.id },
+                  });
+                  setNotice(null);
+                }}
+              >
+                Pokaż kontakt
+              </button>
+            )}
+            <button
+              aria-label="Zamknij komunikat"
+              className="contacts__action-btn"
+              onClick={() => setNotice(null)}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        <div className="contacts__summary">
+          {stats.map(item => (
+            <button
+              key={item.id}
+              disabled={item.count === null}
+              aria-pressed={filter === item.id}
+              onClick={() => {
+                if (!item.id) resetFilters();
+                else {
+                  setFilter(item.id);
+                  if (item.id === 'unlinked') setEventFilter('');
+                }
+                setPage(0);
+              }}
+            >
+              {item.title} <strong>{item.count ?? '—'}</strong>
+            </button>
+          ))}
+        </div>
+        {directory.isError && (
+          <button
+            className="contacts__action-btn"
+            onClick={() => directory.refetch()}
+          >
+            Nie udało się pobrać historii. Ponów
+          </button>
+        )}
         <div className="contacts__filters">
-          <div className="pp-search contacts__search" role="search">
-            <Search size={20} className="pp-search__icon" aria-hidden="true" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              placeholder="Szukaj kontaktów..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className="pp-input"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              aria-label="Szukaj kontaktów"
-            />
+          <div className="contacts__search" role="search">
+            <label className="contacts__search-field">
+              <Search
+                size={21}
+                className="contacts__search-icon"
+                aria-hidden="true"
+              />
+              <input
+                ref={searchInputRef}
+                type="search"
+                aria-label="Szukaj kontaktów"
+                placeholder="Imię, nazwisko, e-mail, telefon"
+                value={searchQuery}
+                onChange={handleSearchChange}
+                onKeyDown={event => {
+                  if (event.key === 'Escape' && searchQuery) {
+                    event.preventDefault();
+                    handleClearSearch();
+                  }
+                }}
+                className="contacts__input"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
             <button
               type="button"
-              className={`pp-search__clear${activeSearchQuery ? ' pp-search__clear--visible' : ''}`}
+              className="contacts__clear"
+              hidden={!searchQuery}
               onClick={handleClearSearch}
-              title="Wyczyść wyszukiwanie"
+              title="Wyczyść wyszukiwanie (Esc)"
               aria-label="Wyczyść wyszukiwanie"
-              aria-hidden={!activeSearchQuery}
-              tabIndex={activeSearchQuery ? 0 : -1}
             >
-              ✕
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
 
           <div className="contacts__filter-group">
+            <ArrowUpDown size={17} aria-hidden="true" />
             <select
               id="contacts-sort"
+              aria-label="Sortowanie kontaktów"
               name="contactsSort"
-              value={`name-${sortDirection}`}
+              value={contactSort}
               onChange={handleSortChange}
               className="contacts__filter-select"
             >
-              <option value="name-asc">Imię A-Z</option>
-              <option value="name-desc">Imię Z-A</option>
+              {extraSorts.map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+              {contactSortOptions.map(([field, label]) => (
+                <React.Fragment key={field}>
+                  <option value={`${field}-asc`}>
+                    {label} {field === 'phone' ? '0–9' : 'A–Z'}
+                  </option>
+                  <option value={`${field}-desc`}>
+                    {label} {field === 'phone' ? '9–0' : 'Z–A'}
+                  </option>
+                </React.Fragment>
+              ))}
             </select>
           </div>
+          <button
+            className="contacts__action-btn contacts__filter-trigger"
+            aria-expanded={showFilters}
+            aria-controls="contact-filters"
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            Filtry
+            {[attributes, eventFilter, tag, age, diet, favorites].some(Boolean)
+              ? ' (' +
+                [attributes, eventFilter, tag, age, diet, favorites].filter(
+                  Boolean
+                ).length +
+                ')'
+              : ''}
+          </button>
         </div>
 
-        <div className="contacts__content">
+        <div
+          id="contact-filters"
+          className="contacts__tools contacts__options"
+          data-expanded={showFilters}
+        >
+          <select
+            aria-label="Dane kontaktu"
+            value={attributes}
+            onChange={e => {
+              setAttributes(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">Wszystkie dane</option>
+            <option value="phone">Z telefonem</option>
+
+            <option value="complete">Kompletne dane</option>
+            <option value="incomplete">Niekompletne dane</option>
+          </select>
+          <select
+            aria-label="Preferencje dietetyczne"
+            value={diet}
+            onChange={e => {
+              setDiet(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">Dowolna dieta</option>
+            <option value="diet">Z preferencjami</option>
+            <option value="noDiet">Bez preferencji</option>
+          </select>
+          <button
+            className="contacts__action-btn"
+            aria-pressed={favorites}
+            onClick={() => {
+              setFavorites(!favorites);
+              setPage(0);
+            }}
+          >
+            Ulubione
+          </button>
+
+          <select
+            aria-label="Data dodania"
+            value={age}
+            onChange={e => {
+              setAge(Number(e.target.value));
+              setPage(0);
+            }}
+          >
+            <option value={0}>Dowolna data dodania</option>
+            <option value={1}>Dzisiaj</option>
+            <option value={7}>Ostatnie 7 dni</option>
+            <option value={30}>Ostatnie 30 dni</option>
+          </select>
+          <select
+            aria-label="Wydarzenie"
+            value={eventFilter}
+            onChange={e => {
+              setEventFilter(e.target.value);
+              if (filter === 'unlinked') setFilter('');
+              setPage(0);
+            }}
+          >
+            <option value="">Wszystkie wydarzenia</option>
+            {directory.data?.events.map(event => (
+              <option key={event.id} value={event.id}>
+                {event.title}
+              </option>
+            ))}
+          </select>
+          {!!tags.length && (
+            <select
+              aria-label="Tag"
+              value={tag}
+              onChange={e => {
+                setTag(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">Wszystkie tagi</option>
+              {tags.map(t => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          )}
+          {filtered && (
+            <button className="contacts__action-btn" onClick={resetFilters}>
+              Wyczyść filtry
+            </button>
+          )}
+          <button
+            className="contacts__action-btn"
+            aria-pressed={preferences}
+            onClick={() => {
+              safeStorage.setItem('contacts.preferences', String(!preferences));
+              setPreferences(!preferences);
+            }}
+          >
+            {preferences ? 'Ukryj dietę' : 'Pokaż dietę'}
+          </button>
+        </div>
+        {!!chosen.length &&
+          searchQuery.trim() === activeSearchQuery &&
+          createPortal(
+            <div
+              className="contacts__selection"
+              role="group"
+              aria-label="Akcje dla zaznaczonych kontaktów"
+            >
+              <strong aria-live="polite">
+                Zaznaczono {chosen.length}
+                {chosen.length >
+                  visible.filter(c => selectedIds.has(c.id)).length && (
+                  <small>
+                    {' '}
+                    · poza stroną:{' '}
+                    {chosen.length -
+                      visible.filter(c => selectedIds.has(c.id)).length}
+                  </small>
+                )}
+              </strong>
+              <button
+                className="contacts__action-btn contacts__action-btn--primary"
+                onClick={() => setBulk(chosen)}
+              >
+                Dodaj do wydarzenia
+              </button>
+              <button
+                className="contacts__action-btn"
+                aria-label="Odznacz wszystkie kontakty"
+                title="Odznacz wszystkie kontakty"
+                onClick={() => setSelection([])}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>,
+            document.body
+          )}
+        {!!filteredAndSortedContacts.length && (
+          <div className="contacts__tools contacts__select-results">
+            <button
+              className="contacts__action-btn"
+              onClick={() =>
+                setSelection(filteredAndSortedContacts.map(c => c.id))
+              }
+            >
+              Zaznacz wszystkie wyniki ({filteredAndSortedContacts.length})
+            </button>
+          </div>
+        )}
+        <div
+          className="contacts__content"
+          data-diet={preferences}
+          aria-busy={activeSearchQuery !== searchQuery.trim()}
+        >
           {error && renderError()}
           {!error &&
             filteredAndSortedContacts.length === 0 &&
@@ -642,32 +1113,43 @@ const Contacts: React.FC = () => {
             filteredAndSortedContacts.length > 0 &&
             renderContactsList()}
         </div>
-        </DashboardViewBody>
-      </div>
-      );
-    },
-    [
-      contacts.length,
-      filteredAndSortedContacts,
-      handleImportContacts,
-      handleAddContact,
-      searchQuery,
-      activeSearchQuery,
-      handleSearchChange,
-      handleClearSearch,
-      sortDirection,
-      handleSortChange,
-      showLoader,
-      showContent,
-      viewClassName,
-      error,
-      renderError,
-      renderEmptyState,
-      renderContactsList,
-      canAddContact,
-      limitMessage,
-      navigate,
-    ]
+        {!error && !!filteredAndSortedContacts.length && (
+          <div className="contacts__tools">
+            <label>
+              Na stronie{' '}
+              <select
+                value={pageSize}
+                onChange={e => {
+                  setPageSize(Number(e.target.value));
+                  setPage(0);
+                }}
+              >
+                {[25, 50, 100].map(n => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="contacts__action-btn"
+              disabled={!current}
+              onClick={() => setPage(current - 1)}
+            >
+              Wstecz
+            </button>
+            <span aria-live="polite">
+              {current + 1} / {pages}
+            </span>
+            <button
+              className="contacts__action-btn"
+              disabled={current >= pages - 1}
+              onClick={() => setPage(current + 1)}
+            >
+              Dalej
+            </button>
+          </div>
+        )}
+      </DashboardViewBody>
+    </div>
   );
 
   return (
@@ -680,6 +1162,47 @@ const Contacts: React.FC = () => {
         </Routes>
       </Suspense>
 
+      {details && (
+        <ContactDetails
+          contact={details}
+          onFavorite={async () => {
+            const tags = details.tags ?? [];
+            const next = tags.includes('Ulubione')
+              ? tags.filter(t => t !== 'Ulubione')
+              : [...tags, 'Ulubione'];
+            const saved = await ContactService.updateContact(
+              details.id,
+              { tags: next },
+              (details.updatedAt ?? details.createdAt).getTime()
+            );
+            handleContactUpdated(saved);
+          }}
+          events={history ? (history.get(details.id) ?? []) : undefined}
+          onClose={() => setDetailId('')}
+          onAction={handleContactAction}
+        />
+      )}
+      {bulk.length > 0 && (
+        <Suspense fallback={null}>
+          <AddContactToEvent
+            open
+            contact={bulk[0]}
+            history={history}
+            availableEvents={directory.data?.events}
+            group={bulk}
+            onPartial={(failed, eventId) => {
+              setSelection(failed.map(c => c.id));
+              void refreshInvitations(eventId);
+            }}
+            onClose={() => setBulk([])}
+            onSuccess={(summary, eventId) => {
+              setNotice({ text: summary });
+              setSelection([]);
+              void refreshInvitations(eventId);
+            }}
+          />
+        </Suspense>
+      )}
       {addContactOpen && (
         <Suspense fallback={null}>
           <AddContact
@@ -711,6 +1234,9 @@ const Contacts: React.FC = () => {
             contact={selectedContact}
             onClose={handleCloseDeleteModal}
             onConfirm={handleConfirmDelete}
+            eventCount={history?.get(selectedContact.id)?.length ?? 0}
+            pending={!!pendingDelete}
+            error={actionError}
             isDeleting={isDeleting}
           />
         </Suspense>
@@ -724,14 +1250,14 @@ const Contacts: React.FC = () => {
               setAddToEventOpen(false);
               setSelectedContactForEvent(null);
             }}
+            history={history}
+            availableEvents={directory.data?.events}
             contact={selectedContactForEvent}
-            onSuccess={() => {
+            onSuccess={(summary, eventId) => {
+              setNotice({ text: summary });
               setAddToEventOpen(false);
               setSelectedContactForEvent(null);
-              const ids = contacts.map(c => c.id);
-              EventGuestService.getContactEventCounts(ids)
-                .then(setContactEventCounts)
-                .catch(console.warn);
+              void refreshInvitations(eventId);
             }}
           />
         </Suspense>

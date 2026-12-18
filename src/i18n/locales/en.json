@@ -8,7 +8,8 @@
     "analytics": "Analytics",
     "plan": "Plan",
     "settings": "Settings",
-    "logout": "Log out"
+    "logout": "Log out",
+    "homeAria": "PartyPass — home page"
   },
   "header": {
     "mobileMenu": {
@@ -29,7 +30,8 @@
     "password": "Password"
   },
   "accessibility": {
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "logoHomeLink": "PartyPass – go to homepage"
   },
   "cookieConsent": {
     "title": "Cookies and analytics",
@@ -166,6 +168,7 @@
     "heroSubtitle": "A beautiful RSVP link, simple confirmations, and peace of mind for you — no messy threads or spreadsheets.",
     "startFreeLong": "Start for free",
     "viewPricing": "View pricing",
+    "goToDashboard": "Go to dashboard",
     "skeletonLoading": "Loading section…",
     "seo": {
       "title": "PartyPass — event management and RSVP",
@@ -183,36 +186,29 @@
       "eyebrow": "Built for event organizers",
       "title": "From birthdays to galas",
       "subtitle": "Less chaos in your inbox, more confirmations in one dashboard.",
-      "disclaimer": "The testimonials and metrics below are illustrative — they show typical PartyPass use cases.",
       "metricsAria": "Key PartyPass benefits",
-      "voicesLabel": "Organizer voices",
+      "voicesLabel": "Typical use cases",
       "statSetupValue": "2 min",
       "statSetupLabel": "to your first invitation",
       "statRsvpValue": "1 link",
       "statRsvpLabel": "RSVP for every guest",
       "statLiveValue": "Live",
       "statLiveLabel": "responses in your dashboard",
-      "testimonials": {
+      "useCases": {
         "birthday": {
           "tag": "Birthday",
-          "quote": "No more chasing replies in group chats — guests click the link and I see everything in one place.",
-          "initials": "KS",
-          "name": "Karolina S.",
-          "role": "Birthday party organizer"
+          "title": "No more replies scattered across chats",
+          "text": "Send one link — guests confirm with a single click and you see the whole list in one place."
         },
         "meetup": {
           "tag": "Meetup",
-          "quote": "RSVP link in the email and done. Attendees confirm without signing up — saves me hours.",
-          "initials": "MW",
-          "name": "Michał W.",
-          "role": "Meetup organizer"
+          "title": "A QR code on every invitation",
+          "text": "Every attendee gets a personal RSVP link and a downloadable QR code — print it on an invitation or poster (Pro plan)."
         },
         "gala": {
           "tag": "Gala",
-          "quote": "The dashboard showed live who was coming. No last-minute spreadsheets or phone calls.",
-          "initials": "AN",
-          "name": "Anna N.",
-          "role": "Charity gala coordinator"
+          "title": "An up-to-date guest list, no spreadsheets",
+          "text": "Your dashboard shows live who has confirmed, who is unsure and who can’t make it."
         }
       }
     },
@@ -237,8 +233,8 @@
       "step3Desc": "See live who’s coming, who’s unsure, and who can’t make it."
     },
     "nav": {
-      "socialProof": "Testimonials",
-      "socialProofDesc": "Voices from event organizers",
+      "socialProof": "Use cases",
+      "socialProofDesc": "How organizers use PartyPass",
       "features": "Features",
       "featuresDesc": "Discover what PartyPass can do",
       "howItWorks": "How it works",
@@ -285,7 +281,7 @@
       "rsvpLinkTitle": "RSVP link",
       "rsvpLinkDesc": "Share one link — guests confirm without logging in",
       "securityTitle": "Security",
-      "securityDesc": "Your data is protected with the highest standards"
+      "securityDesc": "Data hosted on Google infrastructure (Firebase), encrypted connections, and only you can see your events and guest lists"
     },
     "pricing": {
       "label": "Plans & Pricing",
@@ -300,11 +296,11 @@
       "billingYearly": "Yearly",
       "yearlySave": "Save {{percent}}%",
       "yearlyEquivalent": "≈ {{price}} PLN/month, billed yearly",
-      "notIncluded": "Not included:",
+      "notIncluded": "Limitations:",
       "footnote": "Change or cancel your plan anytime. No hidden fees.",
       "cta": {
         "starter": "Start for free",
-        "pro": "Choose plan",
+        "pro": "Choose Pro",
         "enterprise": "Contact us"
       },
       "plans": {
@@ -343,7 +339,8 @@
             "CRM integrations"
           ]
         }
-      }
+      },
+      "currentPlan": "Your current plan"
     },
     "faq": {
       "eyebrow": "Questions & answers",
@@ -384,7 +381,8 @@
       "previewMetricEvents": "Events",
       "previewMetricRsvp": "RSVP rate",
       "previewMetricContacts": "Contacts",
-      "previewNextEvent": "Next event"
+      "previewNextEvent": "Next event",
+      "previewEventTitle": "Maria's Birthday"
     },
     "contact": {
       "eyebrow": "Contact",
@@ -413,7 +411,7 @@
         "submitFailed": "Something went wrong while sending your message. Please try again later.",
         "rateLimited": "Your message was already sent. Please wait a moment before trying again.",
         "offline": "No internet connection. Check your network and try again.",
-        "timeout": "Sending is taking too long. Check your connection and try again.",
+        "timeout": "Sending is taking too long — your message may still have arrived. Please wait a moment before trying again.",
         "captchaRequired": "Complete the security check before sending your message."
       }
     },
@@ -815,6 +813,7 @@
     "metricsDeclined": "Declined",
     "metricsActive": "Active",
     "metricsCompleted": "Completed",
+    "metricsContactUsage": "Contact limit used",
     "metricsPlanUsage": "Plan limit usage",
     "metricsPlanEvents": "Events",
     "metricsPlanContacts": "Contacts",
@@ -883,7 +882,7 @@
     "readinessCheckPublishedHint": "Publish the draft to send invitations",
     "readinessCheckResponses": "RSVP responses",
     "readinessCheckResponsesPending": "{{count}} guests have not responded yet",
-    "readinessCheckPlan": "Plan limit OK",
+    "readinessCheckPlan": "Event limit",
     "readinessCheckPlanHint": "Event limit reached on your plan",
     "readinessCta": "Manage event"
   }

@@ -198,11 +198,14 @@ const KeyMetrics: React.FC<KeyMetricsProps> = ({
 
     {
 
-      value: contactUsagePercent,
+      value: isFinite(currentLimits.contacts) ? contactUsagePercent : totalContacts,
+      isPercent: isFinite(currentLimits.contacts),
 
       label: t(planLabelKey),
 
-      footnote: t('dashboardHome.metricsPlanUsage'),
+      footnote: isFinite(currentLimits.contacts)
+        ? t('dashboardHome.metricsContactUsage')
+        : t('dashboardHome.metricsPlanContacts'),
 
       icon: Crown,
 

@@ -1,3 +1,5 @@
+import { httpsCallable } from 'firebase/functions';
+import { getFirebaseFunctions } from '../../../../config/firebase';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NewRSVPService } from '../../../../services/firebase/newRSVPService';
 import { InvitationService } from '../../../../services/firebase/invitationService';
@@ -143,17 +145,6 @@ export function useInvitationManager(event: Event) {
     link.click();
   };
 
-  const openSms = (items: GuestInvitation[]) => {
-    const guest = items.find(inv => inv.phone?.trim());
-    if (!guest?.phone) {
-      throw new Error('Żaden z wybranych gości nie ma numeru telefonu');
-    }
-    const body = encodeURIComponent(
-      NewRSVPService.generateSMSMessage(guest, event)
-    );
-    window.open(`sms:${guest.phone}?body=${body}`, '_blank');
-  };
-
   const openPrint = (items: GuestInvitation[]) => {
     const win = window.open('', '_blank');
     if (!win) return;
@@ -189,8 +180,23 @@ export function useInvitationManager(event: Event) {
         setPhase(result.failed > 0 ? 'error' : 'success');
         if (result.failed === 0) await reload();
       } else if (method === 'sms') {
-        openSms(selected);
-        setPhase('success');
+        const sendSms = httpsCallable<{
+          eventId: string;
+          kind: InvitationKind;
+          recipients: { eventGuestId: string; rsvpToken: string }[];
+        }, InvitationSendResult>(await getFirebaseFunctions(), 'sendSmsInvitations', {
+          timeout: 550000,
+        });
+        const { data } = await sendSms({
+          eventId: event.id,
+          kind,
+          recipients: selected.map(({ eventGuestId, rsvpToken }) => ({
+            eventGuestId,
+            rsvpToken,
+          })),
+        });
+        setSendResult(data);
+        setPhase(data.failed ? 'error' : 'success');
       } else {
         openPrint(selected);
         setPhase('success');
@@ -203,7 +209,7 @@ export function useInvitationManager(event: Event) {
       );
       setPhase('error');
     } finally {
-      window.setTimeout(() => setPhase('idle'), 4000);
+      window.setTimeout(() => setPhase(current => current === 'sending' ? current : 'idle'), 4000);
     }
   };
 
@@ -211,7 +217,7 @@ export function useInvitationManager(event: Event) {
     selected.length > 0 &&
     phase !== 'sending' &&
     (method !== 'email' || emailCount > 0) &&
-    (method !== 'sms' || phoneCount > 0);
+    (method !== 'sms' || (phoneCount > 0 && selected.length <= 50));
 
   const previewGuest = previewToken
     ? invitations.find(i => i.rsvpToken === previewToken) ?? null
@@ -235,7 +241,13 @@ export function useInvitationManager(event: Event) {
     emailCount,
     phoneCount,
     method,
-    setMethod,
+    setMethod: (next: DeliveryMethod) => {
+      if (next === method || phase === 'sending') return;
+      setSendError(null);
+      setSendResult(null);
+      setPhase('idle');
+      setMethod(next);
+    },
     subject,
     setSubject,
     message,

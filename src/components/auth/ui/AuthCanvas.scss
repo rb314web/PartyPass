@@ -742,25 +742,25 @@
 }
 
 .dark .gate {
-  --gate-bg: #111827;
-  --gate-ink: #f8fafc;
-  --gate-muted: #94a3b8;
-  --gate-line: rgba(148, 163, 184, 0.16);
-  --gate-surface: #1e293b;
-  --gate-accent: #93c5fd;
+  --gate-bg: var(--night-canvas);
+  --gate-ink: var(--night-ink);
+  --gate-muted: var(--night-muted);
+  --gate-line: var(--night-line);
+  --gate-surface: var(--night-surface);
+  --gate-accent: var(--night-accent);
 
-  --l-bg: #1e293b;
-  --l-surface: #111827;
-  --l-hero-bg: #111827;
-  --l-ink: #f8fafc;
-  --l-muted: #94a3b8;
-  --l-line: rgba(148, 163, 184, 0.16);
-  --l-accent: #93c5fd;
-  --l-accent-soft: rgba(148, 163, 184, 0.12);
-  --l-accent-soft-border: rgba(148, 163, 184, 0.28);
-  --l-accent-ring: rgba(148, 163, 184, 0.18);
-  --l-btn-from: #3b82f6;
-  --l-btn-to: #2563eb;
+  --l-bg: var(--night-canvas);
+  --l-surface: var(--night-surface);
+  --l-hero-bg: var(--night-canvas);
+  --l-ink: var(--night-ink);
+  --l-muted: var(--night-muted);
+  --l-line: var(--night-line);
+  --l-accent: var(--night-accent);
+  --l-accent-soft: #927aff20;
+  --l-accent-soft-border: #927aff4d;
+  --l-accent-ring: #927aff33;
+  --l-btn-from: var(--night-action);
+  --l-btn-to: #533bc2;
 
   .unified-header--auth {
     background: rgba(17, 24, 39, 0.82);
@@ -772,7 +772,7 @@
     }
 
     .logo__text--accent {
-      color: #93c5fd;
+      color: var(--night-accent);
     }
 
     .navigation-links__button {
@@ -825,12 +825,12 @@
 
   background:
     radial-gradient(ellipse 70% 55% at 12% 18%, rgba(148, 163, 184, 0.1), transparent 60%),
-    radial-gradient(ellipse 55% 45% at 88% 82%, rgba(59, 130, 246, 0.08), transparent 55%),
-    linear-gradient(180deg, #111827 0%, #0b1220 100%);
+    radial-gradient(ellipse 55% 45% at 88% 82%, #846aff1a, transparent 55%),
+    linear-gradient(180deg, var(--night-canvas) 0%, #0b1220 100%);
 
   .gate__layout--split {
     @media (min-width: 960px) {
-      background: #1e293b;
+      background: var(--night-surface);
       border-color: rgba(148, 163, 184, 0.16);
       box-shadow: 0 24px 56px -28px rgba(0, 0, 0, 0.65);
     }
@@ -844,19 +844,19 @@
           rgba(148, 163, 184, 0.1),
           transparent 55%
         ),
-        linear-gradient(165deg, #1e293b 0%, #151d2e 100%);
+        linear-gradient(165deg, var(--night-surface) 0%, #151d2e 100%);
       border-right-color: rgba(148, 163, 184, 0.14);
     }
   }
 
   .gate__sheet {
-    background: #1e293b;
+    background: var(--night-surface);
     border-color: rgba(148, 163, 184, 0.16);
     box-shadow: 0 18px 48px -24px rgba(0, 0, 0, 0.55);
 
     .gate__layout--split & {
       @media (min-width: 960px) {
-        background: #1e293b;
+        background: var(--night-surface);
         box-shadow: none;
         border: none;
       }

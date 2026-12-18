@@ -382,3 +382,26 @@
     transform: rotate(360deg);
   }
 }
+
+// Pasek adresu poza obszarem mapy pozostawia widoczną atrybucję.
+.event-location-map {
+  .event-location-map__info { position: static; flex-shrink: 0; }
+  .event-location-map__map { min-height: 190px; }
+  .event-location-map__container { min-height: 0; aspect-ratio: auto; }
+  &--dark .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) saturate(0.65) brightness(1.15);
+  }
+}
+
+.event-location-map__pin::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: radial-gradient(circle, white 22%, #6754eb 25%);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: -3px 4px 10px #17104266;
+}

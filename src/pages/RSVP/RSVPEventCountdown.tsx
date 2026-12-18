@@ -7,11 +7,17 @@ import './RSVPEventCountdown.scss';
 interface RSVPEventCountdownProps {
   eventDate: Date;
   compact?: boolean;
+  /**
+   * Ogłaszanie zmian czytnikom ekranu (aria-live). W podglądzie na landingu wyłączone —
+   * tekst zmienia się przy każdej rotacji scenariusza i zasypywałby użytkownika komunikatami.
+   */
+  announce?: boolean;
 }
 
 const RSVPEventCountdown: React.FC<RSVPEventCountdownProps> = ({
   eventDate,
   compact = false,
+  announce = true,
 }) => {
   const { i18n } = useTranslation();
   const [countdown, setCountdown] = useState(() =>
@@ -35,8 +41,8 @@ const RSVPEventCountdown: React.FC<RSVPEventCountdownProps> = ({
       ]
         .filter(Boolean)
         .join(' ')}
-      role="status"
-      aria-live="polite"
+      role={announce ? 'status' : undefined}
+      aria-live={announce ? 'polite' : undefined}
     >
       <Timer size={compact ? 15 : 18} aria-hidden="true" />
       <span>{countdown.label}</span>

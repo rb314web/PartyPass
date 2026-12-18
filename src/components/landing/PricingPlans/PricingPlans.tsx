@@ -3,21 +3,27 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getPlanCatalog, type PlanCatalogEntry } from '../../../constants/plans';
+import { useAuth } from '../../../hooks/useAuth';
+import {
+  getPlanCatalog,
+  getYearlyDiscountPercent,
+  type PlanCatalogEntry,
+} from '../../../constants/plans';
 import type { PlanType } from '../../../services/firebase/planLimitsService';
 import {
   trackLandingCtaClick,
   trackLandingPricingSelect,
 } from '../../../services/landingAnalytics';
+import { scrollToSectionWhenReady } from '../../../utils/scrollToSection';
 import LandingReveal from '../LandingReveal/LandingReveal';
 import './PricingPlans.scss';
 
 type BillingCycle = 'monthly' | 'yearly';
 
-const YEARLY_DISCOUNT_PERCENT = 17;
 
 const PricingPlans: React.FC = () => {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const plans: PlanCatalogEntry[] = useMemo(() => getPlanCatalog(t), [t]);
@@ -45,17 +51,29 @@ const PricingPlans: React.FC = () => {
     };
   };
 
-  const getCtaLabel = (planId: PlanType) => t(`landing.pricing.cta.${planId}`);
+  const currentPlanId = user ? ((user.planType as PlanType | undefined) ?? 'starter') : null;
+
+  const getCtaLabel = (planId: PlanType) =>
+    planId === currentPlanId
+      ? t('landing.pricing.currentPlan')
+      : t(`landing.pricing.cta.${planId}`);
 
   const handleSelectPlan = (plan: PlanCatalogEntry) => {
     if (plan.id === 'enterprise') {
       trackLandingPricingSelect(plan.id, 'contact');
       trackLandingCtaClick('pricing', 'contact_enterprise', plan.id);
-      const contactSection = document.getElementById('contact');
-      if (contactSection) {
-        contactSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
+      // Sekcja kontaktu ładuje się lazy — helper czeka na nią zamiast przewijać do skeletonu.
+      const { found, cancel } = scrollToSectionWhenReady('contact');
+      if (found) return;
+      cancel();
+    }
+
+    // Zalogowany użytkownik nie zakłada drugiego konta — zmienia plan w panelu.
+    if (user) {
+      trackLandingPricingSelect(plan.id, 'manage_plan');
+      trackLandingCtaClick('pricing', 'manage_plan', plan.id);
+      navigate('/dashboard/plan');
+      return;
     }
 
     trackLandingPricingSelect(plan.id, 'register');
@@ -107,7 +125,7 @@ const PricingPlans: React.FC = () => {
             >
               {t('landing.pricing.billingYearly')}
               <span className="pricing-plans__billing-badge">
-                {t('landing.pricing.yearlySave', { percent: YEARLY_DISCOUNT_PERCENT })}
+                {t('landing.pricing.yearlySave', { percent: getYearlyDiscountPercent() })}
               </span>
             </button>
           </div>

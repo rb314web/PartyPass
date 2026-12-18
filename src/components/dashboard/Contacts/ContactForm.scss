@@ -1,0 +1,70 @@
+.contact-form {
+  &__content,
+  &__fields,
+  &__row {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  &__fields,
+  &__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  &__row,
+  &__fields > .pp-field:last-child {
+    grid-column: 1/-1;
+  }
+  &__required {
+    color: var(--accent);
+  }
+  &__tag-input,
+  &__tags,
+  &__tag {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  &__tags {
+    flex-wrap: wrap;
+    &:not(:empty) {
+      margin-top: 10px;
+    }
+  }
+  &__tag {
+    padding: 4px 6px 4px 12px;
+    border-radius: 10px;
+    color: var(--accent);
+    background: var(--tint);
+    font-size: 14px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  &__tag-remove {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 8px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    &:hover {
+      background: var(--bg-primary);
+    }
+  }
+  &__tag-add-btn {
+    flex: none;
+    gap: 7px;
+  }
+  @media (max-width: 600px) {
+    &__fields,
+    &__row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 13px;
+    }
+  }
+}

@@ -110,10 +110,11 @@
       --hero-mobile-content-width: clamp(15.5rem, 86vw, 21rem);
 
       grid-template-columns: minmax(0, 1fr);
+      // CTA przed kartą demo — na telefonie przycisk musi być na pierwszym ekranie.
       grid-template-areas:
         'headline'
-        'visual'
-        'details';
+        'details'
+        'visual';
       gap: 0.75rem;
       justify-items: stretch;
       text-align: center;
@@ -163,6 +164,7 @@
       align-items: center;
       text-align: center;
       grid-area: details;
+      margin-bottom: 1.25rem;
     }
   }
 
@@ -278,6 +280,11 @@
 
 .dark {
   .hero {
+    // Na ciemnym, rozmytym tle zwykły outline (prawie czarny) ginie — jaśniejsza ramka i tło.
+    &__actions .pp-btn--outline {
+      @include l.l-btn-outline-on-dark;
+    }
+
     &__backdrop-overlay {
       background:
         linear-gradient(

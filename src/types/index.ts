@@ -1,3 +1,4 @@
+import type { EventCover } from '../constants/eventCovers';
 // types/index.ts
 export interface User {
   id: string;
@@ -37,6 +38,8 @@ export interface Event {
   allowPlusOne?: boolean;
   sendReminders?: boolean;
   imageUrl?: string;
+  coverPattern?: EventCover;
+  coverSource?: 'pattern' | 'photo';
   guestCount: number;
   acceptedCount: number;
   pendingCount: number;

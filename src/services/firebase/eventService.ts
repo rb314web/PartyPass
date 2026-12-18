@@ -18,7 +18,8 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
 } from 'firebase/firestore';
-import { db, auth, getFirebaseStorage } from '../../config/firebase';
+import { auth, getFirebaseStorage } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import {
   FirebaseEvent,
   COLLECTIONS,
@@ -55,6 +56,7 @@ export interface CreateEventData extends BaseCreateEventData {
 }
 
 export interface UpdateEventData extends Partial<CreateEventData> {
+  coverSource?: Event['coverSource'];
   status?: EventStatus;
   dresscode?: string;
   additionalInfo?: string;
@@ -241,6 +243,8 @@ export class EventService {
         additionalInfo: eventData.additionalInfo,
       };
 
+      if (eventData.coverPattern) eventDoc.coverPattern = eventData.coverPattern;
+
       // Dodaj imageUrl tylko jeśli został wygenerowany
       if (imageUrl) {
         eventDoc.imageUrl = imageUrl;
@@ -323,6 +327,8 @@ export class EventService {
       const updateFields: Partial<FirebaseEvent> = {
         updatedAt: Timestamp.now(),
       };
+      if (updateData.coverSource) updateFields.coverSource = updateData.coverSource;
+      if (updateData.coverPattern) updateFields.coverPattern = updateData.coverPattern;
       if (updateData.title) updateFields.title = updateData.title;
       if (updateData.description)
         updateFields.description = updateData.description;
@@ -376,6 +382,7 @@ export class EventService {
         await uploadBytes(imageRef, updateData.image);
         const imageUrl = await getDownloadURL(imageRef);
         updateFields.imageUrl = imageUrl;
+        updateFields.coverSource = 'photo';
       }
       await updateDoc(eventRef, updateFields);
 
@@ -576,6 +583,7 @@ export class EventService {
       const duplicateEventData: Omit<FirebaseEvent, 'id'> = {
         userId,
         title: duplicateData.title,
+        ...(originalEvent.coverPattern && { coverPattern: originalEvent.coverPattern }),
         description: originalEvent.description,
         date: Timestamp.fromDate(duplicateData.date),
         location: originalEvent.location,
@@ -1114,6 +1122,9 @@ export class EventService {
       id,
       userId: firebaseEvent.userId,
       title: firebaseEvent.title,
+      imageUrl: firebaseEvent.imageUrl,
+      coverPattern: firebaseEvent.coverPattern,
+      coverSource: firebaseEvent.coverSource,
       description: firebaseEvent.description,
       date: firebaseEvent.date.toDate(),
       rsvpDeadline: firebaseEvent.rsvpDeadline

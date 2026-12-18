@@ -26,12 +26,23 @@ export interface RSVPInvitationPreviewProps {
 
 const INTERACTIVE_SCENARIO: RsvpPreviewScenarioKey = 'birthday';
 
-const PreviewFormFooter: React.FC<{ deadline: string }> = ({ deadline }) => {
+const PreviewFormFooter: React.FC<{
+  deadline: string;
+  /** Czy w podglądzie jest zaznaczona odpowiedź — wtedy przycisk wygląda na aktywny. */
+  ready: boolean;
+  /** Podgląd tylko do oglądania (karuzela) — przycisk poza kolejnością tabulacji. */
+  decorative?: boolean;
+}> = ({ deadline, ready, decorative = false }) => {
   const { t } = useTranslation();
 
   return (
     <div className="rsvp-form-card__footer">
-      <button type="button" className="rsvp-btn rsvp-btn--primary" disabled>
+      <button
+        type="button"
+        className="rsvp-btn rsvp-btn--primary"
+        disabled={!ready}
+        tabIndex={decorative ? -1 : undefined}
+      >
         <Send size={18} />
         {t('rsvp.form.submit.sendResponse')}
       </button>
@@ -120,15 +131,17 @@ const RSVPInvitationPreviewInteractive: React.FC<{
   return (
     <div className={`rsvp rsvp--preview rsvp--preview-${variant} rsvp--preview-interactive`}>
       <div className="rsvp__shell">
-        <main className="rsvp__main">
+        <div className="rsvp__main">
           <RSVPInvitationHeroSection
+            showLanguageSwitcher={false}
+            announceCountdown={false}
             eventDate={RSVP_PREVIEW_SCENARIO_DATES[INTERACTIVE_SCENARIO]}
           >
             <HeroDetails scenarioKey={INTERACTIVE_SCENARIO} />
           </RSVPInvitationHeroSection>
-        </main>
+        </div>
 
-        <aside className="rsvp__aside">
+        <div className="rsvp__aside">
           <form className="rsvp-form-card" onSubmit={event => event.preventDefault()}>
             <div className="rsvp-form-card__guest">
               <GuestIdentity scenarioKey={INTERACTIVE_SCENARIO} />
@@ -145,9 +158,9 @@ const RSVPInvitationPreviewInteractive: React.FC<{
               />
             </div>
 
-            <PreviewFormFooter deadline={formattedDate} />
+            <PreviewFormFooter deadline={formattedDate} ready={selectedStatus !== null} />
           </form>
-        </aside>
+        </div>
       </div>
     </div>
   );
@@ -207,8 +220,10 @@ const RSVPInvitationPreviewCarousel: React.FC<{
       {...pauseHandlers}
     >
       <div className="rsvp__shell">
-        <main className="rsvp__main">
+        <div className="rsvp__main">
           <RSVPInvitationHeroSection
+            showLanguageSwitcher={false}
+            announceCountdown={false}
             eventDate={RSVP_PREVIEW_SCENARIO_DATES[activeScenarioKey]}
           >
             <PreviewMorphSlot
@@ -220,9 +235,9 @@ const RSVPInvitationPreviewCarousel: React.FC<{
               onCrossfadeComplete={() => completeCrossfade()}
             />
           </RSVPInvitationHeroSection>
-        </main>
+        </div>
 
-        <aside className="rsvp__aside">
+        <div className="rsvp__aside">
           <form
             className="rsvp-form-card"
             onSubmit={event => event.preventDefault()}
@@ -248,9 +263,13 @@ const RSVPInvitationPreviewCarousel: React.FC<{
               />
             </div>
 
-            <PreviewFormFooter deadline={formattedDeadline} />
+            <PreviewFormFooter
+              deadline={formattedDeadline}
+              ready={selectedStatus !== null}
+              decorative
+            />
           </form>
-        </aside>
+        </div>
       </div>
     </div>
   );

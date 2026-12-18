@@ -48,20 +48,20 @@
 // ---- Dark (wg systemu) ----
 @media (prefers-color-scheme: dark) {
   .rsvp {
-    --rsvp-bg: #0a0e1a;
+    --rsvp-bg: var(--night-canvas);
     --rsvp-bg-accent-1: rgba(99, 102, 241, 0.16);
     --rsvp-bg-accent-2: rgba(168, 85, 247, 0.14);
-    --rsvp-surface: #131a2c;
-    --rsvp-surface-muted: #1a2236;
-    --rsvp-border: rgba(148, 163, 184, 0.14);
-    --rsvp-border-strong: rgba(148, 163, 184, 0.26);
-    --rsvp-text: #f1f5f9;
-    --rsvp-text-muted: #94a3b8;
+    --rsvp-surface: var(--night-surface);
+    --rsvp-surface-muted: var(--night-raised);
+    --rsvp-border: var(--night-line);
+    --rsvp-border-strong: var(--night-strong);
+    --rsvp-text: var(--night-ink);
+    --rsvp-text-muted: var(--night-muted);
     --rsvp-text-strong: #cbd5e1;
-    --rsvp-placeholder: #64748b;
-    --rsvp-accent: #818cf8;
+    --rsvp-placeholder: var(--night-subtle);
+    --rsvp-accent: var(--night-accent);
     --rsvp-accent-strong: #a5b4fc;
-    --rsvp-accent-contrast: #0a0e1a;
+    --rsvp-accent-contrast: var(--night-canvas);
     --rsvp-accent-soft: rgba(129, 140, 248, 0.16);
     --rsvp-accent-ring: rgba(129, 140, 248, 0.3);
     --rsvp-success: #4ade80;
@@ -200,7 +200,7 @@
 
   &__meta-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 0.625rem;
     font-size: 0.9375rem;
     font-weight: 500;
@@ -209,7 +209,6 @@
 
     svg {
       flex-shrink: 0;
-      margin-top: 0.15rem;
       opacity: 0.75;
     }
 

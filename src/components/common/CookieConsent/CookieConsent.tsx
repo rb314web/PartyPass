@@ -38,11 +38,12 @@ const CookieConsent: React.FC = () => {
 
   return (
     <div
+      // Pasek informacyjny, nie okno modalne (nie blokuje strony ani nie przejmuje
+      // fokusu) — więc region z nazwą, a nie role="dialog".
       className="cookie-consent"
-      role="dialog"
+      role="region"
       aria-labelledby="cookie-consent-title"
       aria-describedby="cookie-consent-desc"
-      aria-live="polite"
     >
       <div className="cookie-consent__panel">
         <div className="cookie-consent__copy">

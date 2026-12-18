@@ -22,7 +22,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`empty-state ${className}`.trim()}>
+    <div className={`empty-state ${className}`.trim()} data-testid="empty-state">
       <div className="empty-state__icon" aria-hidden="true">
         <Icon size={48} />
       </div>

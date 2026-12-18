@@ -8,7 +8,8 @@
     "analytics": "Analityka",
     "plan": "Plan",
     "settings": "Ustawienia",
-    "logout": "Wyloguj się"
+    "logout": "Wyloguj się",
+    "homeAria": "PartyPass — strona główna"
   },
   "header": {
     "mobileMenu": {
@@ -29,7 +30,8 @@
     "password": "Hasło"
   },
   "accessibility": {
-    "skipToContent": "Przejdź do treści"
+    "skipToContent": "Przejdź do treści",
+    "logoHomeLink": "PartyPass – przejdź do strony głównej"
   },
   "cookieConsent": {
     "title": "Pliki cookie i analityka",
@@ -155,9 +157,9 @@
     },
     "limitations": {
       "starter": [
-        "Brak SMS powiadomień",
-        "Brak zaawansowanych analityk",
-        "Brak custom brandingu"
+        "Brak powiadomień SMS",
+        "Brak zaawansowanej analityki",
+        "Brak własnego brandingu"
       ]
     }
   },
@@ -166,6 +168,7 @@
     "heroSubtitle": "Piękny link RSVP, proste potwierdzenia i spokój organizatora — bez chaosu w wiadomościach i arkuszach.",
     "startFreeLong": "Rozpocznij za darmo",
     "viewPricing": "Zobacz cennik",
+    "goToDashboard": "Przejdź do panelu",
     "skeletonLoading": "Ładowanie sekcji…",
     "seo": {
       "title": "PartyPass — organizacja wydarzeń i RSVP",
@@ -183,36 +186,29 @@
       "eyebrow": "Dla organizatorów wydarzeń",
       "title": "Od urodzin po gale",
       "subtitle": "Mniej chaosu w wiadomościach, więcej potwierdzeń w jednym panelu.",
-      "disclaimer": "Poniższe opinie i metryki mają charakter ilustracyjny — pokazują typowe scenariusze korzystania z PartyPass.",
       "metricsAria": "Kluczowe korzyści PartyPass",
-      "voicesLabel": "Głosy organizatorów",
+      "voicesLabel": "Typowe scenariusze",
       "statSetupValue": "2 min",
       "statSetupLabel": "do pierwszego zaproszenia",
       "statRsvpValue": "1 link",
       "statRsvpLabel": "RSVP dla każdego gościa",
       "statLiveValue": "Na żywo",
       "statLiveLabel": "odpowiedzi w panelu",
-      "testimonials": {
+      "useCases": {
         "birthday": {
           "tag": "Urodziny",
-          "quote": "Wreszcie nie śledzę odpowiedzi w Messengerze — goście klikają link i widzę wszystko w jednym miejscu.",
-          "initials": "KS",
-          "name": "Karolina S.",
-          "role": "Organizatorka urodzin"
+          "title": "Koniec z odpowiedziami rozsianymi po czatach",
+          "text": "Wysyłasz jeden link — goście potwierdzają jednym kliknięciem, a Ty widzisz całą listę w jednym miejscu."
         },
         "meetup": {
           "tag": "Meetup",
-          "quote": "Link RSVP w mailu i gotowe. Uczestnicy potwierdzają bez zakładania konta — oszczędzam godziny.",
-          "initials": "MW",
-          "name": "Michał W.",
-          "role": "Organizator meetupów"
+          "title": "Kod QR na każdym zaproszeniu",
+          "text": "Każdy uczestnik ma własny link RSVP i kod QR do pobrania — wydrukujesz go na zaproszeniu lub plakacie (plan Pro)."
         },
         "gala": {
           "tag": "Gala",
-          "quote": "Panel pokazał mi na bieżąco, ile osób potwierdziło obecność. Zero arkuszy w ostatniej chwili.",
-          "initials": "AN",
-          "name": "Anna N.",
-          "role": "Koordynatorka gali charytatywnej"
+          "title": "Aktualna lista gości bez arkuszy",
+          "text": "Panel na bieżąco pokazuje, kto potwierdził, kto się waha i kto nie przyjdzie."
         }
       }
     },
@@ -237,8 +233,8 @@
       "step3Desc": "Widzisz na żywo, kto przychodzi, kto się waha i kto nie może."
     },
     "nav": {
-      "socialProof": "Opinie",
-      "socialProofDesc": "Głosy organizatorów wydarzeń",
+      "socialProof": "Scenariusze",
+      "socialProofDesc": "Jak organizatorzy używają PartyPass",
       "features": "Funkcje",
       "featuresDesc": "Poznaj możliwości PartyPass",
       "howItWorks": "Jak to działa",
@@ -280,12 +276,12 @@
       "guestManagementDesc": "Dodawaj gości, śledź odpowiedzi i zarządzaj listą uczestników",
       "emailInvitesTitle": "Zaproszenia e-mail",
       "emailInvitesDesc": "Wysyłaj spersonalizowane zaproszenia — SMS dostępny w planie Pro",
-      "analyticsTitle": "Analityki",
+      "analyticsTitle": "Analityka",
       "analyticsDesc": "Statystyki RSVP, frekwencji i aktywności wydarzeń",
       "rsvpLinkTitle": "Link RSVP",
       "rsvpLinkDesc": "Udostępnij jeden link — goście potwierdzają obecność bez logowania",
       "securityTitle": "Bezpieczeństwo",
-      "securityDesc": "Twoje dane są chronione najwyższymi standardami"
+      "securityDesc": "Dane na infrastrukturze Google (Firebase), szyfrowane połączenie, a Twoje wydarzenia i listy gości widzisz tylko Ty"
     },
     "pricing": {
       "label": "Plany i Ceny",
@@ -300,11 +296,11 @@
       "billingYearly": "Rocznie",
       "yearlySave": "Oszczędzasz {{percent}}%",
       "yearlyEquivalent": "≈ {{price}} PLN/miesiąc, rozliczane rocznie",
-      "notIncluded": "Bez:",
+      "notIncluded": "Ograniczenia:",
       "footnote": "Możesz zmienić lub anulować plan w dowolnym momencie. Bez ukrytych opłat.",
       "cta": {
         "starter": "Rozpocznij za darmo",
-        "pro": "Wybierz plan",
+        "pro": "Wybierz Pro",
         "enterprise": "Skontaktuj się"
       },
       "plans": {
@@ -324,10 +320,10 @@
             "Do 500 gości łącznie",
             "Do 1000 kontaktów",
             "Spersonalizowane zaproszenia",
-            "SMS powiadomienia",
-            "Zaawansowane analityki",
-            "QR kody dla gości",
-            "Priority support"
+            "Powiadomienia SMS",
+            "Zaawansowana analityka",
+            "Kody QR dla gości",
+            "Priorytetowe wsparcie"
           ]
         },
         "enterprise": {
@@ -335,15 +331,16 @@
             "Nieograniczone wydarzenia",
             "Nieograniczona liczba gości",
             "Nieograniczona liczba kontaktów",
-            "Custom branding",
-            "Zaawansowane analityki",
-            "API dostęp",
-            "Dedykowany manager",
-            "24/7 support",
+            "Własny branding",
+            "Zaawansowana analityka",
+            "Dostęp do API",
+            "Dedykowany opiekun",
+            "Wsparcie 24/7",
             "Integracje z CRM"
           ]
         }
-      }
+      },
+      "currentPlan": "Twój obecny plan"
     },
     "faq": {
       "eyebrow": "Pytania i odpowiedzi",
@@ -384,7 +381,8 @@
       "previewMetricEvents": "Wydarzenia",
       "previewMetricRsvp": "Odpowiedzi RSVP",
       "previewMetricContacts": "Kontakty",
-      "previewNextEvent": "Następne wydarzenie"
+      "previewNextEvent": "Następne wydarzenie",
+      "previewEventTitle": "Urodziny Marii"
     },
     "contact": {
       "eyebrow": "Kontakt",
@@ -413,7 +411,7 @@
         "submitFailed": "Wystąpił błąd podczas wysyłania wiadomości. Spróbuj ponownie później.",
         "rateLimited": "Wiadomość została już wysłana. Poczekaj chwilę przed kolejną próbą.",
         "offline": "Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.",
-        "timeout": "Wysyłanie trwa zbyt długo. Sprawdź połączenie i spróbuj ponownie.",
+        "timeout": "Wysyłanie trwa zbyt długo — wiadomość mogła jednak dotrzeć. Odczekaj chwilę, zanim spróbujesz ponownie.",
         "captchaRequired": "Potwierdź, że nie jesteś botem, aby wysłać wiadomość."
       }
     },
@@ -833,6 +831,7 @@
     "metricsDeclined": "Odmówili",
     "metricsActive": "Aktywne",
     "metricsCompleted": "Zakończone",
+    "metricsContactUsage": "Wykorzystanie limitu kontaktów",
     "metricsPlanUsage": "Wykorzystanie limitu planu",
     "metricsPlanEvents": "Wydarzenia",
     "metricsPlanContacts": "Kontakty",
@@ -901,7 +900,7 @@
     "readinessCheckPublishedHint": "Opublikuj szkic, aby wysłać zaproszenia",
     "readinessCheckResponses": "Odpowiedzi RSVP",
     "readinessCheckResponsesPending": "{{count}} gości jeszcze nie odpowiedziało",
-    "readinessCheckPlan": "Limit planu OK",
+    "readinessCheckPlan": "Limit wydarzeń",
     "readinessCheckPlanHint": "Osiągnięto limit wydarzeń w planie",
     "readinessCta": "Zarządzaj wydarzeniem"
   }

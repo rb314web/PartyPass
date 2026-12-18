@@ -153,6 +153,12 @@ const RSVP: React.FC = () => {
       }
 
       const { eventGuest, event: eventData } = rsvpData;
+      if (!eventGuest) {
+        setEvent(eventData);
+        setSavedStatus('pending');
+        setDeadlineExpired(true);
+        return;
+      }
       const members = resolvePartyMembers(eventGuest);
       const seats = getInvitedSeatCount(eventGuest);
 

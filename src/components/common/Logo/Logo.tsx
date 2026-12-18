@@ -1,6 +1,7 @@
 // components/common/Logo/Logo.tsx
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import logoImage from '../../../assets/logo/party-pass-logo.svg';
 import './Logo.scss';
 
@@ -58,6 +59,7 @@ const Logo: React.FC<LogoProps> = ({
   tone = 'default',
 }) => {
   const location = useLocation();
+  const { t } = useTranslation();
 
   const handleHomeClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (href !== '/') return;
@@ -120,11 +122,16 @@ const Logo: React.FC<LogoProps> = ({
     </span>
   );
 
+  // Nazwa linku pochodzi z ukrytego tekstu (zaczyna się od widocznego „PartyPass”),
+  // a wizualny napis jest ukryty przed czytnikami — bez aria-label, który wcześniej
+  // nie zawierał widocznego tekstu w tej samej postaci (WCAG 2.5.3 Label in Name).
   const content = (
     <>
       {graphic}
-      {wordmark ? wordmarkBody : textFallback}
-      <span className="logo__sr-only">PartyPass</span>
+      <span className="logo__visual-text" aria-hidden="true">
+        {wordmark ? wordmarkBody : textFallback}
+      </span>
+      <span className="logo__sr-only">{t('accessibility.logoHomeLink')}</span>
     </>
   );
 
@@ -134,7 +141,6 @@ const Logo: React.FC<LogoProps> = ({
       <a
         href={href}
         className={logoClasses}
-        aria-label="PartyPass - przejdź do strony głównej"
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -148,7 +154,6 @@ const Logo: React.FC<LogoProps> = ({
     <Link
       to={href}
       className={logoClasses}
-      aria-label="PartyPass - przejdź do strony głównej"
       onClick={handleHomeClick}
     >
       {content}

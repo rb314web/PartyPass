@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import ContactSection from './ContactSection';
 import { EmailService } from '../../../services/emailService';
 
@@ -56,9 +56,9 @@ describe('ContactSection', () => {
   it('renders section with proper structure', () => {
     render(<ContactSection />);
 
-    const section = document.getElementById('contact');
-    expect(section).toBeInTheDocument();
-    expect(section?.tagName).toBe('SECTION');
+    const section = screen.getByRole('region', { name: /.+/ });
+    expect(section).toHaveAttribute('id', 'contact');
+    expect(section.tagName).toBe('SECTION');
   });
 
   it('shows validation errors when submitting empty form', async () => {
@@ -85,7 +85,7 @@ describe('ContactSection', () => {
     fireEvent.change(screen.getByPlaceholderText('W czym możemy Ci pomóc?'), {
       target: { value: 'Test' },
     });
-    fireEvent.change(document.querySelector('.contact-section__honeypot') as HTMLInputElement, {
+    fireEvent.change(screen.getByLabelText('Website'), {
       target: { value: 'https://spam.example' },
     });
 
@@ -95,5 +95,56 @@ describe('ContactSection', () => {
     expect(screen.queryByText(/dziękujemy za wiadomość/i)).not.toBeInTheDocument();
 
     sendContactForm.mockRestore();
+  });
+
+  const fillForm = (message: string) => {
+    fireEvent.change(screen.getByPlaceholderText('Wprowadź swoje imię'), {
+      target: { value: 'Jan Test' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('np. twoj@email.pl'), {
+      target: { value: 'jan@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('W czym możemy Ci pomóc?'), {
+      target: { value: message },
+    });
+  };
+
+  it('keeps line breaks in the message and strips HTML', async () => {
+    const sendContactForm = vi
+      .spyOn(EmailService, 'sendContactForm')
+      .mockResolvedValue(undefined as never);
+
+    render(<ContactSection />);
+    fillForm('Dzień dobry,\r\n\r\n\r\n\r\nmam   <b>pytanie</b>.\nPozdrawiam  ');
+    fireEvent.click(screen.getByRole('button', { name: /wyślij wiadomość/i }));
+
+    await waitFor(() => expect(sendContactForm).toHaveBeenCalledTimes(1));
+    expect(sendContactForm.mock.calls[0][0].message).toBe(
+      'Dzień dobry,\n\nmam pytanie.\nPozdrawiam'
+    );
+
+    sendContactForm.mockRestore();
+  });
+
+  it('blocks immediate resubmission after a timeout to avoid duplicates', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sendContactForm = vi
+      .spyOn(EmailService, 'sendContactForm')
+      .mockImplementation(() => new Promise(() => {}));
+
+    render(<ContactSection />);
+    fillForm('Test');
+    fireEvent.click(screen.getByRole('button', { name: /wyślij wiadomość/i }));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(await screen.findByText(/mogła jednak dotrzeć/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /wyślij wiadomość/i }));
+    expect(sendContactForm).toHaveBeenCalledTimes(1);
+
+    sendContactForm.mockRestore();
+    vi.useRealTimers();
   });
 });

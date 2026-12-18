@@ -7,6 +7,12 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
 }));
 
+const mockAuth: { user: { uid: string; planType?: string } | null } = { user: null };
+
+vi.mock('../../../hooks/useAuth', () => ({
+  useAuth: () => mockAuth,
+}));
+
 vi.mock('../../../services/landingAnalytics', () => ({
   trackLandingCtaClick: vi.fn(),
   trackLandingPricingSelect: vi.fn(),
@@ -15,6 +21,7 @@ vi.mock('../../../services/landingAnalytics', () => ({
 describe('PricingPlans', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
+    mockAuth.user = null;
   });
 
   it('renders pricing section with title', () => {
@@ -62,7 +69,7 @@ describe('PricingPlans', () => {
     render(<PricingPlans />);
 
     expect(screen.getByRole('button', { name: /rozpocznij za darmo/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /wybierz plan/i }).length).toBe(1);
+    expect(screen.getAllByRole('button', { name: /wybierz pro/i }).length).toBe(1);
     expect(screen.getByRole('button', { name: /skontaktuj się/i })).toBeInTheDocument();
   });
 
@@ -104,7 +111,7 @@ describe('PricingPlans', () => {
   it('renders section with accessible title', () => {
     render(<PricingPlans />);
 
-    const section = document.getElementById('pricing');
+    const section = screen.getByRole('region', { name: /wybierz plan/i });
     expect(section).toHaveAttribute('aria-labelledby', 'pricing-plans-title');
     expect(screen.getByRole('heading', { level: 2, name: /wybierz plan/i })).toHaveAttribute(
       'id',
@@ -115,15 +122,34 @@ describe('PricingPlans', () => {
   it('renders section with proper structure', () => {
     render(<PricingPlans />);
 
-    const section = document.getElementById('pricing');
-    expect(section).toBeInTheDocument();
-    expect(section?.tagName).toBe('SECTION');
+    const section = screen.getByRole('region', { name: /wybierz plan/i });
+    expect(section).toHaveAttribute('id', 'pricing');
+    expect(section.tagName).toBe('SECTION');
   });
 
-  it('renders plan icons', () => {
+  it('sends signed-in users to plan settings instead of registration', () => {
+    mockAuth.user = { uid: 'user-1', planType: 'starter' };
     render(<PricingPlans />);
 
-    const icons = document.querySelectorAll('svg');
-    expect(icons.length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /twój obecny plan/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /wybierz pro/i }));
+
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard/plan');
+  });
+
+  it('stays on the page for enterprise while contact section is still a skeleton', () => {
+    const skeleton = document.createElement('section');
+    skeleton.id = 'contact';
+    skeleton.className = 'landing-section-skeleton';
+    skeleton.scrollIntoView = vi.fn();
+    document.body.appendChild(skeleton);
+
+    render(<PricingPlans />);
+    fireEvent.click(screen.getByRole('button', { name: /skontaktuj się/i }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(skeleton.scrollIntoView).toHaveBeenCalled();
+
+    document.body.removeChild(skeleton);
   });
 });

@@ -1,10 +1,6 @@
 // components/dashboard/StatsCard/StatsCard.tsx
 import React from 'react';
-import {
-  LucideProps,
-  TrendingUp,
-  TrendingDown,
-} from 'lucide-react';
+import { LucideProps } from 'lucide-react';
 import './StatsCard.scss';
 
 interface StatsCardProps {
@@ -100,7 +96,6 @@ const StatsCard: React.FC<StatsCardProps> = ({
         );
 
       case 'radial':
-        const radialValue = visualData.value ?? 0;
         const segments = visualData.segments ?? [];
         const totalRadial = segments.reduce((sum, s) => sum + s.value, 0) || 1;
         const circumference = 2 * Math.PI * 28; // r = 28

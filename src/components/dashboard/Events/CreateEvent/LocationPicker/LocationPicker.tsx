@@ -10,6 +10,7 @@ import {
 import { Icon } from 'leaflet';
 import { MapPin, Search } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
+import '../../../../../styles/leaflet-overrides.css';
 import './LocationPicker.scss';
 
 // Fix for default markers in react-leaflet
@@ -53,6 +54,12 @@ const MapUpdater: React.FC<{ center: [number, number] | null }> = ({
   center,
 }) => {
   const map = useMap();
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
 
   useEffect(() => {
     if (center) {
@@ -199,6 +206,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
           <input
             type="text"
             value={value}
+            aria-label="Lokalizacja"
             onChange={handleSearchChange}
             placeholder={placeholder}
             className={`location-picker__search-field ${error ? 'location-picker__search-field--error' : ''}`}
@@ -212,6 +220,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
           <div className="location-picker__search-results">
             {searchResults.map((result, index) => (
               <button
+                type="button"
                 key={index}
                 onClick={() => selectLocation(result)}
                 className="location-picker__search-result"
@@ -248,10 +257,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                 : [52.2297, 21.0122]
             } // Default to Warsaw
             zoom={selectedLocation ? 15 : 10}
-            style={{ height: '300px', width: '100%' }}
+            style={{ height: '100%', width: '100%' }}
           >
             <TileLayer
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             />
             {selectedLocation && (

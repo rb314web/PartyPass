@@ -7,7 +7,7 @@ import { GuestService } from '../../services/firebase/guestService';
 import { ContactService } from '../../services/firebase/contactService';
 import { Event } from '../../types';
 import { doc, updateDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
-import { db } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import { COLLECTIONS } from '../../types/firebase';
 import './MockEventGenerator.scss';
 

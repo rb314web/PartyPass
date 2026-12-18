@@ -54,7 +54,7 @@ export function useDashboardHomeData(userId?: string) {
     ],
   });
 
-  const events = eventsQuery.data ?? [];
+  const events = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data]);
 
   const { calendarEvents, mapEvents, upcomingEvents } = useMemo(() => {
     const now = new Date();

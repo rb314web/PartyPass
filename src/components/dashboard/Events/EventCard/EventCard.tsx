@@ -18,6 +18,7 @@ import {
   Award,
 } from 'lucide-react';
 import { Event } from '../../../../types';
+import EventArtwork from '../shared/EventArtwork';
 import './EventCard.scss';
 
 interface EventCardProps {
@@ -138,6 +139,12 @@ const EventCard: React.FC<EventCardProps> = ({
       role="button"
       onClick={handleCardActivate}
       onKeyDown={eventKey => {
+        if (eventKey.key === 'Escape' && showMenu) {
+          setShowMenu(false);
+          menuRef.current?.querySelector('button')?.focus();
+          return;
+        }
+        if (eventKey.target !== eventKey.currentTarget) return;
         if (eventKey.key === 'Enter' || eventKey.key === ' ') {
           eventKey.preventDefault();
           handleCardActivate();
@@ -150,6 +157,7 @@ const EventCard: React.FC<EventCardProps> = ({
         } as React.CSSProperties
       }
     >
+      <EventArtwork event={event} className="event-card__cover" />
       <header className="event-card__top">
         <div className="event-card__date-badge" aria-hidden="true">
           <span className="event-card__date-day">{dateDay}</span>
@@ -165,7 +173,7 @@ const EventCard: React.FC<EventCardProps> = ({
               <span className="event-card__status-icon">{statusIcon}</span>
               {getStatusLabel(event.status)}
             </div>
-            <div className="event-card__menu">
+            <div className="event-card__menu" ref={menuRef}>
               <button
                 className="event-card__menu-trigger"
                 onClick={menuClick => {
@@ -174,7 +182,7 @@ const EventCard: React.FC<EventCardProps> = ({
                 }}
                 aria-haspopup="menu"
                 aria-expanded={showMenu}
-                aria-label="Otwórz menu akcji"
+                aria-label={`Akcje wydarzenia: ${event.title}`}
               >
                 <MoreVertical size={18} />
               </button>
@@ -182,7 +190,6 @@ const EventCard: React.FC<EventCardProps> = ({
                 <div
                   className="event-card__menu-dropdown"
                   role="menu"
-                  ref={menuRef}
                   onClick={dropdownClick => dropdownClick.stopPropagation()}
                 >
                   <button
@@ -259,7 +266,7 @@ const EventCard: React.FC<EventCardProps> = ({
       </header>
 
       <div className="event-card__content">
-        <h3 className="event-card__title">{event.title}</h3>
+        <h3 className="event-card__title" title={event.title}>{event.title}</h3>
         {event.description && (
           <p className="event-card__description">{event.description}</p>
         )}
@@ -282,7 +289,7 @@ const EventCard: React.FC<EventCardProps> = ({
           {visibleTags.length > 0 && (
             <ul className="event-card__tags" aria-label="Tagi wydarzenia">
               {visibleTags.map((tag, index) => (
-                <li key={`${tag}-${index}`}>{tag}</li>
+                <li key={`${tag}-${index}`} title={tag}>{tag}</li>
               ))}
               {remainingTags > 0 && <li>+{remainingTags}</li>}
             </ul>

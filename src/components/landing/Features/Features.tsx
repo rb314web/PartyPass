@@ -12,7 +12,7 @@ import LandingReveal from '../LandingReveal/LandingReveal';
 import './Features.scss';
 
 const Features: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   const features = useMemo(
     () => [
@@ -47,7 +47,7 @@ const Features: React.FC = () => {
         description: t('landing.features.securityDesc'),
       },
     ],
-    [t, i18n.language]
+    [t]
   );
 
   return (

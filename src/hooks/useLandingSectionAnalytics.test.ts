@@ -82,4 +82,28 @@ describe('useLandingSectionAnalytics', () => {
     triggerIntersection(section, true);
     expect(trackLandingSectionView).toHaveBeenCalledWith('pricing');
   });
+
+  it('tracks a tall section once it covers half of the viewport', () => {
+    const section = document.createElement('section');
+    section.id = 'pricing';
+    document.body.appendChild(section);
+
+    renderHook(() => useLandingSectionAnalytics());
+
+    const tallEntry = (visibleHeight: number) =>
+      ({
+        target: section,
+        isIntersecting: true,
+        // Sekcja ~4 ekrany wysokości — ratio nigdy nie przekroczy 0.25.
+        intersectionRatio: visibleHeight / 3200,
+        intersectionRect: { height: visibleHeight } as DOMRectReadOnly,
+        rootBounds: { height: 800 } as DOMRectReadOnly,
+      }) as unknown as IntersectionObserverEntry;
+
+    act(() => observerCallback([tallEntry(300)], {} as IntersectionObserver));
+    expect(trackLandingSectionView).not.toHaveBeenCalled();
+
+    act(() => observerCallback([tallEntry(500)], {} as IntersectionObserver));
+    expect(trackLandingSectionView).toHaveBeenCalledWith('pricing');
+  });
 });

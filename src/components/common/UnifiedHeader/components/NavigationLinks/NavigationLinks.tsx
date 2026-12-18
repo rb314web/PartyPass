@@ -15,7 +15,13 @@ export interface NavigationItem {
 
 export type LandingNavScope = 'header' | 'full';
 
-const LANDING_HEADER_HREFS = new Set(['#pricing', '#faq', '#contact']);
+const LANDING_HEADER_HREFS = new Set([
+  '#features',
+  '#how-it-works',
+  '#pricing',
+  '#faq',
+  '#contact',
+]);
 
 export function buildLandingNavItems(
   t: TFunction,
@@ -99,8 +105,18 @@ export interface NavigationLinksProps {
   /**
    * Optional ref for the first item (useful for focus management on mobile)
    */
-  firstItemRef?: React.RefObject<HTMLButtonElement | null>;
+  firstItemRef?: React.RefObject<HTMLElement | null>;
+
+  /**
+   * Href sekcji aktualnie widocznej na ekranie (scroll-spy), np. `#pricing`.
+   * Gdy podane, decyduje o podświetleniu linków-kotwic zamiast `location.hash`.
+   */
+  activeHref?: string | null;
 }
+
+/** Zwykłe kliknięcie lewym przyciskiem, bez modyfikatorów (te otwierają nową kartę itp.). */
+const isPlainLeftClick = (event: React.MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 const NavigationLinks: React.FC<NavigationLinksProps> = ({
   onItemClick,
@@ -109,14 +125,15 @@ const NavigationLinks: React.FC<NavigationLinksProps> = ({
   showIcons = true,
   vertical = false,
   firstItemRef,
+  activeHref,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const location = useLocation();
 
   // Default navigation items for landing page
   const defaultItems: NavigationItem[] = useMemo(
     () => buildLandingNavItems(t, 'full'),
-    [t, i18n.language]
+    [t]
   );
 
   const navigationItems = items || defaultItems;
@@ -124,11 +141,17 @@ const NavigationLinks: React.FC<NavigationLinksProps> = ({
   // Check if item is active based on current location
   const isActive = (href: string): boolean => {
     if (href.startsWith('#')) {
-      // For anchor links, match the URL hash exactly (e.g. #features)
+      if (location.pathname !== '/') return false;
+      if (activeHref !== undefined) return activeHref === href;
+      // Bez scroll-spy: dopasuj hash z URL (np. #features)
       return location.hash === href;
     }
     return location.pathname === href;
   };
+
+  // Kotwice poza stroną główną prowadzą do `/#sekcja` (działa też „otwórz w nowej karcie”).
+  const resolveHref = (href: string) =>
+    href.startsWith('#') && location.pathname !== '/' ? `/${href}` : href;
 
   return (
     <nav
@@ -139,10 +162,20 @@ const NavigationLinks: React.FC<NavigationLinksProps> = ({
       <ul className={`navigation-links__list ${vertical ? 'navigation-links__list--vertical' : ''}`}>
         {navigationItems.map((item, index) => (
           <li key={item.href} className="navigation-links__item">
-            <button
-              ref={index === 0 && firstItemRef ? firstItemRef : undefined}
+            <a
+              ref={
+                index === 0 && firstItemRef
+                  ? (firstItemRef as React.RefObject<HTMLAnchorElement | null>)
+                  : undefined
+              }
+              href={resolveHref(item.href)}
               className={`navigation-links__button ${isActive(item.href) ? 'navigation-links__button--active' : ''}`}
-              onClick={() => onItemClick(item, vertical ? 'mobile' : 'header')}
+              aria-current={isActive(item.href) ? (item.href.startsWith('#') ? 'location' : 'page') : undefined}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                onItemClick(item, vertical ? 'mobile' : 'header');
+              }}
               aria-label={showDescriptions ? item.description : item.label}
             >
               <span className="navigation-links__content">
@@ -160,7 +193,7 @@ const NavigationLinks: React.FC<NavigationLinksProps> = ({
                   )}
                 </span>
               </span>
-            </button>
+            </a>
           </li>
         ))}
       </ul>

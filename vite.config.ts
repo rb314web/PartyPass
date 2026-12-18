@@ -3,8 +3,16 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), ['REACT_APP_', 'VITE_']);
+  if (command === 'build' && mode === 'production') {
+    for (const key of ['API_KEY', 'PROJECT_ID', 'APP_ID']) {
+      const name = 'FIREBASE_' + key;
+      if (!(env['REACT_APP_' + name] ?? env['VITE_' + name])?.trim()) {
+        throw new Error('Brak konfiguracji produkcyjnej w .env.production.local dla ' + name);
+      }
+    }
+  }
   const processEnv: Record<string, string> = {
     NODE_ENV: mode === 'production' ? 'production' : 'development',
     ...env,
@@ -91,7 +99,7 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: './src/setupTests.ts',
       css: true,
-      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', 'functions/**/*.test.cjs'],
       coverage: {
         provider: 'v8',
         reporter: ['text', 'lcov'],

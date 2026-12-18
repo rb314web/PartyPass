@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../hooks/useAuth';
 import { ArrowRight, Check } from 'lucide-react';
 import LandingDashboardPreview from '../LandingDashboardPreview/LandingDashboardPreview';
 import LandingReveal from '../LandingReveal/LandingReveal';
@@ -10,6 +11,7 @@ import './LandingCta.scss';
 const LandingCta: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
 
   return (
     <section className="landing-cta" id="cta" aria-labelledby="landing-cta-title">
@@ -38,12 +40,20 @@ const LandingCta: React.FC = () => {
             <button
               type="button"
               className="pp-btn pp-btn--primary pp-btn--lg"
+              aria-busy={authLoading}
               onClick={() => {
+                // Do czasu potwierdzenia sesji nie wiemy, czy kierować do panelu, czy do rejestracji.
+                if (authLoading) return;
+                if (user) {
+                  trackLandingCtaClick('cta', 'go_to_dashboard');
+                  navigate('/dashboard');
+                  return;
+                }
                 trackLandingCtaClick('cta', 'start_free', 'starter');
                 navigate('/register?plan=starter');
               }}
             >
-              {t('landing.cta.button')}
+              {user ? t('landing.goToDashboard') : t('landing.cta.button')}
               <ArrowRight size={20} />
             </button>
           </div>

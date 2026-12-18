@@ -1,9 +1,6 @@
 import {
   collection,
   doc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
   getDocs,
   getDoc,
   getCountFromServer,
@@ -15,7 +12,9 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
 } from 'firebase/firestore';
-import { db } from '../../config/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { getFirebaseFunctions, auth } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import { Contact, CreateContactData, UpdateContactData } from '../../types';
 import { COLLECTIONS } from '../../types/firebase';
 import SearchService from '../searchService';
@@ -44,41 +43,59 @@ export class ContactService {
     return snapshot.data().count;
   }
 
-  static async createContact(
+  private static async save(
+    action: 'create' | 'update',
     userId: string,
-    data: CreateContactData
+    data: UpdateContactData,
+    contactId?: string,
+    version?: number
   ): Promise<Contact> {
-    try {
-      // Odfiltruj undefined wartości z opcjonalnych pól
-      const contactData = {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        ...(data.phone !== undefined && { phone: data.phone }),
-        ...(data.dietaryRestrictions !== undefined && {
-          dietaryRestrictions: data.dietaryRestrictions,
-        }),
-        ...(data.notes !== undefined && { notes: data.notes }),
-        ...(data.tags !== undefined && { tags: data.tags }),
+    const command = httpsCallable<
+      unknown,
+      {
+        id: string;
+        contact: CreateContactData;
+        updatedAt: number;
+        createdAt: number;
+      }
+    >(await getFirebaseFunctions(), 'contactCommand');
+    const result = await command({
+      action,
+      userId,
+      data: Object.fromEntries(
+        Object.entries(data).filter(([, v]) => v !== undefined)
+      ),
+      contactId: contactId ?? null,
+      version: version ?? null,
+    });
+    SearchService.clearCache();
+    return {
+      ...result.data.contact,
+      id: result.data.id,
+      userId,
+      createdAt: new Date(result.data.createdAt),
+      updatedAt: new Date(result.data.updatedAt),
+    };
+  }
+
+  static async createContact(userId: string, data: CreateContactData) {
+    return this.save('create', userId, data);
+  }
+
+  static async getAllContacts(userId: string): Promise<Contact[]> {
+    const contacts: Contact[] = [];
+    let cursor: ContactResult['lastDoc'] = null;
+    do {
+      const result = await this.getUserContacts(
         userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
-      const docRef = await addDoc(collection(db, this.COLLECTION), contactData);
-
-      const newContact = {
-        id: docRef.id,
-        ...contactData,
-      };
-
-      // Clear search cache after creating contact
-      SearchService.clearCache();
-
-      return newContact;
-    } catch (error: any) {
-      throw new Error('Błąd podczas tworzenia kontaktu: ' + error.message);
-    }
+        {},
+        500,
+        cursor ?? undefined
+      );
+      contacts.push(...result.contacts);
+      cursor = result.hasMore ? result.lastDoc : null;
+    } while (cursor);
+    return contacts;
   }
 
   static async getUserContacts(
@@ -156,38 +173,21 @@ export class ContactService {
 
   static async updateContact(
     contactId: string,
-    data: UpdateContactData
-  ): Promise<void> {
-    try {
-      const docRef = doc(db, this.COLLECTION, contactId);
-
-      // Odfiltruj undefined wartości
-      const updateData = Object.fromEntries(
-        Object.entries(data).filter(([key, value]) => value !== undefined)
-      );
-
-      // Clear search cache after updating contact
-      SearchService.clearCache();
-
-      await updateDoc(docRef, {
-        ...updateData,
-        updatedAt: new Date(),
-      });
-    } catch (error: any) {
-      throw new Error('Błąd podczas aktualizacji kontaktu: ' + error.message);
-    }
+    data: UpdateContactData,
+    version?: number
+  ) {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Zaloguj się ponownie.');
+    return this.save('update', uid, data, contactId, version);
   }
 
-  static async deleteContact(contactId: string): Promise<void> {
-
-      // Clear search cache after deleting contact
-      SearchService.clearCache();
-    try {
-      const docRef = doc(db, this.COLLECTION, contactId);
-      await deleteDoc(docRef);
-    } catch (error: any) {
-      throw new Error('Błąd podczas usuwania kontaktu: ' + error.message);
-    }
+  static async deleteContact(contactId: string, version?: number) {
+    const command = httpsCallable(
+      await getFirebaseFunctions(),
+      'contactCommand'
+    );
+    await command({ action: 'delete', contactId, version: version ?? null });
+    SearchService.clearCache();
   }
 
   static async searchContacts(

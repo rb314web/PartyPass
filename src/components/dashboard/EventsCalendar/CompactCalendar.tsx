@@ -1,13 +1,19 @@
 // components/dashboard/EventsCalendar/CompactCalendar.tsx
 import React, { useState, useMemo, useEffect } from 'react';
+import { differenceInCalendarDays } from 'date-fns';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, Users, List } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import EventArtwork from '../Events/shared/EventArtwork';
+import type { EventCover } from '../../../constants/eventCovers';
 import './CompactCalendar.scss';
 
 interface Event {
   id: string;
+  coverPattern?: EventCover;
+  imageUrl?: string;
+  coverSource?: 'pattern' | 'photo';
   title: string;
   date: string | Date;
   location?: string;
@@ -79,14 +85,11 @@ const CompactCalendar: React.FC<CompactCalendarProps> = ({
       .slice(0, 4)
       .map(event => {
         const eventDate = new Date(event.date);
-        const diffTime = eventDate.getTime() - today.getTime();
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        
-        let timeLabel = '';
-        if (diffDays === 0) timeLabel = 'Dzisiaj';
-        else if (diffDays === 1) timeLabel = 'Jutro';
-        else if (diffDays < 7) timeLabel = `Za ${diffDays} dni`;
-        else timeLabel = eventDate.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+        const diffDays = differenceInCalendarDays(eventDate, today);
+        let timeLabel = eventDate.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
+        if (diffDays === 0) timeLabel = t('dashboardHome.countdownToday');
+        else if (diffDays === 1) timeLabel = t('dashboardHome.countdownTomorrow');
+        else if (diffDays < 7) timeLabel = t('dashboardHome.countdownDays', { count: diffDays });
 
         return {
           ...event,
@@ -94,7 +97,7 @@ const CompactCalendar: React.FC<CompactCalendarProps> = ({
           diffDays
         };
       });
-  }, [events, excludeEventId]);
+  }, [events, excludeEventId, dateLocale, t]);
 
   const getEventsOnDay = (day: number) => {
     return events.filter(event => {
@@ -105,10 +108,6 @@ const CompactCalendar: React.FC<CompactCalendarProps> = ({
         eventDate.getDate() === day
       );
     });
-  };
-
-  const hasEventsOnDay = (day: number) => {
-    return getEventsOnDay(day).length > 0;
   };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -349,20 +348,13 @@ const CompactCalendar: React.FC<CompactCalendarProps> = ({
         <div className="compact-calendar__timeline">
           {timelineEvents.length > 0 ? (
             <>
-              {timelineEvents.map((event, index) => (
-                <div 
-                  key={event.id} 
+              {timelineEvents.map(event => (
+                <Link
+                  key={event.id}
                   className="compact-calendar__timeline-item"
-                  onClick={() => navigate(`/dashboard/events/${event.id}`)}
+                  to={`/dashboard/events/${event.id}`}
                 >
-                  <div className="compact-calendar__timeline-marker">
-                    <div className={`compact-calendar__timeline-dot compact-calendar__timeline-dot--${event.status || 'active'}`}>
-                      <Calendar size={12} />
-                    </div>
-                    {index < timelineEvents.length - 1 && (
-                      <div className="compact-calendar__timeline-line" />
-                    )}
-                  </div>
+                  <EventArtwork event={event} className="compact-calendar__thumbnail" />
                   <div className="compact-calendar__timeline-content">
                     <div className="compact-calendar__timeline-date">
                       {event.timeLabel}
@@ -385,7 +377,7 @@ const CompactCalendar: React.FC<CompactCalendarProps> = ({
                       )}
                     </div>
                   </div>
-                </div>
+                </Link>
               ))}
             </>
           ) : (

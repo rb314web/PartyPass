@@ -1,3 +1,4 @@
+import type { EventCover } from '../constants/eventCovers';
 // types/firebase.ts
 import { Timestamp } from 'firebase/firestore';
 
@@ -50,6 +51,8 @@ export interface FirebaseEvent {
   createdAt: Timestamp;
   updatedAt: Timestamp;
   imageUrl?: string;
+  coverPattern?: EventCover;
+  coverSource?: 'pattern' | 'photo';
   category: string;
   tags: string[];
   isPublic: boolean;
@@ -73,6 +76,7 @@ export interface FirebaseEvent {
 }
 
 export interface CreateEventData {
+  coverPattern?: EventCover;
   title: string;
   description: string;
   date: Date;

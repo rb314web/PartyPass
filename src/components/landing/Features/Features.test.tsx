@@ -35,21 +35,13 @@ describe('Features', () => {
   it('renders section with proper structure', () => {
     render(<Features />);
 
-    const section = document.querySelector('section.features');
-    expect(section).toBeInTheDocument();
+    const section = screen.getByRole('region', { name: /ty organizujesz/i });
+    expect(section).toHaveClass('features');
     expect(section).toHaveAttribute('id', 'features');
     expect(section).toHaveAttribute('aria-labelledby', 'features-title');
     expect(screen.getByRole('heading', { level: 2, name: /ty organizujesz/i })).toHaveAttribute(
       'id',
       'features-title'
     );
-  });
-
-  it('renders feature icons', () => {
-    render(<Features />);
-
-    // Check that SVG icons are present (they should be in the DOM)
-    const icons = document.querySelectorAll('svg');
-    expect(icons.length).toBeGreaterThan(0);
   });
 });

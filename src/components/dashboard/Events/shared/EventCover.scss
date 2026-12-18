@@ -1,0 +1,145 @@
+.event-cover {
+  background:
+    repeating-radial-gradient(
+      ellipse 75% 180% at 75% 190%,
+      transparent 0 8px,
+      #fff4 9px,
+      transparent 10px
+    ),
+    linear-gradient(120deg, #342080, #9664ea 60%, #ff98b7);
+  &[data-pattern='coral'] {
+    background:
+      linear-gradient(
+        140deg,
+        transparent 50%,
+        #fcad7b66 50% 63%,
+        transparent 63%
+      ),
+      linear-gradient(
+        38deg,
+        #7e214e 26%,
+        transparent 26% 50%,
+        #fa9885 50% 68%,
+        transparent 68%
+      ),
+      linear-gradient(125deg, #d34071, #ff7957 70%, #ffe39f);
+  }
+  &[data-pattern='lagoon'] {
+    background:
+      radial-gradient(
+        ellipse 62% 100% at 85% 130%,
+        #073f59 99%,
+        transparent 100%
+      ),
+      radial-gradient(
+        ellipse 80% 130% at 20% 148%,
+        #087789 99%,
+        transparent 100%
+      ),
+      radial-gradient(
+        ellipse 85% 110% at 94% 116%,
+        #26a59e 99%,
+        transparent 100%
+      ),
+      linear-gradient(115deg, #03658a, #98f7dc);
+  }
+  &[data-pattern='cobalt'] {
+    background:
+      repeating-linear-gradient(115deg, #fff1 0 1px, transparent 1px 14px),
+      linear-gradient(
+        115deg,
+        #111b52 25%,
+        #5278ed 25% 48%,
+        #9de0ff 48% 55%,
+        #3257bb 55% 78%,
+        #202c77 78%
+      );
+  }
+  &[data-pattern='garden'] {
+    background:
+      repeating-radial-gradient(
+        ellipse 60% 165% at 20% -80%,
+        #0000 0 20px,
+        #edffc533 21px 25px
+      ),
+      linear-gradient(55deg, #0d4643, #328660 65%, #b4d873);
+  }
+  &[data-pattern='pink'] {
+    background:
+      repeating-conic-gradient(
+        from 25deg at 70% 150%,
+        #ffffff1f 0 9deg,
+        transparent 9deg 18deg
+      ),
+      linear-gradient(130deg, #662168, #df478c 68%, #ffb196);
+  }
+  &[data-pattern='confetti'] {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 72'%3E%3Cg fill='none' stroke-width='5'%3E%3Cpath d='M9 10l6 10M104 51l-9 10M53 40l-5 9' stroke='%23ffe27e'/%3E%3Cpath d='M29 36q11 0 9-11M69 64l9-4M92 11l-3 10' stroke='%237df3da'/%3E%3Cpath d='M59 8l10 8M9 54l3 9M113 25q-8 9 2 11' stroke='%23ff8dbd'/%3E%3C/g%3E%3Cpath d='M71 27l3 7 7 2-7 3-3 7-2-7-7-3 7-2zM24 49l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='white'/%3E%3C/svg%3E")
+        center / auto 84%,
+      linear-gradient(110deg, #35266e, #7237c0 65%, #c051aa);
+  }
+  &[data-pattern='stars'] {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 168 90'%3E%3Cg fill='%23fff7df'%3E%3Cpath d='M34 10Q35 28 49 29Q35 30 34 47Q33 30 18 29Q33 28 34 10M134 45Q135 56 145 57Q135 58 134 70Q133 58 123 57Q133 56 134 45'/%3E%3Ccircle cx='12' cy='67' r='1'/%3E%3Ccircle cx='118' cy='12' r='1.8'/%3E%3Ccircle cx='91' cy='31' r='1'/%3E%3Ccircle cx='60' cy='73' r='2'/%3E%3Ccircle cx='157' cy='26' r='1'/%3E%3Cpath d='M115 33L64 58l4-4z'/%3E%3C/g%3E%3C/svg%3E")
+        center / auto 100%,
+      radial-gradient(ellipse at 70% 130%, #9f73e8, transparent 58%),
+      linear-gradient(140deg, #060d32, #234282);
+  }
+  &[data-pattern='petals'] {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Cg fill='%23ffd4c3'%3E%3Cpath d='M40 23C2-30-28 45 21 44C-22 81 60 101 44 58C96 94 105 13 59 37C83-2 38-15 40 23'/%3E%3Cpath fill='%23b83263' d='M124 48C82-2 58 84 106 71C78 114 136 100 129 82C155 129 169 53 142 62C174 20 119 11 124 48'/%3E%3C/g%3E%3Cg fill='%23ffce53'%3E%3Ccircle cx='40' cy='42' r='10'/%3E%3Ccircle cx='122' cy='66' r='9'/%3E%3C/g%3E%3C/svg%3E")
+        center / auto 110%,
+      #f68791;
+  }
+  &[data-pattern='disco'] {
+    background:
+      repeating-linear-gradient(90deg, #18083655 0 2px, transparent 2px 13px),
+      repeating-linear-gradient(#18083655 0 2px, transparent 2px 13px),
+      repeating-linear-gradient(
+        125deg,
+        #171648 0%,
+        #773fc2 14%,
+        #ff7ac4 22%,
+        #5f54df 35%,
+        #51dce6 40%,
+        #171648 54%
+      );
+  }
+  &[data-pattern='gold'] {
+    background:
+      repeating-radial-gradient(
+        ellipse 75% 180% at 15% 200%,
+        transparent 0 17px,
+        #efd195 18px,
+        transparent 19px 24px
+      ),
+      repeating-radial-gradient(
+        ellipse 62% 145% at 92% -95%,
+        transparent 0 19px,
+        #dbb36d 20px,
+        transparent 21px 26px
+      ),
+      linear-gradient(115deg, #100f18, #493825 54%, #12111a);
+  }
+  &[data-pattern='peaks'] {
+    background:
+      linear-gradient(145deg, transparent 62%, #143248 62%),
+      linear-gradient(35deg, #1d4764 42%, transparent 42%),
+      conic-gradient(
+        from 139deg at 54% 17%,
+        #6387a2 41deg,
+        #bed8ea 41deg 87deg,
+        transparent 87deg
+      ),
+      conic-gradient(from 129deg at 80% 34%, #5d7e98 95deg, transparent 95deg),
+      linear-gradient(#eea586, #ffe5c7);
+  }
+}
+
+.event-cover > img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

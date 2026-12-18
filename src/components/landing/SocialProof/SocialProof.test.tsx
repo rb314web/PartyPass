@@ -6,7 +6,7 @@ describe('SocialProof', () => {
   it('renders section with accessible title', () => {
     render(<SocialProof />);
 
-    const section = document.getElementById('social-proof');
+    const section = screen.getByRole('region', { name: /od urodzin po gale/i });
     expect(section).toBeInTheDocument();
     expect(section).toHaveAttribute('aria-labelledby', 'social-proof-title');
     expect(screen.getByRole('heading', { level: 2, name: /od urodzin po gale/i })).toHaveAttribute(
@@ -24,17 +24,15 @@ describe('SocialProof', () => {
     expect(screen.getByText(/rsvp dla każdego gościa/i)).toBeInTheDocument();
   });
 
-  it('renders testimonials', () => {
+  it('renders use cases without fabricated testimonials', () => {
     render(<SocialProof />);
 
-    expect(screen.getByText(/wreszcie nie śledzę odpowiedzi w messengerze/i)).toBeInTheDocument();
-    expect(screen.getByText(/link rsvp w mailu i gotowe/i)).toBeInTheDocument();
-    expect(screen.getByText(/panel pokazał mi na bieżąco/i)).toBeInTheDocument();
-  });
-
-  it('renders disclaimer for illustrative content', () => {
-    render(<SocialProof />);
-
-    expect(screen.getByText(/charakter ilustracyjny/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: /koniec z odpowiedziami rozsianymi po czatach/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /kod qr na każdym zaproszeniu/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /aktualna lista gości bez arkuszy/i })).toBeInTheDocument();
+    expect(screen.queryByText(/charakter ilustracyjny/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/karolina s\./i)).not.toBeInTheDocument();
   });
 });

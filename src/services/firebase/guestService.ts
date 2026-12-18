@@ -17,7 +17,7 @@ import {
   Timestamp,
   QueryConstraint,
 } from 'firebase/firestore';
-import { db } from '../../config/firebase';
+import { db } from '../../config/firestore';
 import { Guest, CreateGuestData, UpdateGuestData } from '../../types';
 import {
   FirebaseGuest,

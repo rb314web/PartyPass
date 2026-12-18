@@ -6,7 +6,7 @@ describe('FaqSection', () => {
   it('renders section with accessible title', () => {
     render(<FaqSection />);
 
-    const section = document.getElementById('faq');
+    const section = screen.getByRole('region', { name: /najczęściej zadawane pytania/i });
     expect(section).toBeInTheDocument();
     expect(section).toHaveAttribute('aria-labelledby', 'faq-title');
     expect(screen.getByRole('heading', { level: 2, name: /najczęściej zadawane pytania/i })).toBeInTheDocument();

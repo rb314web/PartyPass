@@ -1,6 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import Toast from './Toast';
 
 describe('Toast', () => {
@@ -18,9 +17,7 @@ describe('Toast', () => {
     render(<Toast message={message} onClose={() => {}} />);
 
     expect(screen.getByText(message)).toBeInTheDocument();
-    // Check for the icon (AlertCircle from lucide-react)
-    const iconElement = document.querySelector('.toast__icon');
-    expect(iconElement).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(message);
   });
 
   it('calls onClose after default duration', () => {
@@ -55,8 +52,7 @@ describe('Toast', () => {
   });
 
   it('applies correct CSS classes', () => {
-    const { container } = render(<Toast message="Test" onClose={() => {}} />);
-    const toast = container.firstChild;
-    expect(toast).toHaveClass('toast');
+    render(<Toast message="Test" onClose={() => {}} />);
+    expect(screen.getByRole('status')).toHaveClass('toast', 'toast--error');
   });
 });

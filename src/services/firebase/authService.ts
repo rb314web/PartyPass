@@ -13,23 +13,12 @@ import {
   EmailAuthProvider,
   GoogleAuthProvider,
   signInWithPopup,
+  browserPopupRedirectResolver,
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
 } from 'firebase/auth';
-import {
-  doc,
-  setDoc,
-  getDoc,
-  getDocs,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  collection,
-  Timestamp,
-} from 'firebase/firestore';
-import { auth, db, getFirebaseStorage } from '../../config/firebase';
+import { auth, getFirebaseStorage } from '../../config/firebase';
 import { FirebaseUser as AppUser, COLLECTIONS } from '../../types/firebase';
 import { User } from '../../types';
 
@@ -58,10 +47,25 @@ export interface UpdateProfileData {
   avatar?: File;
 }
 
+/**
+ * AuthService jest w paczce startowej (AuthProvider), a niezalogowany gość strony
+ * głównej nie potrzebuje Firestore. SDK (~60 kB gzip) ładujemy więc dopiero
+ * w metodach, które czytają/zapisują profil.
+ */
+const loadFirestore = async () => {
+  const [firestore, { db }] = await Promise.all([
+    import('firebase/firestore'),
+    import('../../config/firestore'),
+  ]);
+  return { ...firestore, db };
+};
+
 export class AuthService {
   // Register new user
   static async register(userData: RegisterData): Promise<User> {
     try {
+      const { doc, setDoc, Timestamp, db } = await loadFirestore();
+
       // Create Firebase Auth user
       const userCredential = await createUserWithEmailAndPassword(
         auth,
@@ -111,6 +115,8 @@ export class AuthService {
     rememberMe = true
   ): Promise<User> {
     try {
+      const { doc, getDoc, updateDoc, Timestamp, db } = await loadFirestore();
+
       await setPersistence(
         auth,
         rememberMe ? browserLocalPersistence : browserSessionPersistence
@@ -151,6 +157,8 @@ export class AuthService {
     rememberMe?: boolean;
   }): Promise<User> {
     try {
+      const { doc, getDoc, setDoc, updateDoc, Timestamp, db } = await loadFirestore();
+
       await setPersistence(
         auth,
         options?.rememberMe === false
@@ -159,7 +167,8 @@ export class AuthService {
       );
 
       const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
+      // Resolver ładowany dopiero tutaj — `auth` jest inicjalizowany bez niego (config/firebase).
+      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
       const firebaseUser = result.user;
 
       // Get or create user profile in Firestore
@@ -215,6 +224,8 @@ export class AuthService {
       const firebaseUser = auth.currentUser;
       if (!firebaseUser) return null;
 
+      const { doc, getDoc, db } = await loadFirestore();
+
       const userDoc = await getDoc(
         doc(db, COLLECTIONS.USERS, firebaseUser.uid)
       );
@@ -237,6 +248,7 @@ export class AuthService {
     data: UpdateProfileData
   ): Promise<User> {
     try {
+      const { doc, getDoc, updateDoc, Timestamp, db } = await loadFirestore();
       const userRef = doc(db, COLLECTIONS.USERS, userId);
       const existingSnap = await getDoc(userRef);
       const existingData = existingSnap.exists()
@@ -378,6 +390,8 @@ export class AuthService {
   // Delete all user data from Firestore
   private static async deleteUserData(userId: string): Promise<void> {
     try {
+      const { doc, deleteDoc, getDocs, query, where, collection, db } = await loadFirestore();
+
       await deleteDoc(doc(db, COLLECTIONS.USERS, userId));
 
       // Get all user's events

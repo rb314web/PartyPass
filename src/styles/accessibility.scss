@@ -128,10 +128,10 @@ button {
     opacity: 0.6;
   }
 
-  &[aria-pressed="true"] {
-    background-color: var(--color-primary);
-    color: white;
-  }
+  // Bez globalnego stylu dla [aria-pressed="true"]: miał wyższą specyficzność niż
+  // klasy komponentów (.x--active) i malował każdy przełącznik na #6366f1 — zasłaniał
+  // przesuwane wskaźniki (język, cykl rozliczeń) i dawał za słaby kontrast (4.46:1).
+  // Stan aktywny stylują same komponenty.
 }
 
 // Improve link accessibility

@@ -34,10 +34,24 @@ export function useLandingScrollDepthAnalytics() {
       });
     };
 
-    handleScroll();
+    // Pierwszy odczyt (np. po odświeżeniu w połowie strony) dopiero w wolnej chwili:
+    // `scrollHeight` zaraz po montowaniu wymuszał dodatkowe pełne przeliczenie układu
+    // w trakcie startu strony. Dla analityki kilkaset ms opóźnienia nie ma znaczenia.
+    const cancelInitial =
+      typeof window.requestIdleCallback === 'function'
+        ? (() => {
+            const id = window.requestIdleCallback(handleScroll, { timeout: 2000 });
+            return () => window.cancelIdleCallback(id);
+          })()
+        : (() => {
+            const id = window.setTimeout(handleScroll, 1000);
+            return () => window.clearTimeout(id);
+          })();
+
     window.addEventListener('scroll', handleScroll, { passive: true });
 
     return () => {
+      cancelInitial();
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);

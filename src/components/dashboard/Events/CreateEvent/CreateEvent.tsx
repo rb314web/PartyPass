@@ -18,6 +18,8 @@ import { canCreateEvent, getEventLimitErrorMessage, PlanType } from '../../../..
 import LazyLocationPicker from '../shared/LazyLocationPicker';
 import Modal from '../../../common/Modal/Modal';
 import PageHeader from '../../../common/PageHeader/PageHeader';
+import { eventCovers, resolveEventCover, type EventCover } from '../../../../constants/eventCovers';
+import CoverPicker from './CoverPicker';
 import './CreateEvent.scss';
 
 interface EventFormData {
@@ -67,6 +69,7 @@ const CreateEvent: React.FC = () => {
     additionalInfo: '',
   });
 
+  const [coverPattern, setCoverPattern] = useState<EventCover>(eventCovers[0][0]);
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState<Partial<EventFormData>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -183,6 +186,7 @@ const CreateEvent: React.FC = () => {
       <>
         <div className="create-event__sidebar-card create-event__sidebar-card--summary">
           <h4 className="create-event__sidebar-title">Podsumowanie</h4>
+          <div className="event-cover cover-summary" data-pattern={coverPattern} aria-hidden="true" />
           <div className="create-event__summary-list">
             <div className="create-event__summary-row">
               <FileText size={16} />
@@ -266,6 +270,7 @@ const CreateEvent: React.FC = () => {
           const event = await EventService.getEventById(id, user.id);
 
           if (event) {
+            setCoverPattern(resolveEventCover(event.id, event.coverPattern));
             // Convert event data to form format
             const eventDate = new Date(event.date);
             const dateStr = eventDate.toISOString().split('T')[0];
@@ -477,7 +482,7 @@ const CreateEvent: React.FC = () => {
   };
 
   const hasFormChanges = () =>
-    Object.values(formData).some(v => {
+    coverPattern !== eventCovers[0][0] || Object.values(formData).some(v => {
       if (Array.isArray(v)) return v.length > 0;
       if (typeof v === 'string') return v.trim().length > 0;
       if (typeof v === 'number') return v !== 50;
@@ -597,6 +602,7 @@ const CreateEvent: React.FC = () => {
           : null;
 
       const eventData = {
+        coverPattern,
         title: formData.title,
         description: formData.description,
         date: eventDate,
@@ -680,6 +686,8 @@ const CreateEvent: React.FC = () => {
                 {formData.description.length}/500
               </div>
             </div>
+
+            <CoverPicker value={coverPattern} onChange={setCoverPattern} />
 
             <div className="pp-field create-event__field">
               <label className="pp-label create-event__label">Tagi (opcjonalne)</label>

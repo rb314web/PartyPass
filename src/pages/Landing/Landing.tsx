@@ -15,6 +15,7 @@ import SkipToContent from '../../components/common/SkipToContent/SkipToContent';
 import { useLandingSectionAnalytics } from '../../hooks/useLandingSectionAnalytics';
 import { useLandingScrollDepthAnalytics } from '../../hooks/useLandingScrollDepthAnalytics';
 import { useLandingSeo } from '../../hooks/useLandingSeo';
+import { scrollToSectionWhenReady } from '../../utils/scrollToSection';
 import './Landing.scss';
 
 const HowItWorks = lazy(
@@ -23,15 +24,6 @@ const HowItWorks = lazy(
 const ContactSection = lazy(
   () => import('../../components/landing/ContactSection/ContactSection')
 );
-const scrollToSection = (selector: string) => {
-  setTimeout(() => {
-    const element = document.querySelector(selector);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, 100);
-};
-
 const Landing: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -45,11 +37,13 @@ const Landing: React.FC = () => {
   useEffect(() => {
     if (!scrollTarget) return;
 
-    scrollToSection(scrollTarget);
+    const { cancel } = scrollToSectionWhenReady(scrollTarget);
 
     if ((location.state as { scrollTo?: string } | null)?.scrollTo) {
       navigate(location.pathname + scrollTarget, { replace: true, state: null });
     }
+
+    return cancel;
   }, [scrollTarget, location.pathname, location.state, navigate]);
 
   return (
