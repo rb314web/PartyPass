@@ -1,12 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-label="PartyPass" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>PartyPass</title>
   <defs>
-    <linearGradient id="violet" x1="0" y1="0" x2="0.85" y2="1">
-      <stop stop-color="#9762ff"/>
-      <stop offset=".55" stop-color="#6941ed"/>
-      <stop offset="1" stop-color="#4032c9"/>
+    <linearGradient id="blue" x2="0.85" y2="1">
+      <stop stop-color="#378aff"/>
+      <stop offset=".6" stop-color="#2454eb"/>
+      <stop offset="1" stop-color="#3830c4"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#violet)"/>
-  <path fill="#fff" fill-rule="evenodd" d="M16 53V15a4 4 0 0 1 4-4h13c11 0 17 6 17 15s-6 15-17 15h-6v12Zm11-32v10h6c4 0 6-2 6-5s-2-5-6-5Z"/>
-  <path fill="#ffdf68" d="M46 36Q48 44 56 46Q48 48 46 56Q44 48 36 46Q44 44 46 36Z"/>
+  <rect width="64" height="64" rx="16" fill="url(#blue)"/>
+  <path fill="white" fill-rule="evenodd" d="M16 52V19a7 7 0 0 1 7-7h11a16 16 0 0 1 0 32h-6a12 12 0 0 1-12 8ZM33 16C31 24 30 26 21 28c9 2 10 4 12 12 2-8 3-10 12-12-9-2-10-4-12-12Z"/>
+  <path fill="#79f5ef" d="M49 40q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Z"/>
 </svg>

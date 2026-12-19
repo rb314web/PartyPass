@@ -52,3 +52,28 @@ describe('raport wydarzeń', () => {
     expect(startDate.toDateString()).toBe(endDate.toDateString());
   });
 });
+
+it('rozróżnia miejsca, osoby i odpowiedzi na zaproszenia grupowe', () => {
+  const report = AnalyticsService.buildReport(data, period);
+  expect(report.eventSummaries).toMatchObject([
+    { id: 'one', invited: 2, confirmed: 1, invitations: 1, responses: 1 },
+    { id: 'two', invited: 1, confirmed: 0, invitations: 1, responses: 0 },
+  ]);
+});
+
+it('eksportuje tylko wybrane wydarzenia i zachowuje pełne pola CSV', () => {
+  const report = AnalyticsService.buildReport(
+    {
+      ...data,
+      events: [
+        { ...data.events[0], title: '=Bal, "A"', location: 'Łódź, Centrum' },
+        data.events[1],
+      ],
+    },
+    { ...period, guestCountMin: 2 }
+  );
+  const csv = AnalyticsService.generateCSVContent(report);
+  expect(csv).toContain(`"'=Bal, ""A"""`);
+  expect(csv).toContain('"Łódź, Centrum"');
+  expect(csv).not.toContain('Poznań');
+});

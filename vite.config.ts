@@ -13,12 +13,16 @@ export default defineConfig(({ mode, command }) => {
       }
     }
   }
+  for (const name of Object.keys(env)) {
+    if (/AUTOPAY.*(SECRET|SHARED_KEY)/i.test(name)) delete env[name];
+  }
   const processEnv: Record<string, string> = {
     NODE_ENV: mode === 'production' ? 'production' : 'development',
     ...env,
   };
 
   return {
+    envPrefix: 'VITE_PUBLIC_',
     plugins: [react()],
     define: {
       'process.env': JSON.stringify(processEnv),

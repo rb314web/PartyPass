@@ -2,23 +2,32 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, X, AlertCircle, Loader } from 'lucide-react';
-import autopayService from '../../services/autopayService';
+import autopayService, { type Payment } from '../../services/autopayService';
 import './PaymentReturn.scss';
 
-type PaymentStatus = 'processing' | 'success' | 'failed' | 'cancelled';
+type PaymentStatus =
+  | 'processing'
+  | 'success'
+  | 'failed'
+  | 'cancelled'
+  | 'waiting';
 
 const PaymentReturn: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<PaymentStatus>('processing');
   const [message, setMessage] = useState('');
-  const [paymentDetails, setPaymentDetails] = useState<any>(null);
+  const [paymentDetails, setPaymentDetails] = useState<Payment | null>(null);
 
   useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
     const handlePaymentReturn = async () => {
       try {
         // Get payment details from URL parameters
-        const paymentId = searchParams.get('payment_id');
+        const paymentId =
+          searchParams.get('OrderID') ?? searchParams.get('payment_id');
 
         if (!paymentId) {
           setStatus('failed');
@@ -28,6 +37,7 @@ const PaymentReturn: React.FC = () => {
 
         // Verify payment status with Autopay
         const paymentStatus = await autopayService.getPaymentStatus(paymentId);
+        if (stopped) return;
         setPaymentDetails(paymentStatus);
         switch (paymentStatus.status) {
           case 'confirmed':
@@ -38,36 +48,40 @@ const PaymentReturn: React.FC = () => {
             setStatus('failed');
             setMessage('Płatność nie powiodła się. Spróbuj ponownie.');
             break;
-          case 'cancelled':
-            setStatus('cancelled');
-            setMessage('Płatność została anulowana.');
-            break;
           case 'pending':
             setStatus('processing');
             setMessage('Płatność jest w trakcie realizacji...');
             // Check again after a delay
-            setTimeout(handlePaymentReturn, 3000);
+            if (++attempts < 10) timer = setTimeout(handlePaymentReturn, 3000);
+            else {
+              setStatus('waiting');
+              setMessage(
+                'Potwierdzenie jeszcze nie dotarło. Sprawdź później historię płatności.'
+              );
+            }
             break;
           default:
             setStatus('failed');
             setMessage('Nieznany status płatności');
         }
       } catch (error) {
+        if (stopped) return;
         console.error('Payment return error:', error);
         setStatus('failed');
         setMessage('Wystąpił błąd podczas weryfikacji płatności');
       }
     };
 
-    handlePaymentReturn();
+    void handlePaymentReturn();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [searchParams]);
 
   const handleContinue = () => {
-    if (status === 'success') {
-      navigate('/dashboard/settings', { state: { tab: 'plan' } });
-    } else {
-      navigate('/dashboard/settings');
-    }
+    if (status === 'success') window.location.replace('/dashboard/plan');
+    else navigate('/dashboard/plan', { replace: true });
   };
 
   const getStatusIcon = () => {
@@ -76,6 +90,7 @@ const PaymentReturn: React.FC = () => {
         return <Check size={64} className="payment-return__icon--success" />;
       case 'failed':
         return <X size={64} className="payment-return__icon--error" />;
+      case 'waiting':
       case 'cancelled':
         return (
           <AlertCircle size={64} className="payment-return__icon--warning" />
@@ -90,6 +105,8 @@ const PaymentReturn: React.FC = () => {
 
   const getStatusTitle = () => {
     switch (status) {
+      case 'waiting':
+        return 'Oczekiwanie na potwierdzenie';
       case 'success':
         return 'Płatność zakończona pomyślnie';
       case 'failed':
@@ -146,17 +163,6 @@ const PaymentReturn: React.FC = () => {
             >
               {status === 'processing' ? 'Przetwarzanie...' : 'Kontynuuj'}
             </button>
-
-            {status !== 'processing' && status !== 'success' && (
-              <button
-                onClick={() =>
-                  navigate('/dashboard/settings', { state: { tab: 'plan' } })
-                }
-                className="payment-return__button payment-return__button--secondary"
-              >
-                Spróbuj ponownie
-              </button>
-            )}
           </div>
         </div>
       </div>

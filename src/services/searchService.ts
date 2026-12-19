@@ -22,122 +22,110 @@ export interface SearchFilters {
   limit?: number;
 }
 
-interface CacheEntry {
-  results: SearchResult[];
-  timestamp: number;
+interface Source<T> {
+  key: string;
+  expires: number;
+  data: Promise<T[]>;
 }
 
 class SearchService {
-  // Simple in-memory cache
-  private static searchCache = new Map<string, CacheEntry>();
-  private static readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-  private static readonly MAX_CACHE_SIZE = 50;
+  private static events?: Source<Event>;
+  private static contacts?: Source<Contact>;
 
-  // Main search function with caching
+  static clearCache(): void {
+    this.events = undefined;
+    this.contacts = undefined;
+  }
+
+  private static async loadEvents(userId: string, filters: SearchFilters) {
+    const events: Event[] = [];
+    let cursor: Parameters<typeof EventService.getUserEvents>[3];
+    do {
+      const page = await EventService.getUserEvents(
+        userId,
+        {
+          status: filters.status as Event['status'],
+          dateFrom: filters.dateFrom,
+          dateTo: filters.dateTo,
+        },
+        100,
+        cursor
+      );
+      events.push(...page.events);
+      cursor = page.hasMore ? (page.lastDoc ?? undefined) : undefined;
+    } while (cursor);
+    return events;
+  }
+
   static async search(
     userId: string,
     query: string,
     filters: SearchFilters = {}
   ): Promise<SearchResult[]> {
-    if (!query.trim()) return [];
-
-    // Create cache key
-    const cacheKey = `${userId}:${query.toLowerCase()}:${JSON.stringify(filters)}`;
-
-    // Check cache
-    const cached = this.searchCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
-      return cached.results;
-    }
-
+    const term = query.trim().toLowerCase();
+    if (!term) return [];
     const { types = ['event', 'contact'], limit = 100 } = filters;
-    const results: SearchResult[] = [];
-
-    // Search events
-    if (types.includes('event')) {
-      try {
-        const events = await this.searchEvents(userId, query, filters);
-        results.push(...events);
-      } catch (error) {
-        console.error('Error searching events:', error);
-      }
-    }
-
-    // Search contacts
-    if (types.includes('contact')) {
-      try {
-        const contacts = await this.searchContacts(userId, query, filters);
-        results.push(...contacts);
-      } catch (error) {
-        console.error('Error searching contacts:', error);
-      }
-    }
-
-    const sortedResults = results
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit);
-
-    // Cache results
-    this.searchCache.set(cacheKey, {
-      results: sortedResults,
-      timestamp: Date.now(),
-    });
-
-    // Limit cache size (LRU-like behavior)
-    if (this.searchCache.size > this.MAX_CACHE_SIZE) {
-      const firstKey = this.searchCache.keys().next().value;
-      if (firstKey) {
-        this.searchCache.delete(firstKey);
-      }
-    }
-
-    return sortedResults;
-  }
-
-  // Clear cache (useful after data changes)
-  static clearCache(): void {
-    this.searchCache.clear();
-  }
-
-  // Get cache info (for debugging)
-  static getCacheInfo(): { size: number; keys: string[] } {
-    return {
-      size: this.searchCache.size,
-      keys: Array.from(this.searchCache.keys())
-    };
-  }
-
-  // Search events
-  private static async searchEvents(
-    userId: string,
-    query: string,
-    filters: SearchFilters
-  ): Promise<SearchResult[]> {
-    const result = await EventService.getUserEvents(
+    const now = Date.now();
+    const expires = now + 60000;
+    const eventKey = JSON.stringify([
       userId,
-      {
-        search: query,
-        status: filters.status as any,
-        dateFrom: filters.dateFrom,
-        dateTo: filters.dateTo,
-      },
-      100
-    ); // Increase limit to 100 to get more results
-
-    return result.events.map((event: Event) =>
-      this.eventToSearchResult(event, query)
-    );
-  }
-
-  // Search contacts
-  private static async searchContacts(
-    userId: string,
-    query: string,
-    filters: SearchFilters
-  ): Promise<SearchResult[]> {
-    const contacts = await ContactService.searchContacts(userId, query);
-
-    return contacts.map(contact => this.contactToSearchResult(contact, query));
+      filters.status,
+      filters.dateFrom,
+      filters.dateTo,
+    ]);
+    // Ponowne wpisanie tekstu lub zmiana limitu nie pobiera ponownie tych samych stron.
+    if (
+      types.includes('event') &&
+      (this.events?.key !== eventKey || this.events.expires <= now)
+    ) {
+      this.events = {
+        key: eventKey,
+        expires,
+        data: this.loadEvents(userId, filters),
+      };
+    }
+    if (
+      types.includes('contact') &&
+      (this.contacts?.key !== userId || this.contacts.expires <= now)
+    ) {
+      this.contacts = {
+        key: userId,
+        expires,
+        data: ContactService.getAllContacts(userId),
+      };
+    }
+    const eventSource = types.includes('event') ? this.events : undefined;
+    const contactSource = types.includes('contact') ? this.contacts : undefined;
+    try {
+      const [events, contacts] = await Promise.all([
+        eventSource?.data ?? [],
+        contactSource?.data ?? [],
+      ]);
+      const results: SearchResult[] = [];
+      for (const event of events) {
+        if (
+          [event.title, event.description, event.location].some(value =>
+            value?.toLowerCase().includes(term)
+          )
+        )
+          results.push(this.eventToSearchResult(event, term));
+      }
+      for (const contact of contacts) {
+        if (
+          [
+            contact.firstName + ' ' + contact.lastName,
+            contact.email,
+            contact.phone,
+          ].some(value => value?.toLowerCase().includes(term))
+        )
+          results.push(this.contactToSearchResult(contact, term));
+      }
+      return results.sort((a, b) => b.score - a.score).slice(0, limit);
+    } catch (error) {
+      if (this.events === eventSource) this.events = undefined;
+      if (this.contacts === contactSource) this.contacts = undefined;
+      throw error;
+    }
   }
 
   // Convert event to search result
@@ -150,8 +138,8 @@ class SearchService {
 
     // Calculate relevance score
     if (event.title.toLowerCase().includes(queryLower)) score += 10;
-    if (event.description.toLowerCase().includes(queryLower)) score += 5;
-    if (event.location.toLowerCase().includes(queryLower)) score += 3;
+    if (event.description?.toLowerCase().includes(queryLower)) score += 5;
+    if (event.location?.toLowerCase().includes(queryLower)) score += 3;
 
     // Boost recent events
     const daysSinceCreated =
@@ -188,7 +176,7 @@ class SearchService {
     // Calculate relevance score
     const fullName = `${contact.firstName} ${contact.lastName}`.toLowerCase();
     if (fullName.includes(queryLower)) score += 10;
-    if (contact.email.toLowerCase().includes(queryLower)) score += 8;
+    if (contact.email?.toLowerCase().includes(queryLower)) score += 8;
     if (contact.phone?.toLowerCase().includes(queryLower)) score += 6;
 
     // Boost recent contacts
@@ -247,65 +235,6 @@ class SearchService {
     } catch (error) {
       console.error('Error getting search suggestions:', error);
       return [];
-    }
-  }
-
-  // Get recent searches for user (stored in localStorage)
-  static getRecentSearches(): string[] {
-    try {
-      const recent = localStorage.getItem('recentSearches');
-      return recent ? JSON.parse(recent) : [];
-    } catch (error) {
-      console.error('Error getting recent searches:', error);
-      return [];
-    }
-  }
-
-  // Save search to recent searches with validation
-  static saveRecentSearch(query: string): void {
-    try {
-      // Validate query
-      const trimmedQuery = query.trim();
-      if (!trimmedQuery || trimmedQuery.length > 200) {
-        console.warn('Invalid query for recent searches:', query);
-        return;
-      }
-
-      const recent = this.getRecentSearches();
-      const updated = [
-        trimmedQuery,
-        ...recent.filter(q => q !== trimmedQuery),
-      ].slice(0, 10);
-
-      // Check storage size (rough estimate)
-      const dataSize = JSON.stringify(updated).length;
-      if (dataSize > 5000) {
-        // Limit to ~5KB
-        console.warn('Recent searches storage limit reached');
-        return;
-      }
-
-      localStorage.setItem('recentSearches', JSON.stringify(updated));
-    } catch (error) {
-      // Handle quota exceeded or other localStorage errors
-      if (
-        error instanceof DOMException &&
-        error.name === 'QuotaExceededError'
-      ) {
-        console.error('localStorage quota exceeded. Clearing recent searches.');
-        this.clearRecentSearches();
-      } else {
-        console.error('Error saving recent search:', error);
-      }
-    }
-  }
-
-  // Clear recent searches
-  static clearRecentSearches(): void {
-    try {
-      localStorage.removeItem('recentSearches');
-    } catch (error) {
-      console.error('Error clearing recent searches:', error);
     }
   }
 }

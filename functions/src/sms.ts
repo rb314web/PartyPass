@@ -98,8 +98,8 @@ export async function sendSms(
       if ((await tx.get(lock)).exists) return false;
       const count = (await tx.get(quota)).data()?.count || 0;
       if (count >= 100) throw new Error('SMS limit');
-      tx.set(quota, { count: count + 1 });
-      tx.create(lock, { status: 'pending', day });
+      tx.set(quota, { userId: uid, count: count + 1 });
+      tx.create(lock, { userId: uid, status: 'pending', day });
       return true;
     });
     if (!reserved) return 'skipped';

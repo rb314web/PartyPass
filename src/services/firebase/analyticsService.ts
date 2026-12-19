@@ -1,5 +1,8 @@
 import { normalize } from '../../utils/normalizeSearch';
-import { getInvitedSeatCount } from '../../utils/partyInvitationUtils';
+import {
+  getInvitedSeatCount,
+  getAttendingCountFromGuest,
+} from '../../utils/partyInvitationUtils';
 import type { EventGuest } from '../../types';
 // services/firebase/analyticsService.ts
 import {
@@ -54,7 +57,18 @@ export interface AnalyticsMetric {
   guestId?: string;
 }
 
+export interface EventSummary {
+  id: string;
+  title: string;
+  date: Date | null;
+  invited: number;
+  confirmed: number;
+  invitations: number;
+  responses: number;
+}
+
 export interface AnalyticsReport {
+  eventSummaries: EventSummary[];
   totalEvents: number;
   totalGuests: number;
   averageGuestsPerEvent: number;
@@ -118,13 +132,13 @@ export interface AnalyticsFilter {
 }
 
 /** Zakres do filtrów UI (początek/koniec dnia). */
-export function buildAnalyticsDateRange(days: number): {
+export function buildAnalyticsDateRange(days: number, reference = new Date()): {
   startDate: Date;
   endDate: Date;
 } {
-  const endDate = new Date();
+  const endDate = new Date(reference);
   endDate.setHours(23, 59, 59, 999);
-  const startDate = new Date();
+  const startDate = new Date(reference);
   startDate.setDate(startDate.getDate() - days + 1);
   startDate.setHours(0, 0, 0, 0);
   return { startDate, endDate };
@@ -457,13 +471,35 @@ export class AnalyticsService {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    const seats = new Map<string, number>();
-    for (const guest of filteredGuests)
-      seats.set(
-        guest.eventId,
-        (seats.get(guest.eventId) ?? 0) + getInvitedSeatCount(guest)
-      );
-    const totalSeats = Array.from(seats.values()).reduce((a, b) => a + b, 0);
+    const byEvent = new Map<string, EventSummary>();
+    for (const event of filteredEvents) {
+      byEvent.set(event.id, {
+        id: event.id,
+        title: event.title || 'Bez nazwy',
+        date: getEventScheduleDate(event),
+        invited: 0,
+        confirmed: 0,
+        invitations: 0,
+        responses: 0,
+      });
+    }
+    for (const guest of filteredGuests) {
+      const row = byEvent.get(guest.eventId);
+      if (!row) continue;
+      row.invited += getInvitedSeatCount(guest);
+      row.invitations++;
+      if (['accepted', 'maybe', 'declined'].includes(guest.status))
+        row.responses++;
+      if (guest.status === 'accepted')
+        row.confirmed += getAttendingCountFromGuest(guest);
+    }
+    const eventSummaries = Array.from(byEvent.values()).sort(
+      (a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0)
+    );
+    const totalSeats = eventSummaries.reduce(
+      (sum, row) => sum + row.invited,
+      0
+    );
     const monthlyTrends = [];
     const start = filters.startDate;
     const span = start
@@ -509,7 +545,10 @@ export class AnalyticsService {
           span >= 12 ? { month: 'short', year: '2-digit' } : { month: 'short' }
         ),
         events: monthEvents.length,
-        guests: monthEvents.reduce((sum, e) => sum + (seats.get(e.id) ?? 0), 0),
+        guests: monthEvents.reduce(
+          (sum, e) => sum + (byEvent.get(e.id)?.invited ?? 0),
+          0
+        ),
         rsvpRate:
           monthGuests.length > 0
             ? (respondedGuests / monthGuests.length) * 100
@@ -540,7 +579,8 @@ export class AnalyticsService {
       };
       locationCount.set(location, {
         count: existing.count + 1,
-        totalGuests: existing.totalGuests + (seats.get(event.id) ?? 0),
+        totalGuests:
+          existing.totalGuests + (byEvent.get(event.id)?.invited ?? 0),
       });
     });
 
@@ -620,6 +660,7 @@ export class AnalyticsService {
       totalInvited > 0 ? (totalResponded / totalInvited) * 100 : 0;
 
     return {
+      eventSummaries,
       totalEvents: filteredEvents.length,
       totalGuests: totalSeats,
       averageGuestsPerEvent:
@@ -650,7 +691,9 @@ export class AnalyticsService {
     filename: string = 'analytics-report'
   ): void {
     const csvContent = this.generateCSVContent(data);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF', csvContent], {
+      type: 'text/csv;charset=utf-8;',
+    });
     const link = document.createElement('a');
 
     if (link.download !== undefined) {
@@ -661,11 +704,16 @@ export class AnalyticsService {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   }
 
   // Generowanie zawartości CSV
-  private static generateCSVContent(data: AnalyticsReport): string {
+  static generateCSVContent(data: AnalyticsReport): string {
+    const cell = (value: string) => {
+      const text = /^\s*[=+@-]/.test(value) ? "'" + value : value;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
     const lines = [
       'Raport Analityczny PartyPass',
       '',
@@ -674,7 +722,25 @@ export class AnalyticsService {
       `Łącznie gości,${data.totalGuests}`,
       `Średnio gości/wydarzenie,${data.averageGuestsPerEvent.toFixed(2)}`,
       `Wskaźnik RSVP,${data.rsvpRate.toFixed(1)}%`,
-      `Wzrost (miesiąc do miesiąca),${data.growthRate.toFixed(1)}%`,
+      '',
+      'Wydarzenie,Data,Zaproszone osoby,Potwierdzone osoby,Zaproszenia,Odpowiedzi,Bez odpowiedzi',
+      ...data.eventSummaries.map(row =>
+        [
+          cell(row.title),
+          row.date?.toLocaleDateString('pl-PL') ?? '',
+          row.invited,
+          row.confirmed,
+          row.invitations,
+          row.responses,
+          row.invitations - row.responses,
+        ].join(',')
+      ),
+      '',
+      'Status zaproszeń,Liczba',
+      `Potwierdzone,${data.guestEngagement.confirmed}`,
+      `Oczekujące,${data.guestEngagement.pending}`,
+      `Odrzucone,${data.guestEngagement.declined}`,
+      `Może,${data.guestEngagement.maybe}`,
       '',
       'Trendy miesięczne:',
       'Miesiąc,Wydarzenia,Goście,Wskaźnik RSVP',
@@ -686,14 +752,15 @@ export class AnalyticsService {
       'Popularne typy wydarzeń:',
       'Typ,Liczba,Procent',
       ...data.popularEventTypes.map(
-        type => `${type.type},${type.count},${type.percentage.toFixed(1)}%`
+        type =>
+          `${cell(type.type)},${type.count},${type.percentage.toFixed(1)}%`
       ),
       '',
       'Top lokalizacje:',
       'Lokalizacja,Wydarzenia,Średnio gości',
       ...data.topLocations.map(
         location =>
-          `${location.location},${location.count},${location.avgGuests.toFixed(1)}`
+          `${cell(location.locationFull)},${location.count},${location.avgGuests.toFixed(1)}`
       ),
     ];
 

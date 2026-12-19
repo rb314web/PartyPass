@@ -83,6 +83,7 @@ const AppearanceSettings: React.FC = () => {
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
   const [saveError, setSaveError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState('');
 
   const applyCustomColor = useCallback((hexColor: string) => {
@@ -167,7 +168,7 @@ const AppearanceSettings: React.FC = () => {
     };
 
     void loadSettings();
-  }, [user?.id]);
+  }, [user?.id, attempt]);
 
   const lightenColor = (hex: string, percent: number): string => {
     const num = parseInt(hex.replace('#', ''), 16);
@@ -273,14 +274,16 @@ const AppearanceSettings: React.FC = () => {
         subtitle={t('settings.appearanceSubtitle')}
         icon={Palette}
         className="appearance-settings__page-header"
-        meta={
-          loadError ? (
-            <p className="appearance-settings__load-error">{loadError}</p>
-          ) : undefined
-        }
       />
 
-      {isLoadingSettings ? (
+      {loadError ? (
+        <div className="settings__retry" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="pp-btn pp-btn--outline" onClick={() => setAttempt(n => n + 1)}>
+            Spróbuj ponownie
+          </button>
+        </div>
+      ) : isLoadingSettings ? (
         <div className="appearance-settings__loading">
           <div className="appearance-settings__spinner" />
           <span>{t('settings.loadingSettings')}</span>
@@ -375,7 +378,7 @@ const AppearanceSettings: React.FC = () => {
         <div className="appearance-settings__accessibility-options">
           <div className="appearance-settings__option">
             <div className="appearance-settings__option-info">
-              <span className="appearance-settings__option-title">
+              <span id="appearance-settings-1" className="appearance-settings__option-title">
                 Tryb kompaktowy
               </span>
               <span className="appearance-settings__option-description">
@@ -385,6 +388,7 @@ const AppearanceSettings: React.FC = () => {
             <label className="appearance-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="appearance-settings-1"
                 checked={settings.compactMode}
                 onChange={e =>
                   handleSettingChange('compactMode', e.target.checked)
@@ -396,7 +400,7 @@ const AppearanceSettings: React.FC = () => {
 
           <div className="appearance-settings__option">
             <div className="appearance-settings__option-info">
-              <span className="appearance-settings__option-title">
+              <span id="appearance-settings-2" className="appearance-settings__option-title">
                 Ograniczone animacje
               </span>
               <span className="appearance-settings__option-description">
@@ -406,6 +410,7 @@ const AppearanceSettings: React.FC = () => {
             <label className="appearance-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="appearance-settings-2"
                 checked={settings.reducedMotion}
                 onChange={e =>
                   handleSettingChange('reducedMotion', e.target.checked)
@@ -417,7 +422,7 @@ const AppearanceSettings: React.FC = () => {
 
           <div className="appearance-settings__option">
             <div className="appearance-settings__option-info">
-              <span className="appearance-settings__option-title">
+              <span id="appearance-settings-3" className="appearance-settings__option-title">
                 Wysoki kontrast
               </span>
               <span className="appearance-settings__option-description">
@@ -427,6 +432,7 @@ const AppearanceSettings: React.FC = () => {
             <label className="appearance-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="appearance-settings-3"
                 checked={settings.highContrast}
                 onChange={e =>
                   handleSettingChange('highContrast', e.target.checked)

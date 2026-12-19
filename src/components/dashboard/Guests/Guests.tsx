@@ -79,12 +79,12 @@ const Guests = () => {
   // Spinanie stanu ładowania React Query z animacją widoku.
   // Dzięki staleTime powrót na zakładkę nie odpala refetcha → treść od razu z cache.
   useEffect(() => {
-    if (guestsQuery.isFetching) {
+    if (guestsQuery.isLoading) {
       startLoading();
     } else {
       finishLoading();
     }
-  }, [guestsQuery.isFetching, startLoading, finishLoading]);
+  }, [guestsQuery.isLoading, startLoading, finishLoading]);
 
   const filteredAndSortedGuests = useMemo(() => {
     let filtered = guests.filter(guest => {

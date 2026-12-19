@@ -1,4 +1,5 @@
 // components/dashboard/Analytics/Analytics.tsx
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import {
@@ -10,9 +11,11 @@ import {
   AlertCircle,
   Download,
   RefreshCw,
+  ChevronRight,
 } from 'lucide-react';
 import {
   AnalyticsService,
+  type EventSummary,
   buildAnalyticsDateRange,
 } from '../../../services/firebase/analyticsService';
 import { useAuth } from '../../../hooks/useAuth';
@@ -131,6 +134,7 @@ const TIME_RANGES: TimeRange[] = [
   { label: 'Ostatnie 30 dni', value: '30d', days: 30 },
   { label: 'Ostatnie 90 dni', value: '90d', days: 90 },
   { label: 'Ostatni rok', value: '1y', days: 365 },
+  { label: 'Najbliższe 30 dni', value: 'next', days: 30 },
 ];
 
 const getGrowthColor = (rate: number) => {
@@ -282,6 +286,54 @@ const DonutChart: React.FC<{
     </div>
   );
 };
+const EventBreakdown = ({ rows }: { rows: EventSummary[] }) => {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section className="analytics__section">
+      <h2 className="analytics__section-title">RSVP według wydarzenia</h2>
+      <div className="analytics__events">
+        {(expanded ? rows : rows.slice(0, 5)).map(row => (
+          <Link
+            className="analytics__event"
+            key={row.id}
+            to={`/dashboard/events/${row.id}`}
+          >
+            <span className="analytics__event-name">
+              <strong>{row.title}</strong>
+              {row.date?.toLocaleDateString('pl-PL')}
+            </span>
+            <span>
+              Potwierdzone osoby
+              <strong>
+                {row.confirmed} z {row.invited}
+              </strong>
+            </span>
+            <span>
+              Odpowiedzi
+              <strong>
+                {row.responses} z {row.invitations}
+              </strong>
+            </span>
+            <span>
+              Bez odpowiedzi<strong>{row.invitations - row.responses}</strong>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        ))}
+        {rows.length > 5 && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? 'Pokaż mniej' : `Pokaż wszystkie (${rows.length})`}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+};
+
 const Analytics: React.FC = () => {
   const { user } = useAuth();
   const [timeRange, setTimeRange] = useState<string>('30d');
@@ -311,9 +363,15 @@ const Analytics: React.FC = () => {
   });
 
   const dateRange = useMemo(() => {
+    const reference = new Date(source.dataUpdatedAt || Date.now());
     const selectedRange = TIME_RANGES.find(r => r.value === timeRange);
-    return buildAnalyticsDateRange(selectedRange?.days ?? 30);
-  }, [timeRange]);
+    if (timeRange === 'next') {
+      const range = buildAnalyticsDateRange(1, reference);
+      range.endDate.setDate(range.endDate.getDate() + 29);
+      return range;
+    }
+    return buildAnalyticsDateRange(selectedRange?.days ?? 30, reference);
+  }, [timeRange, source.dataUpdatedAt]);
 
   const {
     searchQuery,
@@ -586,10 +644,36 @@ const Analytics: React.FC = () => {
               {!hasDataInRange && (
                 <div className="analytics__range-empty">
                   <BarChart3 size={28} />
-                  <p>
-                    Brak wydarzeń lub gości w wybranym zakresie czasu. Zmień
-                    filtr lub utwórz pierwsze wydarzenie.
-                  </p>
+                  {source.data?.events.length ? (
+                    <>
+                      <p>
+                        Żadne wydarzenie nie pasuje do wybranych dat i filtrów.
+                      </p>
+                      <button
+                        type="button"
+                        className="pp-btn pp-btn--outline"
+                        onClick={() => {
+                          handleTimeRangeChange(
+                            timeRange === 'next' ? '30d' : 'next'
+                          );
+                        }}
+                      >
+                        {timeRange === 'next'
+                          ? 'Pokaż ostatnie 30 dni'
+                          : 'Pokaż najbliższe 30 dni'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p>Utwórz pierwsze wydarzenie, aby zobaczyć raport.</p>
+                      <Link
+                        className="pp-btn pp-btn--primary"
+                        to="/dashboard/events/create"
+                      >
+                        Utwórz wydarzenie
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
               {hasDataInRange && (
@@ -621,193 +705,202 @@ const Analytics: React.FC = () => {
                     />
                     <StatCard
                       title="Wskaźnik RSVP"
-                      value={`${Math.round(analyticsData.rsvpRate)}%`}
+                      value={
+                        invitations
+                          ? `${Math.round(analyticsData.rsvpRate)}%`
+                          : '—'
+                      }
                       subtitle={`${invitations - analyticsData.guestEngagement.pending} z ${invitations} zaproszeń`}
                       icon={<Mail size={20} />}
                       color="warning"
                     />
                   </div>
 
-                  <div className="analytics__highlight-row">
-                    <div className="analytics__rsvp-health-card">
-                      <div className="analytics__rsvp-health-header">
-                        <div>
-                          <span className="analytics__rsvp-health-eyebrow">
-                            Skuteczność zaproszeń
-                          </span>
-                          <h3>Jak reagują goście</h3>
-                        </div>
-                        <div
-                          className={`analytics__rsvp-health-badge analytics__rsvp-health-badge--${
-                            analyticsData.rsvpRate >= RSVP_GOAL_PERCENT
-                              ? 'success'
-                              : analyticsData.rsvpRate >= 50
-                                ? 'warning'
-                                : 'neutral'
-                          }`}
-                        >
-                          Cel {RSVP_GOAL_PERCENT}%
-                        </div>
-                      </div>
-
-                      <div className="analytics__rsvp-health-hero">
-                        <div className="analytics__rsvp-health-rate">
-                          <span className="analytics__rsvp-health-value">
-                            {Math.round(analyticsData.rsvpRate)}%
-                          </span>
-                          <span className="analytics__rsvp-health-caption">
-                            wskaźnik odpowiedzi
-                          </span>
-                        </div>
-                        <div className="analytics__rsvp-health-goal">
-                          <div className="analytics__rsvp-health-goal-track">
-                            <div
-                              className="analytics__rsvp-health-goal-fill"
-                              style={{ width: `${rsvpGoalProgress}%` }}
-                            />
-                            <div
-                              className="analytics__rsvp-health-goal-marker"
-                              style={{ left: '100%' }}
-                              title={`Cel ${RSVP_GOAL_PERCENT}%`}
-                            />
+                  {invitations > 0 && (
+                    <div className="analytics__highlight-row">
+                      <div className="analytics__rsvp-health-card">
+                        <div className="analytics__rsvp-health-header">
+                          <div>
+                            <span className="analytics__rsvp-health-eyebrow">
+                              Skuteczność zaproszeń
+                            </span>
+                            <h3>Jak reagują goście</h3>
                           </div>
-                          <div className="analytics__rsvp-health-goal-labels">
-                            <span>0%</span>
-                            <span>{RSVP_GOAL_PERCENT}% cel</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="analytics__rsvp-health-pace">
-                        <p className="analytics__rsvp-health-pace-title">
-                          Tempo odpowiedzi
-                        </p>
-                        {[
-                          {
-                            label: 'Szybkie',
-                            hint: '< 24 h',
-                            value:
-                              analyticsData.responseTimeAnalysis.fastResponders,
-                            tone: 'fast',
-                          },
-                          {
-                            label: 'Średnie',
-                            hint: '1–7 dni',
-                            value:
-                              analyticsData.responseTimeAnalysis
-                                .mediumResponders,
-                            tone: 'medium',
-                          },
-                          {
-                            label: 'Powolne',
-                            hint: '> 7 dni',
-                            value:
-                              analyticsData.responseTimeAnalysis.slowResponders,
-                            tone: 'slow',
-                          },
-                        ].map(row => (
                           <div
-                            key={row.tone}
-                            className="analytics__rsvp-health-pace-row"
+                            className={`analytics__rsvp-health-badge analytics__rsvp-health-badge--${
+                              analyticsData.rsvpRate >= RSVP_GOAL_PERCENT
+                                ? 'success'
+                                : analyticsData.rsvpRate >= 50
+                                  ? 'warning'
+                                  : 'neutral'
+                            }`}
                           >
-                            <div className="analytics__rsvp-health-pace-label">
-                              <span>{row.label}</span>
-                              <small>{row.hint}</small>
-                            </div>
-                            <div className="analytics__rsvp-health-pace-track">
+                            Cel {RSVP_GOAL_PERCENT}%
+                          </div>
+                        </div>
+
+                        <div className="analytics__rsvp-health-hero">
+                          <div className="analytics__rsvp-health-rate">
+                            <span className="analytics__rsvp-health-value">
+                              {Math.round(analyticsData.rsvpRate)}%
+                            </span>
+                            <span className="analytics__rsvp-health-caption">
+                              wskaźnik odpowiedzi
+                            </span>
+                          </div>
+                          <div className="analytics__rsvp-health-goal">
+                            <div className="analytics__rsvp-health-goal-track">
                               <div
-                                className={`analytics__rsvp-health-pace-fill analytics__rsvp-health-pace-fill--${row.tone}`}
-                                style={{
-                                  width: `${(row.value / responsePaceMax) * 100}%`,
-                                }}
+                                className="analytics__rsvp-health-goal-fill"
+                                style={{ width: `${rsvpGoalProgress}%` }}
+                              />
+                              <div
+                                className="analytics__rsvp-health-goal-marker"
+                                style={{ left: '100%' }}
+                                title={`Cel ${RSVP_GOAL_PERCENT}%`}
                               />
                             </div>
-                            <strong>{row.value}</strong>
+                            <div className="analytics__rsvp-health-goal-labels">
+                              <span>0%</span>
+                              <span>{RSVP_GOAL_PERCENT}% cel</span>
+                            </div>
                           </div>
-                        ))}
-                      </div>
-
-                      <p className="analytics__rsvp-health-footer">
-                        {analyticsData.guestEngagement.pending > 0 ? (
-                          <>
-                            Zaproszenia bez odpowiedzi ·{' '}
-                            <strong>
-                              {analyticsData.guestEngagement.pending}
-                            </strong>
-                            {analyticsData.responseTimeAnalysis
-                              .averageResponseTime > 0 && (
-                              <>
-                                {' '}
-                                · średnio{' '}
-                                <strong>
-                                  {formatDurationHours(
-                                    analyticsData.responseTimeAnalysis
-                                      .averageResponseTime
-                                  )}
-                                </strong>
-                              </>
-                            )}
-                          </>
-                        ) : analyticsData.totalGuests > 0 ? (
-                          <>
-                            Wszyscy goście odpowiedzieli
-                            {analyticsData.responseTimeAnalysis
-                              .averageResponseTime > 0 && (
-                              <>
-                                {' '}
-                                · średnio{' '}
-                                <strong>
-                                  {formatDurationHours(
-                                    analyticsData.responseTimeAnalysis
-                                      .averageResponseTime
-                                  )}
-                                </strong>
-                              </>
-                            )}
-                          </>
-                        ) : (
-                          'Brak gości w wybranym okresie'
-                        )}
-                      </p>
-                    </div>
-
-                    <ChartCard
-                      title="Status zaproszeń"
-                      className="analytics__chart-card--rsvp-status"
-                    >
-                      <div className="analytics__engagement-chart">
-                        <DonutChart data={engagementData} size={152} />
-                        <div className="analytics__engagement-legend">
-                          {engagementData.map((item, index) => {
-                            const share =
-                              invitations > 0
-                                ? Math.round((item.value / invitations) * 100)
-                                : 0;
-                            return (
-                              <div
-                                key={index}
-                                className="analytics__legend-item"
-                              >
-                                <div
-                                  className="analytics__legend-color"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                <div className="analytics__legend-copy">
-                                  <span className="analytics__legend-label">
-                                    {item.label}
-                                  </span>
-                                  <span className="analytics__legend-meta">
-                                    {item.value} · {share}%
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
                         </div>
-                      </div>
-                    </ChartCard>
-                  </div>
 
+                        <div className="analytics__rsvp-health-pace">
+                          <p className="analytics__rsvp-health-pace-title">
+                            Tempo odpowiedzi
+                          </p>
+                          {[
+                            {
+                              label: 'Szybkie',
+                              hint: '< 24 h',
+                              value:
+                                analyticsData.responseTimeAnalysis
+                                  .fastResponders,
+                              tone: 'fast',
+                            },
+                            {
+                              label: 'Średnie',
+                              hint: '1–7 dni',
+                              value:
+                                analyticsData.responseTimeAnalysis
+                                  .mediumResponders,
+                              tone: 'medium',
+                            },
+                            {
+                              label: 'Powolne',
+                              hint: '> 7 dni',
+                              value:
+                                analyticsData.responseTimeAnalysis
+                                  .slowResponders,
+                              tone: 'slow',
+                            },
+                          ].map(row => (
+                            <div
+                              key={row.tone}
+                              className="analytics__rsvp-health-pace-row"
+                            >
+                              <div className="analytics__rsvp-health-pace-label">
+                                <span>{row.label}</span>
+                                <small>{row.hint}</small>
+                              </div>
+                              <div className="analytics__rsvp-health-pace-track">
+                                <div
+                                  className={`analytics__rsvp-health-pace-fill analytics__rsvp-health-pace-fill--${row.tone}`}
+                                  style={{
+                                    width: `${(row.value / responsePaceMax) * 100}%`,
+                                  }}
+                                />
+                              </div>
+                              <strong>{row.value}</strong>
+                            </div>
+                          ))}
+                        </div>
+
+                        <p className="analytics__rsvp-health-footer">
+                          {analyticsData.guestEngagement.pending > 0 ? (
+                            <>
+                              Zaproszenia bez odpowiedzi ·{' '}
+                              <strong>
+                                {analyticsData.guestEngagement.pending}
+                              </strong>
+                              {analyticsData.responseTimeAnalysis
+                                .averageResponseTime > 0 && (
+                                <>
+                                  {' '}
+                                  · średnio{' '}
+                                  <strong>
+                                    {formatDurationHours(
+                                      analyticsData.responseTimeAnalysis
+                                        .averageResponseTime
+                                    )}
+                                  </strong>
+                                </>
+                              )}
+                            </>
+                          ) : analyticsData.totalGuests > 0 ? (
+                            <>
+                              Wszyscy goście odpowiedzieli
+                              {analyticsData.responseTimeAnalysis
+                                .averageResponseTime > 0 && (
+                                <>
+                                  {' '}
+                                  · średnio{' '}
+                                  <strong>
+                                    {formatDurationHours(
+                                      analyticsData.responseTimeAnalysis
+                                        .averageResponseTime
+                                    )}
+                                  </strong>
+                                </>
+                              )}
+                            </>
+                          ) : (
+                            'Brak gości w wybranym okresie'
+                          )}
+                        </p>
+                      </div>
+
+                      <ChartCard
+                        title="Status zaproszeń"
+                        className="analytics__chart-card--rsvp-status"
+                      >
+                        <div className="analytics__engagement-chart">
+                          <DonutChart data={engagementData} size={152} />
+                          <div className="analytics__engagement-legend">
+                            {engagementData.map((item, index) => {
+                              const share =
+                                invitations > 0
+                                  ? Math.round((item.value / invitations) * 100)
+                                  : 0;
+                              return (
+                                <div
+                                  key={index}
+                                  className="analytics__legend-item"
+                                >
+                                  <div
+                                    className="analytics__legend-color"
+                                    style={{ backgroundColor: item.color }}
+                                  />
+                                  <div className="analytics__legend-copy">
+                                    <span className="analytics__legend-label">
+                                      {item.label}
+                                    </span>
+                                    <span className="analytics__legend-meta">
+                                      {item.value} · {share}%
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </ChartCard>
+                    </div>
+                  )}
+
+                  <EventBreakdown rows={analyticsData.eventSummaries} />
                   <section className="analytics__section analytics__section--trends">
                     <h2 className="analytics__section-title">
                       Trendy w czasie
@@ -957,7 +1050,7 @@ const Analytics: React.FC = () => {
               <section className="analytics__section analytics__section--activity">
                 <ChartCard title="Aktywność konta · ostatnie 24 h">
                   <Suspense fallback={<AnalyticsChartFallback />}>
-                    <RealTimeWidget embedded />
+                    <RealTimeWidget key={user?.id} embedded />
                   </Suspense>
                 </ChartCard>
               </section>

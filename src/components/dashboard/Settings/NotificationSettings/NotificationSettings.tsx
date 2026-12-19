@@ -52,9 +52,10 @@ const NotificationSettings: React.FC = () => {
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
   const [saveError, setSaveError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [testingEmail, setTestingEmail] = useState(false);
-  const [testingSMS, setTestingSMS] = useState(false);
+
   const [testingPush, setTestingPush] = useState(false);
   const [testStatus, setTestStatus] = useState<{
     type: 'email' | 'sms' | 'push';
@@ -84,32 +85,16 @@ const NotificationSettings: React.FC = () => {
     };
 
     void loadSettings();
-  }, [user?.id]);
+  }, [user?.id, attempt]);
 
   const handleToggle = (category: keyof typeof settings, setting: string) => {
-    setSettings(prev => ({
-      ...prev,
-      [category]: {
-        ...prev[category],
-        [setting]:
-          !prev[category][setting as keyof (typeof prev)[typeof category]],
-      },
-    }));
-    setSaveStatus('idle');
-  };
-
-  const handleSelectChange = (
-    category: keyof typeof settings,
-    setting: string,
-    value: string | boolean
-  ) => {
-    setSettings(prev => ({
-      ...prev,
-      [category]: {
-        ...prev[category],
-        [setting]: value,
-      },
-    }));
+    setSettings(prev => {
+      if (category === 'email' && setting === 'guestResponses') {
+        const enabled = !(prev.email.enabled && prev.email.rsvpUpdates && prev.email.guestResponses);
+        return {...prev,email:{...prev.email,enabled:true,guestResponses:enabled,rsvpUpdates:enabled}};
+      }
+      return {...prev,[category]:{...prev[category],[setting]:!prev[category][setting as keyof (typeof prev)[typeof category]]}};
+    });
     setSaveStatus('idle');
   };
 
@@ -174,20 +159,6 @@ const NotificationSettings: React.FC = () => {
     } finally {
       setTestingEmail(false);
     }
-  };
-
-  const handleTestSMS = async () => {
-    setTestingSMS(true);
-    setTestStatus(null);
-
-    setTestStatus({
-      type: 'sms',
-      status: 'error',
-      message:
-        'Powiadomienia SMS nie są jeszcze dostępne. Ustawienia zostaną zapisane, ale SMS nie będą wysyłane.',
-    });
-    setTimeout(() => setTestStatus(null), 5000);
-    setTestingSMS(false);
   };
 
   const handleTestPush = async () => {
@@ -255,21 +226,22 @@ const NotificationSettings: React.FC = () => {
     <div className="notification-settings">
       <PageHeader
         title="Powiadomienia"
-        subtitle="Wybierz jak chcesz otrzymywać powiadomienia o swoich wydarzeniach"
+        subtitle="Wybierz, jak chcesz otrzymywać informacje o wydarzeniach."
         icon={Bell}
         className="notification-settings__page-header"
-        meta={
-          <>
-            {loadError && (
-              <p className="notification-settings__load-error">{loadError}</p>
-            )}
-            {isLoadingSettings && (
-              <p className="notification-settings__loading">Ładowanie ustawień...</p>
-            )}
-          </>
-        }
       />
 
+      {loadError ? (
+        <div className="settings__retry" role="alert">
+          <span>{loadError}</span>
+          <button type="button" className="pp-btn pp-btn--outline" onClick={() => setAttempt(n => n + 1)}>
+            Spróbuj ponownie
+          </button>
+        </div>
+      ) : isLoadingSettings ? (
+        <p role="status">Ładowanie ustawień…</p>
+      ) : (
+        <>
       {/* Email Notifications */}
       <div className="notification-settings__section">
         <div className="notification-settings__section-header">
@@ -277,25 +249,26 @@ const NotificationSettings: React.FC = () => {
             <Mail size={20} />
           </div>
           <div>
-            <h3>Powiadomienia email</h3>
-            <p>Otrzymuj ważne aktualizacje na swój adres email</p>
+            <h3>Powiadomienia e-mail</h3>
+            <p>Przypomnienia i podsumowania tygodniowe nie są jeszcze dostępne.</p>
           </div>
         </div>
 
         <div className="notification-settings__options">
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-1" className="notification-settings__option-title">
                 Przypomnienia o wydarzeniach
               </span>
               <span className="notification-settings__option-description">
-                Automatyczne przypomnienia 24h i 1h przed wydarzeniem
+                Automatyczne przypomnienia nie są jeszcze dostępne.
               </span>
             </div>
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.email.eventReminders}
+                aria-labelledby="notification-settings-1"
+                disabled checked={false}
                 onChange={() => handleToggle('email', 'eventReminders')}
               />
               <span className="notification-settings__slider"></span>
@@ -304,7 +277,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-2" className="notification-settings__option-title">
                 Odpowiedzi gości
               </span>
               <span className="notification-settings__option-description">
@@ -315,7 +288,8 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.email.guestResponses}
+                aria-labelledby="notification-settings-2"
+                checked={settings.email.enabled && settings.email.rsvpUpdates && !!settings.email.guestResponses}
                 onChange={() => handleToggle('email', 'guestResponses')}
               />
               <span className="notification-settings__slider"></span>
@@ -324,7 +298,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-3" className="notification-settings__option-title">
                 Tygodniowe podsumowanie
               </span>
               <span className="notification-settings__option-description">
@@ -334,7 +308,8 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.email.weeklyDigest}
+                aria-label="Podsumowanie tygodniowe — niedostępne"
+                disabled checked={false}
                 onChange={() => handleToggle('email', 'weeklyDigest')}
               />
               <span className="notification-settings__slider"></span>
@@ -343,7 +318,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-4" className="notification-settings__option-title">
                 Aktualizacje systemowe
               </span>
               <span className="notification-settings__option-description">
@@ -353,6 +328,7 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="notification-settings-4"
                 checked={settings.email.systemUpdates}
                 onChange={() => handleToggle('email', 'systemUpdates')}
               />
@@ -362,7 +338,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-5" className="notification-settings__option-title">
                 Marketing i promocje
               </span>
               <span className="notification-settings__option-description">
@@ -372,6 +348,7 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="notification-settings-5"
                 checked={settings.email.marketing}
                 onChange={() => handleToggle('email', 'marketing')}
               />
@@ -388,7 +365,7 @@ const NotificationSettings: React.FC = () => {
             <Smartphone size={20} />
           </div>
           <div>
-            <h3>Powiadomienia SMS</h3>
+            <h3>Powiadomienia SMS · niedostępne</h3>
             <p>Najważniejsze powiadomienia wysyłane bezpośrednio na telefon</p>
           </div>
         </div>
@@ -396,7 +373,7 @@ const NotificationSettings: React.FC = () => {
         <div className="notification-settings__options">
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-6" className="notification-settings__option-title">
                 Przypomnienia o wydarzeniach
               </span>
               <span className="notification-settings__option-description">
@@ -406,7 +383,8 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.sms.eventReminders}
+                aria-labelledby="notification-settings-6"
+                disabled checked={false}
                 onChange={() => handleToggle('sms', 'eventReminders')}
               />
               <span className="notification-settings__slider"></span>
@@ -415,7 +393,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-7" className="notification-settings__option-title">
                 Pilne odpowiedzi gości
               </span>
               <span className="notification-settings__option-description">
@@ -425,7 +403,8 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.sms.guestResponses}
+                aria-labelledby="notification-settings-7"
+                disabled checked={false}
                 onChange={() => handleToggle('sms', 'guestResponses')}
               />
               <span className="notification-settings__slider"></span>
@@ -434,7 +413,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-8" className="notification-settings__option-title">
                 Tylko sytuacje awaryjne
               </span>
               <span className="notification-settings__option-description">
@@ -444,7 +423,8 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.sms.emergencyOnly}
+                aria-labelledby="notification-settings-8"
+                disabled checked={false}
                 onChange={() => handleToggle('sms', 'emergencyOnly')}
               />
               <span className="notification-settings__slider"></span>
@@ -462,7 +442,7 @@ const NotificationSettings: React.FC = () => {
           <div>
             <h3>Powiadomienia push</h3>
             <p>
-              Powiadomienia wyświetlane w przeglądarce lub aplikacji mobilnej
+              Automatyczne przypomnienia push nie są dostępne.
             </p>
           </div>
         </div>
@@ -470,7 +450,7 @@ const NotificationSettings: React.FC = () => {
         <div className="notification-settings__options">
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-9" className="notification-settings__option-title">
                 Przypomnienia o wydarzeniach
               </span>
               <span className="notification-settings__option-description">
@@ -480,7 +460,8 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
-                checked={settings.push.eventReminders}
+                aria-label="Przypomnienia push — niedostępne"
+                disabled checked={false}
                 onChange={() => handleToggle('push', 'eventReminders')}
               />
               <span className="notification-settings__slider"></span>
@@ -489,7 +470,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-10" className="notification-settings__option-title">
                 Odpowiedzi gości
               </span>
               <span className="notification-settings__option-description">
@@ -500,6 +481,7 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="notification-settings-10"
                 checked={settings.push.guestResponses}
                 onChange={() => handleToggle('push', 'guestResponses')}
               />
@@ -509,7 +491,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-11" className="notification-settings__option-title">
                 Aktualizacje aplikacji
               </span>
               <span className="notification-settings__option-description">
@@ -519,6 +501,7 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="notification-settings-11"
                 checked={settings.push.appUpdates}
                 onChange={() => handleToggle('push', 'appUpdates')}
               />
@@ -528,7 +511,7 @@ const NotificationSettings: React.FC = () => {
 
           <div className="notification-settings__option">
             <div className="notification-settings__option-info">
-              <span className="notification-settings__option-title">
+              <span id="notification-settings-12" className="notification-settings__option-title">
                 Promocje marketingowe
               </span>
               <span className="notification-settings__option-description">
@@ -538,6 +521,7 @@ const NotificationSettings: React.FC = () => {
             <label className="notification-settings__toggle">
               <input
                 type="checkbox"
+                aria-labelledby="notification-settings-12"
                 checked={settings.push.marketing}
                 onChange={() => handleToggle('push', 'marketing')}
               />
@@ -554,101 +538,12 @@ const NotificationSettings: React.FC = () => {
             <Globe size={20} />
           </div>
           <div>
-            <h3>Podsumowania i raporty</h3>
+            <h3>Podsumowania i raporty · niedostępne</h3>
             <p>Regularne przeglądy Twoich wydarzeń, statystyki i analizy</p>
           </div>
         </div>
 
-        <div className="notification-settings__digest">
-          <div className="notification-settings__digest-main">
-            <div className="notification-settings__field">
-              <label>Częstotliwość wysyłania</label>
-              <select
-                value={settings.digest.frequency}
-                onChange={e =>
-                  handleSelectChange('digest', 'frequency', e.target.value)
-                }
-              >
-                <option value="daily">Codziennie</option>
-                <option value="weekly">Tygodniowo (w poniedziałki)</option>
-                <option value="monthly">Miesięcznie (1 dzień miesiąca)</option>
-                <option value="never">Nigdy nie wysyłaj</option>
-              </select>
-            </div>
-
-            {settings.digest.frequency !== 'never' && (
-              <div className="notification-settings__field">
-                <label>Czas wysyłki</label>
-                <select
-                  value={settings.digest.time}
-                  onChange={e =>
-                    handleSelectChange('digest', 'time', e.target.value)
-                  }
-                >
-                  <option value="07:00">07:00 - Wczesny poranek</option>
-                  <option value="08:00">08:00 - Przed pracą</option>
-                  <option value="09:00">09:00 - Początek dnia</option>
-                  <option value="12:00">12:00 - Lunch break</option>
-                  <option value="18:00">18:00 - Po pracy</option>
-                  <option value="20:00">20:00 - Wieczorem</option>
-                </select>
-              </div>
-            )}
-          </div>
-
-          {settings.digest.frequency !== 'never' && (
-            <div className="notification-settings__digest-options">
-              <h4>Co uwzględnić w podsumowaniu</h4>
-              <div className="notification-settings__digest-checkboxes">
-                <label className="notification-settings__checkbox">
-                  <input
-                    type="checkbox"
-                    checked={settings.digest.includeAnalytics}
-                    onChange={e =>
-                      handleSelectChange(
-                        'digest',
-                        'includeAnalytics',
-                        e.target.checked
-                      )
-                    }
-                  />
-                  <span className="notification-settings__checkbox-custom"></span>
-                  <div>
-                    <span className="notification-settings__checkbox-title">
-                      Analityki i statystyki
-                    </span>
-                    <span className="notification-settings__checkbox-description">
-                      Wykresy, wskaźniki odpowiedzi, podsumowania
-                    </span>
-                  </div>
-                </label>
-
-                <label className="notification-settings__checkbox">
-                  <input
-                    type="checkbox"
-                    checked={settings.digest.includeUpcoming}
-                    onChange={e =>
-                      handleSelectChange(
-                        'digest',
-                        'includeUpcoming',
-                        e.target.checked
-                      )
-                    }
-                  />
-                  <span className="notification-settings__checkbox-custom"></span>
-                  <div>
-                    <span className="notification-settings__checkbox-title">
-                      Nadchodzące wydarzenia
-                    </span>
-                    <span className="notification-settings__checkbox-description">
-                      Lista najbliższych wydarzeń i przypomnienia
-                    </span>
-                  </div>
-                </label>
-              </div>
-            </div>
-          )}
-        </div>
+        <p>Automatyczne wysyłanie raportów nie jest dostępne. Raport CSV możesz pobrać w Analityce.</p>
       </div>
 
       {/* Test Notifications */}
@@ -671,14 +566,6 @@ const NotificationSettings: React.FC = () => {
           >
             <Mail size={16} />
             {testingEmail ? 'Wysyłanie...' : 'Wyślij test email'}
-          </button>
-          <button 
-            className="notification-settings__test-btn"
-            onClick={handleTestSMS}
-            disabled={testingSMS}
-          >
-            <Smartphone size={16} />
-            {testingSMS ? 'Wysyłanie...' : 'Wyślij test SMS'}
           </button>
           <button 
             className="notification-settings__test-btn"
@@ -734,6 +621,8 @@ const NotificationSettings: React.FC = () => {
           )}
         </button>
       </div>
+        </>
+      )}
     </div>
   );
 };

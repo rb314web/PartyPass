@@ -197,9 +197,9 @@ const Activities: React.FC = () => {
               <div
                 key={activity.id}
                 className="activities__item"
-                onClick={() => handleActivityClick(activity)}
+                onClick={activity.type === 'event_deleted' ? undefined : () => handleActivityClick(activity)}
                 style={{
-                  cursor:
+                  cursor: activity.type === 'event_deleted' ? 'default' :
                     activity.eventId ||
                     activity.contactId ||
                     activity.eventGuestId

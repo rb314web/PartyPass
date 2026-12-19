@@ -52,7 +52,7 @@ export interface LogoProps {
 const Logo: React.FC<LogoProps> = ({
   size = 'medium',
   href = '/',
-  showIcon = false,
+  showIcon = true,
   className = '',
   collapsed = false,
   wordmark = false,
@@ -90,7 +90,6 @@ const Logo: React.FC<LogoProps> = ({
         src={logoImage}
         alt=""
         className="logo__image"
-        loading="lazy"
         decoding="async"
       />
     </span>
@@ -129,7 +128,7 @@ const Logo: React.FC<LogoProps> = ({
     <>
       {graphic}
       <span className="logo__visual-text" aria-hidden="true">
-        {wordmark ? wordmarkBody : textFallback}
+        {collapsed && showIcon ? null : wordmark ? wordmarkBody : textFallback}
       </span>
       <span className="logo__sr-only">{t('accessibility.logoHomeLink')}</span>
     </>

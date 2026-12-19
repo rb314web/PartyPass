@@ -6,7 +6,6 @@ import {
   Zap,
   Star,
   CreditCard,
-  Download,
   AlertCircle,
   Loader,
   X,
@@ -17,14 +16,14 @@ import {
   EventService,
   EventStats,
 } from '../../../../services/firebase/eventService';
-import { getPlanLimits, PlanType } from '../../../../services/firebase/planLimitsService';
+import {
+  getPlanLimits,
+  PlanType,
+} from '../../../../services/firebase/planLimitsService';
 import { getPlanCatalog } from '../../../../constants/plans';
-import ConfigurationStatus from '../ConfigurationStatus';
 import './PlanSettings.scss';
 import { useDashboardViewMotion } from '../../../../hooks/useDashboardViewMotion';
-import Toast from '../../../common/Toast/Toast';
 import PageHeader from '../../../common/PageHeader/PageHeader';
-import { useToast } from '../../../../hooks/useToast';
 import { useTranslation } from 'react-i18next';
 
 const PLAN_ICONS = { starter: Zap, pro: Star, enterprise: Crown } as const;
@@ -32,7 +31,6 @@ const PLAN_ICONS = { starter: Zap, pro: Star, enterprise: Crown } as const;
 const PlanSettings: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { toast, dismiss, showError } = useToast();
   const { className: viewClassName } = useDashboardViewMotion({
     variant: 'shell',
     pageClass: 'plan-settings',
@@ -40,16 +38,14 @@ const PlanSettings: React.FC = () => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(
     'monthly'
   );
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loadingInvoices, setLoadingInvoices] = useState(false);
   const [usageStats, setUsageStats] = useState<EventStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const {
     isLoading: paymentLoading,
     error: paymentError,
-    success: paymentSuccess,
+    history,
     initiatePlanPayment,
-    getInvoices,
+
     isConfigured,
     resetState,
   } = usePayments(user || undefined);
@@ -74,18 +70,6 @@ const PlanSettings: React.FC = () => {
   const currentPlan = plans.find(p => p.id === user?.planType) ?? plans[0];
   const yearlyDiscount = 17;
 
-  const loadInvoices = useCallback(async () => {
-    setLoadingInvoices(true);
-    try {
-      const invoiceList = await getInvoices();
-      setInvoices(invoiceList);
-    } catch (error) {
-      console.error('Błąd podczas ładowania faktur:', error);
-    } finally {
-      setLoadingInvoices(false);
-    }
-  }, [getInvoices]);
-
   const loadUsageStats = useCallback(async () => {
     if (!user?.id) return;
     setLoadingStats(true);
@@ -102,9 +86,8 @@ const PlanSettings: React.FC = () => {
   useEffect(() => {
     if (user) {
       loadUsageStats();
-      if (isConfigured) loadInvoices();
     }
-  }, [user, isConfigured, loadInvoices, loadUsageStats]);
+  }, [user, loadUsageStats]);
 
   const getPrice = (plan: (typeof plans)[0]) => {
     if (plan.price.monthly === 0) return 'Darmowy';
@@ -119,49 +102,26 @@ const PlanSettings: React.FC = () => {
     return `~${Math.round(plan.price.yearly / 12)} PLN/miesiąc`;
   };
 
-  const handlePlanUpgrade = async (planId: string) => {
-    if (!isConfigured) {
-      showError('Autopay nie jest skonfigurowane. Skontaktuj się z administratorem.');
-      return;
-    }
-    resetState();
-    const selectedPlan = plans.find(p => p.id === planId);
-    if (!selectedPlan) return;
-    const price =
-      billingCycle === 'yearly'
-        ? selectedPlan.price.yearly
-        : selectedPlan.price.monthly;
-    if (price === 0) {
-      showError(`Przejście na plan ${selectedPlan.name} zostanie wkrótce zaimplementowane!`);
-      return;
-    }
-    try {
-      await initiatePlanPayment(planId, selectedPlan.name, price, billingCycle);
-    } catch (error) {
-      console.error('Błąd podczas inicjowania płatności:', error);
-    }
-  };
-
-  const mockInvoices = [
-    { id: '1', date: '2024-07-01', amount: 29, status: 'paid' as const, plan: 'Pro', period: 'Lipiec 2024' },
-    { id: '2', date: '2024-06-01', amount: 29, status: 'paid' as const, plan: 'Pro', period: 'Czerwiec 2024' },
-    { id: '3', date: '2024-05-01', amount: 29, status: 'paid' as const, plan: 'Pro', period: 'Maj 2024' },
-  ];
-
-  const eventsLimit = planLimits.events === Infinity ? '∞' : String(planLimits.events);
-  const guestsLimit = planLimits.guests === Infinity ? '∞' : String(planLimits.guests);
+  const eventsLimit =
+    planLimits.events === Infinity ? '∞' : String(planLimits.events);
+  const guestsLimit =
+    planLimits.guests === Infinity ? '∞' : String(planLimits.guests);
   const eventsUsed = usageStats?.totalEvents ?? 0;
   const guestsUsed = usageStats?.totalGuests ?? 0;
   const eventsPercent =
-    planLimits.events === Infinity ? 0 : Math.min(Math.round((eventsUsed / planLimits.events) * 100), 100);
+    planLimits.events === Infinity
+      ? 0
+      : Math.min(Math.round((eventsUsed / planLimits.events) * 100), 100);
   const guestsPercent =
-    planLimits.guests === Infinity ? 0 : Math.min(Math.round((guestsUsed / planLimits.guests) * 100), 100);
+    planLimits.guests === Infinity
+      ? 0
+      : Math.min(Math.round((guestsUsed / planLimits.guests) * 100), 100);
 
   const getBarMod = (pct: number) =>
     pct >= 90 ? 'danger' : pct >= 70 ? 'warning' : '';
 
   const getStatusLabel = (status: string) => {
-    if (status === 'paid') return 'Opłacone';
+    if (status === 'confirmed') return 'Opłacone';
     if (status === 'pending') return 'Oczekuje';
     if (status === 'failed') return 'Nieudane';
     return 'Oczekuje';
@@ -176,9 +136,6 @@ const PlanSettings: React.FC = () => {
         className="plan-settings__page-header"
       />
 
-      {/* ── Config Status ── */}
-      <ConfigurationStatus />
-
       {/* ── Alerts ── */}
       {paymentError && (
         <div className="plan-settings__alert plan-settings__alert--error">
@@ -189,19 +146,10 @@ const PlanSettings: React.FC = () => {
           </button>
         </div>
       )}
-      {paymentSuccess && (
-        <div className="plan-settings__alert plan-settings__alert--success">
-          <Check size={18} />
-          <span>Płatność zainicjowana! Sprawdź swój email w celu dalszych instrukcji.</span>
-          <button className="plan-settings__alert-close" onClick={resetState}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
       {!isConfigured && (
         <div className="plan-settings__alert plan-settings__alert--warning">
           <AlertCircle size={18} />
-          <span>System płatności nie jest skonfigurowany. Skontaktuj się z administratorem.</span>
+          <span>Zakup planów jest obecnie niedostępny.</span>
         </div>
       )}
       {paymentLoading && (
@@ -211,11 +159,22 @@ const PlanSettings: React.FC = () => {
         </div>
       )}
 
+      {planType === 'starter' &&
+        user?.requestedPlan &&
+        user.requestedPlan !== 'starter' && (
+          <p>
+            Plan wybrany przy rejestracji —{' '}
+            {plans.find(plan => plan.id === user.requestedPlan)?.name}.
+            Aktywacja nastąpi po potwierdzeniu płatności.
+          </p>
+        )}
       {/* ── Current Plan ── */}
       <div className="plan-settings__current">
         <div className="plan-settings__current-top">
           <div className="plan-settings__current-info">
-            <span className="plan-settings__current-label">Twój aktualny plan</span>
+            <span className="plan-settings__current-label">
+              Twój aktualny plan
+            </span>
             <div className="plan-settings__current-name">
               {currentPlan.icon && <currentPlan.icon size={20} />}
               <span>{currentPlan.name}</span>
@@ -223,11 +182,14 @@ const PlanSettings: React.FC = () => {
             </div>
           </div>
           <div className="plan-settings__current-price-block">
-            <span className="plan-settings__price-main">
-              {currentPlan.price.monthly === 0 ? 'Darmowy' : `${currentPlan.price.monthly} PLN`}
-            </span>
-            {currentPlan.price.monthly !== 0 && (
-              <span className="plan-settings__price-period">/miesiąc</span>
+            {user?.paidUntil ? (
+              <span>
+                Opłacony do {user.paidUntil.toLocaleDateString('pl-PL')}
+              </span>
+            ) : (
+              <span className="plan-settings__price-main">
+                {currentPlan.price.monthly === 0 ? 'Darmowy' : currentPlan.name}
+              </span>
             )}
           </div>
         </div>
@@ -243,7 +205,9 @@ const PlanSettings: React.FC = () => {
             <div className="plan-settings__usage-grid">
               <div className="plan-settings__usage-item">
                 <div className="plan-settings__usage-item-header">
-                  <span className="plan-settings__usage-item-label">Wydarzenia</span>
+                  <span className="plan-settings__usage-item-label">
+                    Wydarzenia
+                  </span>
                   <span className="plan-settings__usage-item-count">
                     {eventsUsed} / {eventsLimit}
                   </span>
@@ -257,7 +221,9 @@ const PlanSettings: React.FC = () => {
               </div>
               <div className="plan-settings__usage-item">
                 <div className="plan-settings__usage-item-header">
-                  <span className="plan-settings__usage-item-label">Goście</span>
+                  <span className="plan-settings__usage-item-label">
+                    Goście
+                  </span>
                   <span className="plan-settings__usage-item-count">
                     {guestsUsed} / {guestsLimit}
                   </span>
@@ -276,6 +242,10 @@ const PlanSettings: React.FC = () => {
 
       {/* ── Plan Comparison ── */}
       <div className="plan-settings__plans">
+        <p>
+          Płatność jednorazowa za miesiąc lub rok. Po zakończeniu opłaconego
+          okresu konto wraca do planu Starter.
+        </p>
         <div className="plan-settings__plans-header">
           <h2>Porównaj plany</h2>
           <div className="plan-settings__billing-toggle">
@@ -290,7 +260,9 @@ const PlanSettings: React.FC = () => {
               onClick={() => setBillingCycle('yearly')}
             >
               Rocznie
-              <span className="plan-settings__discount">-{yearlyDiscount}%</span>
+              <span className="plan-settings__discount">
+                -{yearlyDiscount}%
+              </span>
             </button>
           </div>
         </div>
@@ -320,7 +292,9 @@ const PlanSettings: React.FC = () => {
                 </div>
 
                 <div className="plan-settings__plan-price">
-                  <span className="plan-settings__price-main">{getPrice(plan)}</span>
+                  <span className="plan-settings__price-main">
+                    {getPrice(plan)}
+                  </span>
                   {getYearlyEquivalent(plan) && (
                     <span className="plan-settings__price-equivalent">
                       {getYearlyEquivalent(plan)}
@@ -347,10 +321,19 @@ const PlanSettings: React.FC = () => {
 
                 <button
                   className={`plan-settings__plan-btn ${isCurrent ? 'plan-settings__plan-btn--current' : isUpgrade ? 'plan-settings__plan-btn--upgrade' : 'plan-settings__plan-btn--downgrade'}`}
-                  onClick={() => handlePlanUpgrade(plan.id)}
-                  disabled={isCurrent || paymentLoading}
+                  onClick={() => initiatePlanPayment(plan.id, billingCycle)}
+                  disabled={
+                    isCurrent ||
+                    paymentLoading ||
+                    !isConfigured ||
+                    planType !== 'starter'
+                  }
                 >
-                  {isCurrent ? 'Aktualny plan' : isUpgrade ? 'Upgrade' : 'Downgrade'}
+                  {isCurrent
+                    ? 'Aktualny plan'
+                    : planType === 'starter'
+                      ? 'Kup plan'
+                      : 'Zmiana niedostępna'}
                 </button>
               </div>
             );
@@ -358,74 +341,40 @@ const PlanSettings: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Payment Method ── */}
-      <div className="plan-settings__payment">
-        <h2>Metoda płatności</h2>
-        <div className="plan-settings__payment-card">
-          <div className="plan-settings__payment-info">
-            <CreditCard size={22} />
-            <div>
-              <div className="plan-settings__card-number">•••• •••• •••• 4242</div>
-              <div className="plan-settings__card-expiry">Wygasa 12/25</div>
-            </div>
+      <section className="plan-settings__billing">
+        <h2>Historia płatności</h2>
+        {history.isLoading ? (
+          <p role="status">Ładowanie płatności…</p>
+        ) : history.isError ? (
+          <div role="alert">
+            Nie udało się pobrać historii.{' '}
+            <button
+              className="pp-btn pp-btn--outline"
+              onClick={() => void history.refetch()}
+            >
+              Spróbuj ponownie
+            </button>
           </div>
-          <button className="plan-settings__payment-change">Zmień kartę</button>
-        </div>
-      </div>
-
-      {/* ── Billing History ── */}
-      <div className="plan-settings__billing">
-        <div className="plan-settings__billing-header">
-          <h2>Historia płatności</h2>
-          <button className="plan-settings__download-all">
-            <Download size={15} />
-            Pobierz wszystkie
-          </button>
-        </div>
-
-        <div className="plan-settings__invoices">
-          {loadingInvoices ? (
-            <div className="plan-settings__loading">
-              <Loader size={18} className="plan-settings__spinner" />
-              <span>Ładowanie faktur...</span>
+        ) : history.data?.length ? (
+          history.data.map(order => (
+            <div className="plan-settings__invoice" key={order.id}>
+              <span>
+                {new Date(order.created_at).toLocaleDateString('pl-PL')}
+              </span>
+              <strong>
+                {plans.find(p => p.id === order.plan)?.name ?? order.plan}
+              </strong>
+              <span>{order.amount} PLN</span>
+              <span>{getStatusLabel(order.status)}</span>
             </div>
-          ) : (
-            <>
-              {(invoices.length > 0 ? invoices : mockInvoices).map(invoice => (
-                <div key={invoice.id} className="plan-settings__invoice">
-                  <div className="plan-settings__invoice-info">
-                    <div className="plan-settings__invoice-date">
-                      {new Date(invoice.date).toLocaleDateString('pl-PL')}
-                    </div>
-                    <div className="plan-settings__invoice-details">
-                      <span>{invoice.plan || invoice.description || 'Plan'}</span>
-                      <span>•</span>
-                      <span>{invoice.period || `${invoice.amount} PLN`}</span>
-                    </div>
-                  </div>
-                  <div className="plan-settings__invoice-amount">{invoice.amount} PLN</div>
-                  <div className={`plan-settings__invoice-status plan-settings__invoice-status--${invoice.status}`}>
-                    {getStatusLabel(invoice.status)}
-                  </div>
-                  <button className="plan-settings__invoice-download" title="Pobierz fakturę">
-                    <Download size={15} />
-                  </button>
-                </div>
-              ))}
-              {invoices.length === 0 && !loadingInvoices && (
-                <div className="plan-settings__no-invoices">
-                  <CreditCard size={40} />
-                  <h3>Brak faktur</h3>
-                  <p>Gdy dokonasz pierwszej płatności, faktury pojawią się tutaj.</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {toast && (
-        <Toast message={toast.message} type={toast.type} onClose={dismiss} />
-      )}
+          ))
+        ) : (
+          <div className="plan-settings__no-invoices">
+            <CreditCard size={36} />
+            <p>Brak płatności</p>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

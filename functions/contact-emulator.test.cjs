@@ -67,7 +67,31 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   const mine = client(uid),
     foreign = client(other),
     anon = client();
-  await db.doc('users/' + uid).set({ planType: 'starter' });
+  await assert.rejects(
+    sdk.setDoc(sdk.doc(mine, 'users', uid), { planType: 'pro' }),
+    { code: 'permission-denied' }
+  );
+  await sdk.setDoc(sdk.doc(mine, 'users', uid), {
+    planType: 'starter',
+    requestedPlan: 'pro',
+  });
+  await assert.rejects(
+    sdk.updateDoc(sdk.doc(mine, 'users', uid), { paidUntil: new Date() }),
+    { code: 'permission-denied' }
+  );
+  const order = db.collection('payments').doc();
+  await order.set({ userId: uid, status: 'pending' });
+  assert.equal(
+    (await sdk.getDoc(sdk.doc(mine, order.path))).get('status'),
+    'pending'
+  );
+  await assert.rejects(sdk.getDoc(sdk.doc(foreign, order.path)), {
+    code: 'permission-denied',
+  });
+  await assert.rejects(
+    sdk.updateDoc(sdk.doc(mine, order.path), { status: 'confirmed' }),
+    { code: 'permission-denied' }
+  );
   await db
     .doc('userSettings/' + uid)
     .set({ notifications: { email: { enabled: false } } });
@@ -179,6 +203,14 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     },
     {}
   );
+  const metrics = await db
+    .collection('analytics')
+    .where('eventId', '==', eventId)
+    .get();
+  assert.equal(
+    metrics.docs.filter(d => d.get('metricType') === 'guest_responded').length,
+    1
+  );
   assert.equal(
     (await db.doc('contacts/' + contactId).get()).get('notes'),
     'private'
@@ -228,4 +260,89 @@ test('concurrent creates and legacy addresses', async () => {
     results.find(r => r.status === 'rejected').reason.code,
     'already-exists'
   );
+});
+
+test('płatność przyznaje plan tylko raz i tylko dla zgodnego zamówienia', async () => {
+  const { beginPayment, settle } = require(built + '/billing');
+  process.env.AUTOPAY_SERVICE_ID = '123';
+  process.env.AUTOPAY_SHARED_KEY = 'local-test';
+  process.env.AUTOPAY_GATE_URL = 'https://testpay.autopay.eu/path';
+  const uid = randomUUID(),
+    profile = db.doc('users/' + uid);
+  await profile.set({ planType: 'starter' });
+  const order = await beginPayment.run(
+    { plan: 'pro', cycle: 'monthly', amount: 1 },
+    { auth: { uid } }
+  );
+  assert.equal(order.fields.Amount, '29.00');
+  const other = await beginPayment.run(
+    { plan: 'enterprise', cycle: 'monthly' },
+    { auth: { uid } }
+  );
+  const terms = {
+    serviceID: '123',
+    orderID: order.fields.OrderID,
+    remoteID: '22',
+    amount: '29.00',
+    currency: 'PLN',
+    paymentStatus: 'SUCCESS',
+  };
+  assert.equal(await settle({ ...terms, amount: '1.00' }), false);
+  assert.equal((await profile.get()).get('planType'), 'starter');
+  assert.equal(await settle(terms), true);
+  const updated = await profile.get();
+  assert.equal(updated.get('planType'), 'pro');
+  assert.equal(await settle(terms), true);
+  assert.equal(
+    (await profile.get()).get('paidUntil').toMillis(),
+    updated.get('paidUntil').toMillis()
+  );
+  const conflict = { ...terms, orderID: other.fields.OrderID, amount: '99.00' };
+  assert.equal(await settle(conflict), false);
+  assert.equal((await profile.get()).get('planType'), 'pro');
+  assert.equal(
+    (await db.doc('payments/' + conflict.orderID).get()).get('requiresReview'),
+    true
+  );
+  await profile.update({ paidUntil: new Date(0) });
+  await require(built + '/billing').expirePlans.run({});
+  assert.equal(await settle(conflict), false);
+  assert.equal((await profile.get()).get('planType'), 'starter');
+});
+
+test('sprzątanie konta można wznowić bez naruszenia danych innego konta', async () => {
+  const { removeAccountData } = require(built + '/accountCleanup');
+  const owner = randomUUID(),
+    event = db.collection('events').doc();
+  const refs = [
+    'users',
+    'userSettings',
+    'contactWrites',
+    'contacts',
+    'invitationLogs',
+    'notifications',
+    'analytics',
+    'activities',
+    'smsUsage',
+    'smsDispatches',
+  ].map(name => db.doc(name + '/' + owner));
+  for (const ref of [...refs, event]) await ref.set({ userId: owner });
+  for (const name of ['guests', 'rsvpTokens']) {
+    const ref = db.collection(name).doc();
+    await ref.set({ eventId: event.id });
+    refs.push(ref);
+  }
+  const survivor = db.collection('contacts').doc();
+  await survivor.set({ userId: other });
+  await assert.rejects(
+    removeAccountData(owner, async path => {
+      if (path.includes(event.id)) throw Error('offline');
+    })
+  );
+  assert.ok((await event.get()).exists);
+  await removeAccountData(owner, async () => {});
+  await removeAccountData(owner, async () => {});
+  for (const ref of [...refs, event])
+    assert.equal((await ref.get()).exists, false);
+  assert.ok((await survivor.get()).exists);
 });

@@ -57,6 +57,7 @@
     "firstNamePlaceholder": "Jane",
     "lastNamePlaceholder": "Smith",
     "confirmPassword": "Confirm password",
+    "planActivation": "Your account starts on the free Starter plan. Activate a paid plan after registration in the Plan tab.",
     "choosePlan": "Choose a plan",
     "popular": "Popular",
     "acceptTerms": "I accept the <1>terms</1> and <2>privacy policy</2>",

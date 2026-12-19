@@ -10,6 +10,7 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
   reauthenticateWithCredential,
+  reauthenticateWithPopup,
   EmailAuthProvider,
   GoogleAuthProvider,
   signInWithPopup,
@@ -80,7 +81,8 @@ export class AuthService {
         email: userData.email,
         firstName: userData.firstName,
         lastName: userData.lastName,
-        planType: userData.planType,
+        planType: 'starter',
+        requestedPlan: userData.planType,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
         isEmailVerified: false,
@@ -183,7 +185,8 @@ export class AuthService {
           firstName: firebaseUser.displayName?.split(' ')[0] || '',
           lastName:
             firebaseUser.displayName?.split(' ').slice(1).join(' ') || '',
-          planType: options?.planType ?? 'starter',
+          planType: 'starter',
+          requestedPlan: options?.planType ?? 'starter',
           createdAt: Timestamp.now(),
           updatedAt: Timestamp.now(),
           isEmailVerified: firebaseUser.emailVerified,
@@ -370,104 +373,15 @@ export class AuthService {
         throw new Error('Użytkownik nie jest zalogowany');
       }
 
-      // Re-authenticate user
-      const credential = EmailAuthProvider.credential(
-        firebaseUser.email,
-        password
-      );
-      await reauthenticateWithCredential(firebaseUser, credential);
-
-      // Delete all user-related data from Firestore
-      await this.deleteUserData(firebaseUser.uid);
-
-      // Delete user from Firebase Auth
+      if (firebaseUser.providerData.some(provider => provider.providerId === 'password')) {
+        await reauthenticateWithCredential(firebaseUser, EmailAuthProvider.credential(firebaseUser.email, password));
+      } else {
+        await reauthenticateWithPopup(firebaseUser, new GoogleAuthProvider(), browserPopupRedirectResolver);
+      }
+      // cleanupDeletedAccount usuwa dane po potwierdzonym usunięciu konta Auth.
       await deleteUser(firebaseUser);
     } catch (error: any) {
       throw this.handleAuthError(error);
-    }
-  }
-
-  // Delete all user data from Firestore
-  private static async deleteUserData(userId: string): Promise<void> {
-    try {
-      const { doc, deleteDoc, getDocs, query, where, collection, db } = await loadFirestore();
-
-      await deleteDoc(doc(db, COLLECTIONS.USERS, userId));
-
-      // Get all user's events
-      const eventsQuery = query(
-        collection(db, COLLECTIONS.EVENTS),
-        where('userId', '==', userId)
-      );
-      const eventsSnapshot = await getDocs(eventsQuery);
-
-      // Delete each event and its guests
-      for (const eventDoc of eventsSnapshot.docs) {
-        const eventId = eventDoc.id;
-
-        // Delete event's guests
-        const guestsQuery = query(
-          collection(db, COLLECTIONS.GUESTS),
-          where('eventId', '==', eventId)
-        );
-        const guestsSnapshot = await getDocs(guestsQuery);
-
-        for (const guestDoc of guestsSnapshot.docs) {
-          await deleteDoc(doc(db, COLLECTIONS.GUESTS, guestDoc.id));
-        }
-
-        // Delete the event
-        await deleteDoc(doc(db, COLLECTIONS.EVENTS, eventId));
-      }
-
-      // Delete user's activities
-      const activitiesQuery = query(
-        collection(db, COLLECTIONS.ACTIVITIES),
-        where('userId', '==', userId)
-      );
-      const activitiesSnapshot = await getDocs(activitiesQuery);
-
-      for (const activityDoc of activitiesSnapshot.docs) {
-        await deleteDoc(doc(db, COLLECTIONS.ACTIVITIES, activityDoc.id));
-      }
-
-      // Delete user's notifications
-      const notificationsQuery = query(
-        collection(db, COLLECTIONS.NOTIFICATIONS),
-        where('userId', '==', userId)
-      );
-      const notificationsSnapshot = await getDocs(notificationsQuery);
-
-      for (const notificationDoc of notificationsSnapshot.docs) {
-        await deleteDoc(doc(db, COLLECTIONS.NOTIFICATIONS, notificationDoc.id));
-      }
-
-      // Delete user's analytics
-      const analyticsQuery = query(
-        collection(db, COLLECTIONS.ANALYTICS),
-        where('userId', '==', userId)
-      );
-      const analyticsSnapshot = await getDocs(analyticsQuery);
-
-      for (const analyticsDoc of analyticsSnapshot.docs) {
-        await deleteDoc(doc(db, COLLECTIONS.ANALYTICS, analyticsDoc.id));
-      }
-
-      // Delete user's avatar from storage if exists
-      try {
-        const [{ ref, deleteObject }, storage] = await Promise.all([
-          import('firebase/storage'),
-          getFirebaseStorage(),
-        ]);
-        const avatarRef = ref(storage, `avatars/${userId}`);
-        await deleteObject(avatarRef);
-      } catch (error) {
-        // Avatar might not exist, ignore error
-        console.log('No avatar to delete or error deleting avatar:', error);
-      }
-    } catch (error) {
-      console.error('Error deleting user data:', error);
-      throw error;
     }
   }
 
@@ -499,6 +413,8 @@ export class AuthService {
       firstName: firebaseUser.firstName,
       lastName: firebaseUser.lastName,
       planType: firebaseUser.planType,
+      paidUntil: firebaseUser.paidUntil?.toDate(),
+      requestedPlan: firebaseUser.requestedPlan,
       createdAt: firebaseUser.createdAt.toDate(),
       avatar: firebaseUser.avatar,
       phoneNumber: firebaseUser.phoneNumber,

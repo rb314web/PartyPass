@@ -114,3 +114,5 @@ export const sendContactFormEmail = functions.https.onCall(
   }
 );
 export { sendSmsInvitations } from './sms';
+export { beginPayment, paymentNotification, expirePlans } from './billing';
+export { cleanupDeletedAccount } from './accountCleanup';

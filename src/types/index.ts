@@ -6,6 +6,8 @@ export interface User {
   firstName: string;
   lastName: string;
   displayName?: string;
+  paidUntil?: Date;
+  requestedPlan?: 'starter' | 'pro' | 'enterprise';
   planType: 'starter' | 'pro' | 'enterprise';
   createdAt: Date;
   avatar?: string;

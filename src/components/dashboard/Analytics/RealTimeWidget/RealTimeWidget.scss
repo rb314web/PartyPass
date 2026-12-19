@@ -219,31 +219,6 @@
       background: var(--warning-100);
       color: var(--warning-600);
     }
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: 0.75rem;
-      background: currentColor;
-      opacity: 0;
-      animation: ripple 3s ease-in-out infinite;
-    }
-  }
-
-  @keyframes ripple {
-    0% {
-      opacity: 0;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.2;
-      transform: scale(1.2);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(1.4);
-    }
   }
 
   &__metric-content {

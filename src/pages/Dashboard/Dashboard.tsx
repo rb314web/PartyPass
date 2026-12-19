@@ -79,6 +79,7 @@ const Dashboard: React.FC = () => {
                     <Route path="plan" element={<PlanSettings />} />
                     <Route path="contact-us" element={<ContactUs />} />
                     <Route path="search" element={<Search />} />
+                    <Route path="*" element={<Navigate to="/dashboard" replace />} />
                   </Routes>
                 </Suspense>
               )}

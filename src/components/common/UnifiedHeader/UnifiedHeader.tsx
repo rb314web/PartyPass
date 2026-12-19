@@ -15,10 +15,12 @@ import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import LanguageSwitcher from '../LanguageSwitcher/LanguageSwitcher';
 import UserMenu from '../UserMenu/UserMenu';
 import '../LanguageSwitcher/LanguageSwitcher.scss';
+import logoImage from '../../../assets/logo/party-pass-logo.svg';
 import './UnifiedHeader.scss';
 
 const LogoText: React.FC = () => (
   <span className="logo__text">
+    <img src={logoImage} alt="" width="34" height="34" style={{ marginRight: 8 }} />
     <span className="logo__text--primary">Party</span>
     <span className="logo__text--accent">Pass</span>
   </span>

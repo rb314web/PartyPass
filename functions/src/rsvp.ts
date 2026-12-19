@@ -240,7 +240,7 @@ async function shouldNotifyOrganizerByEmail(userId: string): Promise<boolean> {
   const email = notifications?.email;
   if (!email || email.enabled === false) return false;
 
-  if (email.guestResponses === false && email.rsvpUpdates === false) {
+  if (email.guestResponses === false || email.rsvpUpdates === false) {
     return false;
   }
 
@@ -628,6 +628,12 @@ async function handleProcessRSVPResponse(
         invitationDelta(beforeState, afterState)
       )) {
         if (change) counters[key] = Math.max(0, (event[key] || 0) + change);
+      }
+      if (previousStatus !== response.status && response.status !== 'pending') {
+        tx.create(db.collection('analytics').doc(), {
+          userId: event.userId, eventId: rsvpToken.eventId, metricType: 'guest_responded',
+          value: 1, timestamp: now,
+        });
       }
       tx.update(eventGuestRef, guestUpdate);
       if (Object.keys(counters).length) tx.update(eventRef, counters);

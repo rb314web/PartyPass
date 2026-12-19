@@ -201,7 +201,7 @@ const EditEvent: React.FC = () => {
   }, [showCancelModal]);
 
   useEffect(() => {
-    if (!id || !user) return;
+    if (!id || !user?.id) return;
 
     const loadEvent = async () => {
       try {

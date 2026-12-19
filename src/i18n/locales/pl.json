@@ -57,6 +57,7 @@
     "firstNamePlaceholder": "Jan",
     "lastNamePlaceholder": "Kowalski",
     "confirmPassword": "Potwierdź hasło",
+    "planActivation": "Konto rozpoczyna się od bezpłatnego planu Starter. Płatny plan aktywujesz po rejestracji w zakładce Plan.",
     "choosePlan": "Wybierz plan",
     "popular": "Popularne",
     "acceptTerms": "Akceptuję <1>regulamin</1> i <2>politykę prywatności</2>",

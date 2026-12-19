@@ -101,6 +101,8 @@ interface EventsListPageProps {
   isLoading: boolean;
   showLoader: boolean;
   showContent: boolean;
+  loadFailed: boolean;
+  retry: () => void;
   listClassName: string;
   onEventAction: (
     eventId: string,
@@ -132,6 +134,8 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
   isLoading,
   showLoader,
   showContent,
+  loadFailed,
+  retry,
   listClassName,
   onEventAction,
   getStatusColor,
@@ -249,6 +253,10 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
         showContent={showContent}
         loader={<DashboardViewSkeleton variant="grid" />}
       >
+      {loadFailed && <div role="alert" className="pp-form-alert pp-form-alert--error">
+        Nie udało się odświeżyć wydarzeń. {events.length > 0 && 'Wyświetlam ostatnie dostępne dane.'}
+        <button type="button" className="pp-btn pp-btn--outline" onClick={retry}>Spróbuj ponownie</button>
+      </div>}
       <section className="events__summary" aria-label="Podsumowanie wydarzeń">
         <div className="events__summary-item">
           <div className="events__summary-label">
@@ -394,7 +402,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
       )}
 
       <div className="events__content">
-        {filteredEvents.length === 0 ? (
+        {loadFailed && !events.length ? null : filteredEvents.length === 0 ? (
           <EmptyState
             icon={Calendar}
             title={
@@ -514,97 +522,31 @@ const Events: React.FC = () => {
 
   // Real-time synchronization state
   const [recentChanges, setRecentChanges] = useState<RecentChange[]>([]);
-  const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  // Enhanced real-time updates callback
-  const handleRealtimeUpdate = useCallback(
-    (
-      updatedEvents: Event[],
-      changeType?: 'added' | 'modified' | 'removed',
-      changedEventId?: string
-    ) => {
-      setEvents(prevEvents => {
-        // Detect specific changes for notifications
-        if (changeType && changedEventId) {
-          const timestamp = new Date();
-          setRecentChanges(prev => [
-            { id: changedEventId, type: changeType, timestamp },
-            ...prev.slice(0, 4), // Keep only last 5 changes
-          ]);
-
-          // Show notification for changes made by others (not current user actions)
-          if (changeType !== 'removed' && hasInitiallyLoaded) {
-            const changedEvent = updatedEvents.find(
-              e => e.id === changedEventId
-            );
-            if (changedEvent) {
-              showChangeNotification(changeType, changedEvent);
-            }
-          }
-        }
-
-        // Mark as initially loaded after first successful update
-        if (!hasInitiallyLoaded) {
-          setHasInitiallyLoaded(true);
-          
-          finishLoading();
-        }
-
-        return updatedEvents;
-      });
-    },
-    [hasInitiallyLoaded, finishLoading]
-  );
-
-  // Show change notifications
-  const showChangeNotification = (type: 'added' | 'modified', event: Event) => {
-    // You can integrate with a toast library here
-    const message =
-      type === 'added'
-        ? `Nowe wydarzenie: ${event.title}`
-        : `Zaktualizowano: ${event.title}`;
-
-    // Optional: Show browser notification if page is not focused
-    if (
-      document.hidden &&
-      'Notification' in window &&
-      Notification.permission === 'granted'
-    ) {
-      new Notification('PartyPass', {
-        body: message,
-        icon: '/logo192.png',
-      });
-    }
-  };
-
-  // Request notification permission
-  useEffect(() => {
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-  }, []);
-
-  // Enhanced Firebase subscription with error handling
   useEffect(() => {
     if (!user?.id) return;
-
+    let initial = true;
+    const failed = () => {
+      setLoadFailed(true);
+      finishLoading();
+    };
     try {
-      const unsubscribe = EventService.subscribeToUserEvents(
-        user.id,
-        updatedEvents => handleRealtimeUpdate(updatedEvents),
-        {
-          // Enable real-time filters if needed
-          ...(filterStatus !== 'all' && { status: filterStatus as any }),
+      return EventService.subscribeToUserEvents(user.id, (items, type, id) => {
+        setEvents(items);
+        setLoadFailed(false);
+        if (initial) {
+          initial = false;
+          finishLoading();
+        } else if (type && id) {
+          setRecentChanges(prev => [{ id, type, timestamp: new Date() }, ...prev.slice(0,4)]);
         }
-      );
-
-      return () => {
-        unsubscribe();
-      };
-    } catch (error) {
-      console.error('Error setting up real-time subscription:', error);
+      }, {}, failed);
+    } catch {
+      failed();
     }
-  }, [user?.id, handleRealtimeUpdate, filterStatus]);
+  }, [user?.id, attempt, finishLoading]);
 
   // Filter and sort events
   const filteredAndSortedEvents = useMemo(() => {
@@ -692,9 +634,8 @@ const Events: React.FC = () => {
   const handleDuplicateConfirm = async (duplicateData: DuplicateEventData) => {
     if (!user || !eventToDuplicate) return;
 
+    const tempId = `temp-${Date.now()}`;
     try {
-      // Optimistic update - add temporary event immediately
-      const tempId = `temp-${Date.now()}`;
 
       const optimisticEvent: Event = {
         ...eventToDuplicate,
@@ -729,7 +670,7 @@ const Events: React.FC = () => {
 
     } catch (error: any) {
       // Remove optimistic update on error
-      setEvents(prev => prev.filter(e => e.id.startsWith('temp-')));
+      setEvents(prev => prev.filter(e => e.id !== tempId));
 
       showToast(`Błąd podczas duplikowania wydarzenia: ${error.message}`);
     }
@@ -737,27 +678,8 @@ const Events: React.FC = () => {
 
   const handleDeleteEvent = async (eventId: string) => {
     try {
-      const eventToRemove = events.find(e => e.id === eventId);
-      if (eventToRemove) {
-        setEvents(prev => prev.filter(e => e.id !== eventId));
-        setRecentChanges(prev => [
-          { id: eventId, type: 'removed', timestamp: new Date() },
-          ...prev.slice(0, 4),
-        ]);
-      }
-
       await EventService.deleteEvent(eventId);
     } catch (error: any) {
-      console.error('Error deleting event:', error);
-
-      if (user?.id) {
-        const unsubscribe = EventService.subscribeToUserEvents(
-          user.id,
-          updatedEvents => handleRealtimeUpdate(updatedEvents)
-        );
-        setTimeout(() => unsubscribe(), 1000);
-      }
-
       showToast(`Błąd podczas usuwania wydarzenia: ${error.message}`);
     }
   };
@@ -784,6 +706,8 @@ const Events: React.FC = () => {
               index
               element={
                 <EventsListPage
+                  loadFailed={loadFailed}
+                  retry={() => setAttempt(n => n + 1)}
                   events={events}
                   recentChanges={recentChanges}
                   onCreateEvent={handleCreateEvent}

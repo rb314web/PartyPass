@@ -1,9 +1,7 @@
 // components/dashboard/Settings/ProfileSettings/ProfileSettings.tsx
 import React, { useEffect, useState } from 'react';
-import { Save, Trash2, Check, AlertCircle, AlertTriangle, User } from 'lucide-react';
+import { Save, Check, AlertCircle, User } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
-import Modal from '../../../common/Modal/Modal';
 import PageHeader from '../../../common/PageHeader/PageHeader';
 import './ProfileSettings.scss';
 
@@ -32,19 +30,13 @@ const emptyForm = (): ProfileFormData => ({
 });
 
 const ProfileSettings: React.FC = () => {
-  const { user, updateProfile, deleteAccount } = useAuth();
-  const navigate = useNavigate();
+  const { user, updateProfile } = useAuth();
   const [formData, setFormData] = useState<ProfileFormData>(emptyForm);
   const [isLoading, setIsLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
   const [saveError, setSaveError] = useState('');
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteError, setDeleteError] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-
   useEffect(() => {
     if (!user) return;
 
@@ -112,34 +104,6 @@ const ProfileSettings: React.FC = () => {
     }
   };
 
-  const handleDeleteAccount = () => {
-    setShowDeleteModal(true);
-    setDeletePassword('');
-    setDeleteError('');
-  };
-
-  const confirmDeleteAccount = async () => {
-    if (!deletePassword) {
-      setDeleteError('Wprowadź hasło, aby potwierdzić usunięcie konta');
-      return;
-    }
-
-    setIsDeleting(true);
-    setDeleteError('');
-
-    try {
-      await deleteAccount(deletePassword);
-      navigate('/');
-    } catch (err: unknown) {
-      setDeleteError(
-        err instanceof Error
-          ? err.message
-          : 'Nie udało się usunąć konta. Sprawdź hasło i spróbuj ponownie.'
-      );
-      setIsDeleting(false);
-    }
-  };
-
   return (
     <div className="profile-settings">
       <PageHeader
@@ -196,7 +160,7 @@ const ProfileSettings: React.FC = () => {
                 className="pp-input"
               />
               <span className="profile-settings__hint">
-                Adres e-mail można zmienić w sekcji Bezpieczeństwo.
+                Adres e-mail przypisany do konta.
               </span>
             </div>
 
@@ -338,80 +302,6 @@ const ProfileSettings: React.FC = () => {
         </div>
       </form>
 
-      <div className="profile-settings__danger-zone">
-        <h3>Strefa zagrożenia</h3>
-        <p>Te akcje są nieodwracalne. Zachowaj ostrożność.</p>
-        <button
-          type="button"
-          className="pp-btn pp-btn--danger profile-settings__danger-btn"
-          onClick={handleDeleteAccount}
-        >
-          <Trash2 size={16} />
-          Usuń konto
-        </button>
-      </div>
-
-      <Modal
-        open={showDeleteModal}
-        onClose={() => {
-          if (isDeleting) return;
-          setShowDeleteModal(false);
-          setDeletePassword('');
-          setDeleteError('');
-        }}
-        title="Usuń konto"
-        size="sm"
-        icon={<AlertTriangle size={24} />}
-        iconVariant="danger"
-        closeDisabled={isDeleting}
-        footer={
-          <>
-            <button
-              type="button"
-              className="pp-btn pp-btn--outline"
-              onClick={() => setShowDeleteModal(false)}
-              disabled={isDeleting}
-            >
-              Anuluj
-            </button>
-            <button
-              type="button"
-              className="pp-btn pp-btn--danger"
-              onClick={confirmDeleteAccount}
-              disabled={isDeleting || !deletePassword}
-            >
-              {isDeleting ? 'Usuwanie...' : 'Usuń konto'}
-            </button>
-          </>
-        }
-      >
-        <p className="profile-settings__modal-warning">
-          <strong>Ostrzeżenie:</strong> Ta akcja jest nieodwracalna. Wszystkie
-          Twoje dane, wydarzenia, kontakty i ustawienia zostaną trwale
-          usunięte.
-        </p>
-
-        <div className="pp-field">
-          <label className="pp-label" htmlFor="delete-password">
-            Wprowadź hasło, aby potwierdzić *
-          </label>
-          <input
-            id="delete-password"
-            type="password"
-            value={deletePassword}
-            onChange={e => setDeletePassword(e.target.value)}
-            className="pp-input"
-            placeholder="Twoje hasło"
-            autoComplete="current-password"
-          />
-        </div>
-
-        {deleteError && (
-          <div className="pp-form-alert pp-form-alert--error">
-            {deleteError}
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

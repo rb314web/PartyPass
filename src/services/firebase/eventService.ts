@@ -709,7 +709,6 @@ export class EventService {
     hasMore: boolean;
   }> {
     try {
-      console.log('🔍 EventService.getUserEvents called:', { userId, filters, pageSize });
       
       let q = query(
         collection(db, COLLECTIONS.EVENTS),
@@ -747,7 +746,6 @@ export class EventService {
         events.push(this.convertFirebaseEventToEvent(doc.id, eventData));
       });
 
-      console.log('🔍 EventService.getUserEvents: Fetched events from DB:', events.length);
 
       // Apply search filter in memory if needed
       let filteredEvents = events;
@@ -759,13 +757,11 @@ export class EventService {
             event.description.toLowerCase().includes(searchLower) ||
             event.location.toLowerCase().includes(searchLower)
         );
-        console.log('🔍 EventService.getUserEvents: Filtered events for search "' + filters.search + '":', filteredEvents.length);
       }
 
       const lastVisible = querySnapshot.docs[querySnapshot.docs.length - 1];
       const hasMore = querySnapshot.docs.length === pageSize;
 
-      console.log('🔍 EventService.getUserEvents: Returning:', { eventsCount: filteredEvents.length, hasMore });
 
       return {
         events: filteredEvents,
@@ -1038,7 +1034,8 @@ export class EventService {
       changeType?: 'added' | 'modified' | 'removed',
       changedEventId?: string
     ) => void,
-    filters: EventFilters = {}
+    filters: EventFilters = {},
+    onError?: (error: Error) => void
   ): () => void {
     // Tymczasowo używamy tylko where, bez orderBy, dopóki indeks się nie zbuduje
     let q = query(
@@ -1108,8 +1105,7 @@ export class EventService {
       },
       error => {
         console.error('Error in events subscription:', error);
-        // Fallback: call with empty array to indicate error
-        callback([], 'removed', undefined);
+        onError?.(error);
       }
     );
   }

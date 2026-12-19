@@ -8,7 +8,7 @@ import {
 
 } from '../constants/dashboardMotion';
 
-import { runAfterNextPaint } from '../utils/requestNextFrame';
+const LOADER_DELAY_MS = 150;
 
 
 
@@ -131,7 +131,7 @@ export function useDashboardViewMotion(
       : DASHBOARD_MIN_LOADER_MS;
 
   const initialLoading =
-    options.variant === 'async' ? options.initialLoading ?? false : false;
+    options.variant === 'async' ? options.initialLoading ?? true : false;
 
   const loaderLayout =
     options.variant === 'async' ? options.loaderLayout ?? 'inline' : 'inline';
@@ -140,7 +140,7 @@ export function useDashboardViewMotion(
 
   const [isLoading, setIsLoading] = useState(initialLoading);
 
-  const [showLoader, setShowLoader] = useState(initialLoading);
+  const [showLoader, setShowLoader] = useState(false);
 
   const [showContent, setShowContent] = useState(!initialLoading);
 
@@ -150,9 +150,11 @@ export function useDashboardViewMotion(
 
   const loaderHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const revealCancelRef = useRef<(() => void) | null>(null);
-
-
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => setShowLoader(true), LOADER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   const clearTimers = useCallback(() => {
 
@@ -172,14 +174,6 @@ export function useDashboardViewMotion(
 
     }
 
-    if (revealCancelRef.current) {
-
-      revealCancelRef.current();
-
-      revealCancelRef.current = null;
-
-    }
-
   }, []);
 
 
@@ -196,35 +190,11 @@ export function useDashboardViewMotion(
 
     setShowContent(false);
 
-    setShowLoader(true);
+
 
     setIsLoading(true);
 
   }, [clearTimers]);
-
-
-
-  const revealContent = useCallback(() => {
-
-    // Najpierw zamontuj treść (po malowaniu), a dopiero wtedy uruchom
-    // licznik ukrycia spinnera — dzięki temu klasa `--exit` zdąży w pełni
-    // odegrać fade-out, zanim element zniknie z drzewa.
-
-    revealCancelRef.current = runAfterNextPaint(() => {
-
-      setShowContent(true);
-
-      loaderHideTimerRef.current = setTimeout(() => {
-
-        loaderHideTimerRef.current = null;
-
-        setShowLoader(false);
-
-      }, DASHBOARD_CONTENT_REVEAL_MS + LOADER_EXIT_BUFFER_MS);
-
-    });
-
-  }, []);
 
 
 
@@ -242,7 +212,11 @@ export function useDashboardViewMotion(
 
       setIsLoading(false);
 
-      revealContent();
+      setShowContent(true);
+      loaderHideTimerRef.current = setTimeout(() => {
+        loaderHideTimerRef.current = null;
+        setShowLoader(false);
+      }, DASHBOARD_CONTENT_REVEAL_MS + LOADER_EXIT_BUFFER_MS);
 
     };
 
@@ -266,7 +240,7 @@ export function useDashboardViewMotion(
 
     complete();
 
-  }, [minLoaderMs, clearTimers, revealContent]);
+  }, [minLoaderMs, clearTimers]);
 
 
 

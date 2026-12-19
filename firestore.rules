@@ -78,11 +78,17 @@ service cloud.firestore {
     }
     
     // Użytkownicy — każdy może czytać/zmieniać wyłącznie własny profil
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && isOwner(resource.data.userId);
+    }
+
     match /users/{userId} {
       allow read: if isAuthenticated() && isOwner(userId);
-      allow create: if isAuthenticated() && request.auth.uid == userId;
+      allow create: if isAuthenticated() && request.auth.uid == userId
+        && request.resource.data.planType == 'starter'
+        && !request.resource.data.keys().hasAny(['paidUntil', 'subscription']);
       allow update: if isAuthenticated() && request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['planType']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['planType', 'paidUntil', 'subscription']);
       allow delete: if isAuthenticated() && request.auth.uid == userId;
     }
 

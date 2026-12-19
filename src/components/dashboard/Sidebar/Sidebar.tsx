@@ -149,7 +149,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           <Logo
             size="small"
             href="/dashboard"
-            showIcon={false}
             wordmark
             tone={isDark ? 'on-dark' : 'default'}
             collapsed={isCollapsed}

@@ -1,5 +1,5 @@
 // components/dashboard/Settings/Settings.tsx
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, useTransition, Suspense, lazy } from 'react';
 import {
   User,
   Bell,
@@ -12,9 +12,7 @@ import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleto
 import './Settings.scss';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
 
-const ProfileSettings = lazy(
-  () => import('./ProfileSettings/ProfileSettings')
-);
+const ProfileSettings = lazy(() => import('./ProfileSettings/ProfileSettings'));
 const NotificationSettings = lazy(
   () => import('./NotificationSettings/NotificationSettings')
 );
@@ -25,17 +23,14 @@ const AppearanceSettings = lazy(
   () => import('./AppearanceSettings/AppearanceSettings')
 );
 
-type SettingsTab =
-  | 'profile'
-  | 'notifications'
-  | 'security'
-  | 'appearance';
+type SettingsTab = 'profile' | 'notifications' | 'security' | 'appearance';
 
 const SettingsTabFallback = () => (
   <DashboardViewSkeleton variant="list" count={4} />
 );
 
 const Settings: React.FC = () => {
+  const [pending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const { className: viewClassName } = useDashboardViewMotion({
     variant: 'shell',
@@ -52,19 +47,19 @@ const Settings: React.FC = () => {
     {
       id: 'notifications' as const,
       label: 'Powiadomienia',
-      description: 'Email i komunikacja',
+      description: 'E-mail, SMS i push',
       icon: Bell,
     },
     {
       id: 'security' as const,
       label: 'Bezpieczeństwo',
-      description: 'Hasło i weryfikacja',
+      description: 'Hasło i konto',
       icon: Shield,
     },
     {
       id: 'appearance' as const,
       label: 'Wygląd',
-      description: 'Motywy i kolory',
+      description: 'Kolory i dostępność',
       icon: Palette,
     },
   ];
@@ -98,6 +93,21 @@ const Settings: React.FC = () => {
           className="settings__sidebar"
           role="tablist"
           aria-label="Sekcje ustawień"
+          onKeyDown={event => {
+            const index = tabs.findIndex(tab => tab.id === activeTab);
+            const destinations: Record<string, number> = {
+              ArrowLeft: (index + tabs.length - 1) % tabs.length,
+              ArrowRight: (index + 1) % tabs.length,
+              Home: 0,
+              End: tabs.length - 1,
+            };
+            const next = destinations[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            const button = event.currentTarget.querySelectorAll('button')[next];
+            button.focus();
+            button.click();
+          }}
         >
           {tabs.map(tab => {
             const Icon = tab.icon;
@@ -113,7 +123,7 @@ const Settings: React.FC = () => {
                 aria-selected={isActive}
                 tabIndex={isActive ? 0 : -1}
                 className={`settings__tab ${isActive ? 'settings__tab--active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => startTransition(() => setActiveTab(tab.id))}
               >
                 <div className="settings__tab-icon">
                   <Icon size={20} />
@@ -129,16 +139,18 @@ const Settings: React.FC = () => {
           })}
         </nav>
 
-        <main
+        <div
           className="settings__content"
           id="settings-panel"
           role="tabpanel"
+          aria-busy={pending}
+          tabIndex={0}
           aria-labelledby={`settings-tab-${activeTab}`}
         >
           <Suspense fallback={<SettingsTabFallback />}>
             {renderTabContent()}
           </Suspense>
-        </main>
+        </div>
       </div>
     </div>
   );

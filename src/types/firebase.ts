@@ -5,6 +5,8 @@ import { Timestamp } from 'firebase/firestore';
 // Firebase User type extending the base User
 export interface FirebaseUser {
   uid: string;
+  paidUntil?: Timestamp;
+  requestedPlan?: 'starter' | 'pro' | 'enterprise';
   email: string;
   firstName: string;
   lastName: string;

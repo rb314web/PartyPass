@@ -30,8 +30,9 @@
   .contacts__list,
   .activities__item,
   .analytics__trends-panel,
-  .search-page__result,
-  .search-page__filters,
+  .search-page__results,
+  .search-page__empty,
+  .search-page__toolbar,
   .guests__table {
     background: var(--dashboard-surface);
     border: 1px solid var(--dashboard-line);
@@ -50,12 +51,13 @@
 
   .events__summary-item,
   .activities__item,
-  .search-page__result {
+  .search-page__results,
+  .search-page__empty {
     border-radius: var(--dashboard-radius-md);
   }
 
   .events__toolbar,
-  .search-page__filters {
+  .search-page__toolbar {
     border-radius: var(--dashboard-radius-md);
   }
 
@@ -76,13 +78,13 @@
   }
 
   .search-page__result:hover {
-    border-color: color-mix(in srgb, var(--dashboard-accent) 28%, var(--dashboard-line));
+    background: color-mix(in srgb, var(--dashboard-accent) 6%, var(--dashboard-surface));
   }
 
   // Pola wyszukiwania / filtry
   .events__search .pp-search,
   .contacts__search .pp-search,
-  .search-page__input-container {
+  .search-page__field .pp-search {
     background: var(--dashboard-surface);
     border-color: var(--dashboard-line);
   }

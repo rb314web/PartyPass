@@ -214,25 +214,6 @@
       font-size: 1.5rem;
       flex-shrink: 0;
     }
-
-    .logo__image-wrapper {
-      width: min(130px, 100%);
-      border-radius: 0.875rem;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-      transition: box-shadow 0.2s ease, transform 0.2s ease;
-    }
-
-    &:hover .logo__image-wrapper {
-      transform: translateY(-1px);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
-    }
-
-    .dark &,
-    [data-theme='dark'] & {
-      .logo__image-wrapper {
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      }
-    }
   }
 
   &__mobile-close {

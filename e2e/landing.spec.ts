@@ -19,7 +19,7 @@ test.describe('Landing page smoke', () => {
   });
 
   test('hero primary CTA navigates to register with starter plan', async ({ page }) => {
-    await page.getByRole('button', { name: /rozpocznij za darmo|start for free/i }).first().click();
+    await page.locator('#hero').getByRole('button', { name: /rozpocznij za darmo|start for free/i }).first().click();
     await expect(page).toHaveURL(/\/register\?plan=starter/);
   });
 
@@ -35,7 +35,7 @@ test.describe('Landing page smoke', () => {
   });
 
   test('contact form validates required fields', async ({ page }) => {
-    await page.locator('#contact').scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.getElementById('contact')?.scrollIntoView());
     await page.waitForSelector('#contact form', { timeout: 15_000 });
 
     const submitButton = page.locator('#contact button[type="submit"]');

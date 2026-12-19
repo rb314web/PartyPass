@@ -74,6 +74,19 @@
     position: absolute;
     inset: 0;
     z-index: 1;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, var(--l-hero-bg) 44%, transparent 76%);
+      opacity: 0.65;
+
+      @media (max-width: 900px) {
+        background: linear-gradient(var(--l-hero-bg) 48%, transparent 82%);
+        opacity: 0.8;
+      }
+    }
+
     transition: background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1);
     background:
       linear-gradient(
@@ -204,6 +217,7 @@
 
   &__subtitle {
     @include l.l-section-subtitle;
+    color: color-mix(in srgb, var(--l-ink) 88%, var(--l-hero-bg));
     max-width: 30rem;
 
     @media (max-width: 900px) {

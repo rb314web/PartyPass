@@ -432,6 +432,7 @@ const Register: React.FC = () => {
 
               <div className="gate__field">
                 <span className="gate__label">{t('auth.choosePlan')}</span>
+                {formData.planType !== 'starter' && <small>{t('auth.planActivation')}</small>}
                 <div className="register-flow__plans">
                   {plans.map(plan => (
                     <label key={plan.id} className="register-flow__plan">
