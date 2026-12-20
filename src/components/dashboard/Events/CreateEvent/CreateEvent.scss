@@ -3,24 +3,7 @@
 .create-event {
   min-height: 100vh;
   background: var(--bg-secondary);
-  padding: var(--space-lg);
-
-  @media (max-width: 768px) {
-    padding: var(--space-md);
-  }
-
-  @media (max-width: 480px) {
-    padding: var(--space-sm);
-  }
-
-  &__container {
-    max-width: 800px;
-    margin: 0 auto;
-
-    @media (max-width: 768px) {
-      max-width: 100%;
-    }
-  }
+  padding: var(--dashboard-page-padding);
 
   &__page-header {
     margin-bottom: var(--space-lg);
@@ -150,42 +133,9 @@
       gap: var(--space-md);
     }
 
-    @media (max-width: 640px) {
-      padding: var(--space-sm) var(--space-md);
-      gap: var(--space-sm);
-      overflow-x: auto;
-      margin-bottom: var(--space-xl);
-      scroll-snap-type: x mandatory;
-      -webkit-overflow-scrolling: touch;
-      mask-image: linear-gradient(
-        to right,
-        transparent 0,
-        black 16px,
-        black calc(100% - 16px),
-        transparent 100%
-      );
-      scrollbar-width: thin;
-      scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
-
-      &::-webkit-scrollbar {
-        height: 6px;
-      }
-
-      &::-webkit-scrollbar-track {
-        background: transparent;
-      }
-
-      &::-webkit-scrollbar-thumb {
-        background: rgba(148, 163, 184, 0.35);
-        border-radius: 9999px;
-      }
-    }
-
-    @media (max-width: 480px) {
-      margin-bottom: var(--space-lg);
-      padding: var(--space-sm) var(--space-sm);
-    }
   }
+
+  &__progress-short {display: none;}
 
   &__progress-step {
     display: flex;
@@ -201,17 +151,6 @@
       border-color 0.3s ease,
       box-shadow 0.3s ease;
     border: 1px solid transparent;
-
-    @media (max-width: 640px) {
-      flex: 0 0 auto;
-      min-width: 180px;
-      padding: var(--space-sm) var(--space-md);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      background: rgba(255, 255, 255, 0.85);
-      box-shadow: var(--shadow-xs, 0 1px 2px rgba(15, 23, 42, 0.08));
-      scroll-snap-align: start;
-      gap: var(--space-sm);
-    }
 
     &--active {
       background: rgba(99, 102, 241, 0.08);
@@ -656,6 +595,7 @@
 
   &__tag-input {
     flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
     font-size: 1rem;
@@ -716,6 +656,11 @@
       box-shadow: 0 2px 8px rgba(99, 102, 241, 0.08);
     }
 
+    @media (max-width: 300px) {
+      padding: 0.5rem;
+      gap: 0.375rem;
+    }
+
     input {
       display: none;
 
@@ -758,6 +703,8 @@
 
   &__option-content {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__option-title {
@@ -947,27 +894,59 @@
 // Responsive adjustments
 @media (max-width: 640px) {
   .create-event {
-    padding: var(--space-md);
+    &__hero-title,
+    &__hero-subtitle {
+      display: none;
+    }
+
+    &__hero {
+      padding: 12px;
+      margin-bottom: 16px;
+    }
 
     &__title {
       font-size: var(--text-2xl);
     }
 
     &__progress {
-      padding: var(--space-sm) var(--space-md);
-      flex-direction: row;
-      align-items: stretch;
-      gap: var(--space-sm);
+      margin-bottom: 16px;
+      padding: 6px;
+      gap: 4px;
     }
-
     &__progress-step {
-      margin-bottom: 0;
-      padding-bottom: 0;
-      border-bottom: none;
+      align-items: center;
+      flex-direction: column;
+      padding: 8px 0;
+      gap: 6px;
     }
-
-    &__progress-line {
-      display: none !important;
+    &__progress-icon {
+      width: 32px;
+      height: 32px;
+      svg {width: 18px; height: 18px;}
+    }
+    &__progress-short {
+      display: block;
+      font-size: clamp(10px, 3.4vw, 14px);
+      font-weight: 600;
+    }
+    &__progress-content {
+      display: none;
+    }
+    &__add-tag-btn {
+      flex-shrink: 0;
+      width: 42px;
+      height: 42px;
+    }
+    &__navigation-row {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      & > div:empty {display: none;}
+      & > div:empty ~ button {grid-column: 1 / -1;}
+    }
+    &__nav-step-info {
+      grid-column: 1 / -1;
+      grid-row: 1;
     }
 
     &__content {
@@ -985,10 +964,18 @@
       .create-event__nav-btn {
         width: 100%;
         min-height: 48px;
-        padding: var(--space-md) var(--space-lg);
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 10px 6px;
+        svg {display: none;}
       }
     }
   }
+}
+
+@media (max-width: 379px) {
+  .create-event__navigation-row {grid-template-columns: minmax(0,1fr);}
 }
 
 // Tryb ciemny — hero, karty boczne, mobile progress (rgba nie reaguje na zmienne)
@@ -1014,14 +1001,6 @@
 
   &__progress {
     box-shadow: var(--shadow-sm);
-  }
-
-  @media (max-width: 640px) {
-    &__progress-step {
-      background: var(--bg-primary);
-      border-color: var(--border-primary);
-      box-shadow: var(--shadow-sm);
-    }
   }
 
   &__sidebar-card {

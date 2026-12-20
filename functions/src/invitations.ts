@@ -1,5 +1,6 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import axios from 'axios';
 
 const db = admin.firestore();
@@ -148,18 +149,20 @@ async function logInvitation(
     kind: params.kind,
     status: params.status,
     errorMessage: params.errorMessage ?? null,
-    sentAt: admin.firestore.FieldValue.serverTimestamp(),
+    sentAt: FieldValue.serverTimestamp(),
+  }).catch(() => {
+    functions.logger.warn('Nie zapisano historii wysyłki zaproszenia');
   });
 }
 
 async function markGuestInvited(eventGuestId: string): Promise<void> {
   await db.collection('guests').doc(eventGuestId).update({
-    lastInvitationSentAt: admin.firestore.FieldValue.serverTimestamp(),
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastInvitationSentAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
   });
 }
 
-export const sendInvitations = functions.https.onCall(
+export const sendInvitations = functions.runWith({ timeoutSeconds: 300 }).https.onCall(
   async (data: SendInvitationsRequest, context) => {
     if (!context.auth) {
       throw new functions.https.HttpsError(
@@ -273,16 +276,6 @@ export const sendInvitations = functions.https.onCall(
           data.message,
           emailjsConfig
         );
-        await markGuestInvited(invitation.eventGuestId);
-        await logInvitation({
-          eventId: data.eventId,
-          userId,
-          eventGuestId: invitation.eventGuestId,
-          guestName,
-          recipient: invitation.email,
-          kind: data.kind ?? 'invitation',
-          status: 'sent',
-        });
         sent++;
         results.push({ eventGuestId: invitation.eventGuestId, status: 'sent' });
       } catch (error: unknown) {
@@ -294,17 +287,25 @@ export const sendInvitations = functions.https.onCall(
           status: 'failed',
           error: errorMessage,
         });
-        await logInvitation({
-          eventId: data.eventId,
-          userId,
-          eventGuestId: invitation.eventGuestId,
-          guestName,
-          recipient: invitation.email,
-          kind: data.kind ?? 'invitation',
-          status: 'failed',
-          errorMessage,
+      }
+
+      // A metadata write cannot undo a message already accepted by EmailJS.
+      const outcome = results[results.length - 1];
+      if (outcome.status === 'sent') {
+        await markGuestInvited(invitation.eventGuestId).catch(() => {
+          functions.logger.warn('Nie zapisano daty wysłania zaproszenia');
         });
       }
+      await logInvitation({
+        eventId: data.eventId,
+        userId,
+        eventGuestId: invitation.eventGuestId,
+        guestName,
+        recipient: invitation.email,
+        kind: data.kind ?? 'invitation',
+        status: outcome.status,
+        errorMessage: outcome.error,
+      });
 
       if (i < data.invitations.length - 1) {
         await new Promise(resolve => setTimeout(resolve, 1200));

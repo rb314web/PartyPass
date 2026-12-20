@@ -1,5 +1,8 @@
 {
   "nav": {
+    "mobile": "Mobile navigation",
+    "start": "Home",
+    "more": "More",
     "dashboard": "Dashboard",
     "search": "Search",
     "events": "Events",
@@ -296,9 +299,9 @@
       "billingMonthly": "Monthly",
       "billingYearly": "Yearly",
       "yearlySave": "Save {{percent}}%",
-      "yearlyEquivalent": "≈ {{price}} PLN/month, billed yearly",
+      "yearlyEquivalent": "{{price}} PLN per year",
       "notIncluded": "Limitations:",
-      "footnote": "Change or cancel your plan anytime. No hidden fees.",
+      "footnote": "Pay once for a month or a year. After that, your account returns to Starter.",
       "cta": {
         "starter": "Start for free",
         "pro": "Choose Pro",
@@ -362,7 +365,7 @@
         },
         "changePlan": {
           "question": "Can I change my plan later?",
-          "answer": "Yes — you can upgrade, downgrade, or cancel anytime from account settings. No hidden fees or long-term commitments."
+          "answer": "From Starter, you can buy Pro or Enterprise. You can choose a new plan when the paid period ends. Changes are unavailable during that period."
         },
         "rsvpLink": {
           "question": "How does the RSVP link work?",
@@ -608,9 +611,10 @@
       "changeResponse": "Change response"
     },
     "errors": {
-      "missingToken": "Missing token in the link",
-      "tokenNotFound": "No data found for this token",
-      "loadFailed": "Failed to load data",
+      "missingToken": "The link is incomplete. Open the full address from your invitation.",
+      "tokenNotFound": "Check the link or ask the organizer for a new invitation.",
+      "loadFailed": "We could not open your invitation. Try again in a moment. If the problem persists, contact the organizer.",
+      "retry": "Try again",
       "submitFailed": "Failed to submit response",
       "genericTitle": "Oops! Something went wrong"
     },
@@ -637,6 +641,8 @@
     },
     "form": {
       "willYouAttend": "Will you be attending?",
+      "responseRequired": "Please confirm or decline your invitation.",
+      "responseOptional": "Your response is optional.",
       "responseSavedHint": "Your response has been saved — you can change it until {{deadline}}.",
       "plusOne": "I'm bringing a plus-one (+1)",
       "partyWhoCouple": "Who from your party is coming?",
@@ -757,6 +763,15 @@
     }
   },
   "map": {
+    "period": "Map date range",
+    "upcoming": "All upcoming",
+    "week": "Next 7 days",
+    "month": "Next 30 days",
+    "tilesUnavailable": "The map is temporarily unavailable.",
+    "retry": "Reload map",
+    "noLocations": "No events with a location",
+    "noEventsInPeriod": "No events with a location in this period. Choose a longer date range.",
+    "locations": "Event locations",
     "loading": "Loading map...",
     "error": "Could not display the map for this location.",
     "openInGoogleMaps": "Open in Google Maps",
@@ -768,6 +783,8 @@
     "navigateAria": "Open in Google Maps"
   },
   "dashboardHome": {
+    "loadError": "Could not load the dashboard.",
+    "retry": "Try again",
     "lede": "RSVP, guests, and dates — all in one place.",
     "quickActionsLabel": "Quick actions",
     "spotlightLabel": "Next event",
@@ -853,6 +870,8 @@
     "calendarPrevMonth": "Previous month",
     "calendarNextMonth": "Next month",
     "calendarToday": "Today",
+    "calendarEvents_one": "{{count}} event",
+    "calendarEvents_other": "{{count}} events",
     "calendarUpcoming": "Upcoming events",
     "calendarNoUpcoming": "No upcoming events",
     "quickNewEvent": "New event",

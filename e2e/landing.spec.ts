@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('https://www.googletagmanager.com/**', route => route.abort());
+});
+
 async function acceptCookies(page: Page) {
   const acceptButton = page.getByRole('button', { name: /akceptuję analitykę|accept analytics/i });
   if (await acceptButton.isVisible().catch(() => false)) {
@@ -12,6 +16,29 @@ async function scrollToSection(page: Page, id: string) {
   await expect(page.locator(`#${id}`)).toBeInViewport();
 }
 
+for (const language of ['pl', 'en']) {
+  for (const width of [390, 1440]) {
+    test(`yearly prices in ${language} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/?lang=' + language);
+      await acceptCookies(page);
+      await scrollToSection(page, 'pricing');
+      await expect(page.getByText('29 PLN').first()).toBeVisible();
+      const yearly = page.getByRole('button', { name: /rocznie|yearly/i });
+      await yearly.click();
+      await expect(yearly).toHaveAttribute('aria-pressed', 'true');
+      for (const [plan, month, year] of [['pro','24','290'],['enterprise','83','990']]) {
+        const card = page.locator(`[data-plan=${plan}]`);
+        await expect(card.locator('.pricing-plans__tier-amount')).toHaveText(`≈ ${month} PLN`);
+        await expect(card.locator('.pricing-plans__tier-interval')).toHaveText(language === 'pl' ? '/miesiąc' : '/month');
+        const note = card.locator('.pricing-plans__tier-note');
+        await expect(note).toBeVisible();
+        await expect(note).toHaveText(`${year} PLN ${language === 'pl' ? 'za rok' : 'per year'}`);
+      }
+    });
+  }
+}
+
 test.describe('Landing page smoke', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -21,17 +48,6 @@ test.describe('Landing page smoke', () => {
   test('hero primary CTA navigates to register with starter plan', async ({ page }) => {
     await page.locator('#hero').getByRole('button', { name: /rozpocznij za darmo|start for free/i }).first().click();
     await expect(page).toHaveURL(/\/register\?plan=starter/);
-  });
-
-  test('pricing yearly toggle updates displayed prices', async ({ page }) => {
-    await scrollToSection(page, 'pricing');
-
-    await expect(page.getByText('29 PLN').first()).toBeVisible();
-
-    await page.getByRole('button', { name: /rocznie|yearly/i }).click();
-    await expect(page.getByRole('button', { name: /rocznie|yearly/i })).toHaveAttribute('aria-pressed', 'true');
-
-    await expect(page.getByText(/24 PLN|25 PLN/i).first()).toBeVisible();
   });
 
   test('contact form validates required fields', async ({ page }) => {

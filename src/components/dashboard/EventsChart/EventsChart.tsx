@@ -16,6 +16,8 @@ const EventsChart: React.FC<EventsChartProps> = ({
 }) => {
   const { user } = useAuth();
   const [chartData, setChartData] = useState<EventChartData[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,26 +26,19 @@ const EventsChart: React.FC<EventsChartProps> = ({
 
       try {
         setLoading(true);
+        setFailed(false);
         const data = await EventService.getEventChartData(user.id);
         setChartData(data);
       } catch (error) {
         console.error('Error loading chart data:', error);
-        // Fallback to mock data
-        setChartData([
-          { month: 'Lut', events: 4, guests: 45, date: new Date() },
-          { month: 'Mar', events: 6, guests: 78, date: new Date() },
-          { month: 'Kwi', events: 3, guests: 32, date: new Date() },
-          { month: 'Maj', events: 8, guests: 95, date: new Date() },
-          { month: 'Cze', events: 5, guests: 67, date: new Date() },
-          { month: 'Lip', events: 7, guests: 89, date: new Date() },
-        ]);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
 
     loadChartData();
-  }, [user, timeFilter]);
+  }, [user, timeFilter, attempt]);
 
   if (loading) {
     return (
@@ -52,6 +47,15 @@ const EventsChart: React.FC<EventsChartProps> = ({
           <div className="events-chart__spinner"></div>
           <p>Ładowanie danych wykresu...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div role="alert">
+        Nie udało się pobrać danych wykresu.{' '}
+        <button type="button" onClick={() => setAttempt(value => value + 1)}>Spróbuj ponownie</button>
       </div>
     );
   }

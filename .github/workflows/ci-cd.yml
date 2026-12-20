@@ -9,19 +9,19 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [18.x, 20.x]
+    env:
+      REACT_APP_FIREBASE_API_KEY: demo-key
+      REACT_APP_FIREBASE_PROJECT_ID: demo-partypass
+      REACT_APP_FIREBASE_APP_ID: demo-partypass
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Setup Node.js ${{ matrix.node-version }}
+    - name: Setup Node.js 22
       uses: actions/setup-node@v4
       with:
-        node-version: ${{ matrix.node-version }}
+        node-version: '22.x'
         cache: 'npm'
 
     - name: Install dependencies
@@ -42,13 +42,43 @@ jobs:
 
     - name: Upload coverage reports
       uses: codecov/codecov-action@v3
-      if: matrix.node-version == '20.x'
       with:
         file: ./coverage/lcov.info
         fail_ci_if_error: false
 
+  functions:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22.x'
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          functions/package-lock.json
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - run: npm ci
+    - run: npm ci --prefix functions
+    - run: npm --prefix functions run build
+    - name: Test Functions and Firestore rules
+      run: npx firebase emulators:exec --project demo-partypass --only firestore 'node --test functions/*.test.cjs'
+
+    - name: Test organizer, RSVP, account deletion and local payments in Chromium
+      run: |
+        npx playwright install --with-deps chromium
+        npm run test:rsvp
+
   e2e:
     runs-on: ubuntu-latest
+    env:
+      REACT_APP_FIREBASE_API_KEY: demo-key
+      REACT_APP_FIREBASE_PROJECT_ID: demo-partypass
+      REACT_APP_FIREBASE_APP_ID: demo-partypass
+      REACT_APP_GA_TRACKING_ID: G-TESTONLY
     needs: test
 
     steps:
@@ -58,7 +88,7 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20.x'
+        node-version: '22.x'
         cache: 'npm'
 
     - name: Install dependencies
@@ -74,6 +104,10 @@ jobs:
 
   lighthouse:
     runs-on: ubuntu-latest
+    env:
+      REACT_APP_FIREBASE_API_KEY: demo-key
+      REACT_APP_FIREBASE_PROJECT_ID: demo-partypass
+      REACT_APP_FIREBASE_APP_ID: demo-partypass
     needs: test
 
     steps:
@@ -83,7 +117,7 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20.x'
+        node-version: '22.x'
         cache: 'npm'
 
     - name: Install dependencies
@@ -96,9 +130,9 @@ jobs:
       run: npx playwright install --with-deps chromium
 
     - name: Run Lighthouse CI
-      run: npm run lhci
-      env:
-        CHROME_PATH: $(node -e "console.log(require('playwright').chromium.executablePath())")
+      run: |
+        export CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+        npm run lhci
 
     - name: Upload Lighthouse reports
       uses: actions/upload-artifact@v4
@@ -109,8 +143,15 @@ jobs:
         retention-days: 14
 
   deploy-staging:
+    environment: staging
+    env:
+      REACT_APP_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+      REACT_APP_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      REACT_APP_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+      REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+      REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
     runs-on: ubuntu-latest
-    needs: [test, e2e]
+    needs: [test, functions, e2e]
     if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
 
     steps:
@@ -120,26 +161,35 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20.x'
+        node-version: '22.x'
         cache: 'npm'
 
     - name: Install dependencies
       run: npm ci
 
     - name: Build for staging
+      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: npm run build
       env:
         REACT_APP_ENV: staging
 
     - name: Deploy to staging
+      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: |
         echo "🚀 Deploying to staging environment"
         # Add your staging deployment commands here
         # For example: Firebase hosting, Vercel, Netlify, etc.
 
   deploy-production:
+    environment: production
+    env:
+      REACT_APP_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+      REACT_APP_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      REACT_APP_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+      REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+      REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
     runs-on: ubuntu-latest
-    needs: [test, e2e]
+    needs: [test, functions, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
@@ -149,18 +199,20 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20.x'
+        node-version: '22.x'
         cache: 'npm'
 
     - name: Install dependencies
       run: npm ci
 
     - name: Build for production
+      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: npm run build
       env:
         REACT_APP_ENV: production
 
     - name: Deploy to production
+      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: |
         echo "🚀 Deploying to production environment"
         # Add your production deployment commands here

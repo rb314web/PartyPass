@@ -120,7 +120,8 @@ class NotificationService {
   subscribeToNotifications(
     userId: string,
     callback: (notifications: Notification[]) => void,
-    limitCount = 20
+    limitCount = 20,
+    onError?: () => void
   ): () => void {
     const q = query(
       collection(db, this.collection),
@@ -143,7 +144,8 @@ class NotificationService {
       },
       error => {
         console.error('Error in notifications subscription:', error);
-        callback([]);
+        if (onError) onError();
+        else callback([]);
       }
     );
   }

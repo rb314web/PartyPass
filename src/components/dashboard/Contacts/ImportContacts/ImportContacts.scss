@@ -2,9 +2,7 @@
   --line: color-mix(in srgb, var(--text-primary) 15%, transparent);
   --tint: color-mix(in srgb, #846cff 10%, var(--bg-primary));
   --accent: color-mix(in srgb, #846cff 58%, var(--text-primary));
-  max-width: 1020px;
-  margin: auto;
-  padding: clamp(16px, 3vw, 32px);
+  padding: var(--dashboard-page-padding);
   color: var(--text-primary);
   container: contact-import / inline-size;
   .page-header {
@@ -204,3 +202,14 @@
   }
 }
 .import-contacts__content .import-contacts__results {margin-top:16px;overflow-wrap:anywhere;ol{padding-left:26px;line-height:1.75;}progress{width:100%;margin-top:12px;accent-color:var(--accent);}}
+
+@media (width < 300px) {
+  .import-contacts__card {
+    overflow-wrap: anywhere;
+    button, .import-contacts__file-label {
+      max-width: 100%;
+      padding-inline: 8px;
+      white-space: normal;
+    }
+  }
+}

@@ -4,7 +4,16 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 
 export default defineConfig(({ mode, command }) => {
-  const env = loadEnv(mode, process.cwd(), ['REACT_APP_', 'VITE_']);
+  const rsvpDemo = command === 'serve' && mode === 'rsvp-demo';
+  const env: Record<string, string> = rsvpDemo
+    ? {
+        REACT_APP_FIREBASE_API_KEY: 'demo-key',
+        REACT_APP_FIREBASE_PROJECT_ID: 'demo-partypass',
+        REACT_APP_FIREBASE_APP_ID: 'demo-partypass',
+        REACT_APP_FIREBASE_STORAGE_BUCKET: 'demo-partypass.appspot.com',
+        VITE_PAYMENTS_ENABLED: process.env.PARTYPASS_TEST_CHECKOUT === '1' ? 'true' : 'false',
+      }
+    : loadEnv(mode, process.cwd(), ['REACT_APP_', 'VITE_']);
   if (command === 'build' && mode === 'production') {
     for (const key of ['API_KEY', 'PROJECT_ID', 'APP_ID']) {
       const name = 'FIREBASE_' + key;
@@ -34,7 +43,7 @@ export default defineConfig(({ mode, command }) => {
     },
     server: {
       port: 3000,
-      open: true,
+      open: !rsvpDemo,
     },
     build: {
       outDir: 'dist',

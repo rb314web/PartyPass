@@ -1,6 +1,7 @@
-import { limits } from './contacts';
+import { accountUsage, planLimitsFor } from './contacts';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getAppBaseUrl, getEmailJsConfig, sendEmailJs } from './emailjsClient';
 
 const db = admin.firestore();
@@ -58,6 +59,10 @@ function trimText(value: unknown, maxLen: number): string | undefined {
   return trimmed.slice(0, maxLen);
 }
 
+function isDocumentId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && !value.includes('/');
+}
+
 async function getRSVPTokenByString(token: string) {
   const snap = await db
     .collection('rsvpTokens')
@@ -69,40 +74,31 @@ async function getRSVPTokenByString(token: string) {
 
   const doc = snap.docs[0];
   const data = doc.data();
+  const eventGuestId = data.eventGuestId || data.guestId;
+  if (!isDocumentId(data.eventId) || !isDocumentId(eventGuestId)) return null;
   return {
     id: doc.id,
-    eventGuestId: (data.eventGuestId || data.guestId) as string,
+    eventGuestId,
     createdAt: parseDate(data.createdAt)?.getTime() ?? 0,
     isUsed: Boolean(data.isUsed),
-    eventId: data.eventId as string,
+    eventId: data.eventId,
     token: data.token as string,
     expiresAt: parseDate(data.expiresAt),
   };
 }
 
-async function getEventDeadline(eventId: string): Promise<Date | null> {
-  const eventSnap = await db.collection('events').doc(eventId).get();
-  if (!eventSnap.exists) return null;
-
-  const data = eventSnap.data()!;
-  const deadline = parseDate(data.rsvpDeadline);
-  const eventDate = parseDate(data.date);
-  if (!eventDate) return null;
-
-  return deadline ?? eventDate;
-}
-
-function isDeadlinePassed(
-  deadline: Date | null,
-  tokenExpiresAt?: Date
-): boolean {
-  if (deadline) {
-    return deadline.getTime() < Date.now();
-  }
-  if (tokenExpiresAt) {
-    return tokenExpiresAt.getTime() < Date.now();
-  }
-  return false;
+// Każdy warunek obowiązuje także po przesunięciu daty wydarzenia.
+function invitationDeadline(
+  event: FirebaseFirestore.DocumentData,
+  expiresAt?: Date
+): number {
+  const date = parseDate(event.date);
+  if (!date) return 0;
+  return Math.min(
+    date.getTime(),
+    parseDate(event.rsvpDeadline)?.getTime() ?? Infinity,
+    expiresAt?.getTime() ?? Infinity
+  );
 }
 
 interface InvitationCountState {
@@ -111,7 +107,7 @@ interface InvitationCountState {
   attendingCount: number;
 }
 
-function getInvitedSeatCountFromData(
+export function getInvitedSeatCountFromData(
   data: FirebaseFirestore.DocumentData
 ): number {
   if (typeof data.invitedSeatCount === 'number' && data.invitedSeatCount > 0) {
@@ -129,7 +125,7 @@ function getInvitedSeatCountFromData(
   return 1;
 }
 
-function getAttendingCountFromData(
+export function getAttendingCountFromData(
   data: FirebaseFirestore.DocumentData
 ): number {
   if (typeof data.attendingCount === 'number') return data.attendingCount;
@@ -251,10 +247,10 @@ async function resolveGuestIdentity(
   eventGuestData: admin.firestore.DocumentData,
   ownerId: string
 ): Promise<{ name: string; email: string }> {
-  if (eventGuestData.contactId) {
+  if (isDocumentId(eventGuestData.contactId)) {
     const contactSnap = await db
       .collection('contacts')
-      .doc(eventGuestData.contactId as string)
+      .doc(eventGuestData.contactId)
       .get();
     if (contactSnap.exists && contactSnap.get('userId') === ownerId) {
       const c = contactSnap.data()!;
@@ -368,21 +364,6 @@ async function notifyOrganizerOfRsvp(params: {
     message: `${params.guest.name} ${responseText} „${eventTitle}”.`,
   });
 
-  const activityType =
-    status === 'accepted'
-      ? 'guest_accepted'
-      : status === 'declined'
-        ? 'guest_declined'
-        : 'guest_maybe';
-
-  await db.collection('activities').add({
-    userId: params.organizerUserId,
-    type: activityType,
-    message: `${params.guest.name}: ${STATUS_LABELS[status]}`,
-    eventId: params.eventId,
-    eventGuestId: params.eventGuestId,
-    timestamp: admin.firestore.FieldValue.serverTimestamp(),
-  });
 }
 
 /**
@@ -432,14 +413,6 @@ async function handleProcessRSVPResponse(
     throw new functions.https.HttpsError('not-found', 'Token nie istnieje');
   }
 
-  const deadline = await getEventDeadline(rsvpToken.eventId);
-  if (isDeadlinePassed(deadline, rsvpToken.expiresAt)) {
-    throw new functions.https.HttpsError(
-      'failed-precondition',
-      'Termin na przesłanie odpowiedzi minął'
-    );
-  }
-
   const eventGuestRef = db.collection('guests').doc(rsvpToken.eventGuestId);
   const eventRef = db.collection('events').doc(rsvpToken.eventId);
   const { eventGuestData, previousStatus } = await db.runTransaction(
@@ -456,10 +429,7 @@ async function handleProcessRSVPResponse(
         current.token !== token ||
         current.eventId !== eventRef.id ||
         (current.eventGuestId || current.guestId) !== eventGuestRef.id ||
-        isDeadlinePassed(
-          parseDate(event.rsvpDeadline) ?? parseDate(event.date) ?? null,
-          parseDate(current.expiresAt)
-        )
+        invitationDeadline(event, parseDate(current.expiresAt)) < Date.now()
       )
         throw new functions.https.HttpsError(
           'failed-precondition',
@@ -490,7 +460,7 @@ async function handleProcessRSVPResponse(
         attendingCount: getAttendingCountFromData(eventGuestData),
       };
 
-      const now = admin.firestore.FieldValue.serverTimestamp();
+      const now = FieldValue.serverTimestamp();
 
       let attendingMemberIds: string[] = [];
       let attendingCount = 0;
@@ -519,6 +489,17 @@ async function handleProcessRSVPResponse(
         } else {
           attendingCount = invitedSeatCount > 1 ? invitedSeatCount : 1;
         }
+      }
+
+      if (
+        attendingCount &&
+        !attendingMemberIds.length &&
+        Array.isArray(eventGuestData.partyMembers)
+      ) {
+        attendingMemberIds = eventGuestData.partyMembers
+          .slice(0, attendingCount)
+          .map((member: { id: string }) => member.id)
+          .filter(Boolean);
       }
 
       const guestUpdate: admin.firestore.UpdateData<admin.firestore.DocumentData> =
@@ -595,32 +576,32 @@ async function handleProcessRSVPResponse(
         const plan = (
           await tx.get(db.collection('users').doc(event.userId))
         ).get('planType');
-        const quota =
-          plan === 'enterprise'
-            ? limits.enterprise
-            : plan === 'pro'
-              ? limits.pro
-              : limits.starter;
-        if (Number.isFinite(quota.guests)) {
-          const totals = await tx.get(
-            db
-              .collection('events')
-              .where('userId', '==', event.userId)
-              .select('guestCount')
-          );
-          if (
-            totals.docs.reduce(
-              (sum, d) => sum + (d.get('guestCount') || 0),
-              0
-            ) +
-              extraSeats >
+        const quota = planLimitsFor(plan);
+        if (
+          Number.isFinite(quota.guests) &&
+          (await accountUsage(tx, event.userId)).guests + extraSeats >
             quota.guests
-          )
-            throw new functions.https.HttpsError(
-              'resource-exhausted',
-              'Osiągnięto limit gości.'
-            );
+        ) {
+          throw new functions.https.HttpsError(
+            'resource-exhausted',
+            'Osiągnięto limit gości.'
+          );
         }
+        const primary = eventGuestData.partyMembers?.[0] ?? {
+          id: 'primary',
+          role: 'primary',
+          firstName: eventGuestData.firstName || '',
+          lastName: eventGuestData.lastName || '',
+        };
+        const companion = {
+          ...(guestUpdate.plusOneDetails as object),
+          id: 'companion',
+          role: 'companion',
+        };
+        guestUpdate.partyMembers = [primary, companion];
+        guestUpdate.attendingMemberIds = [primary.id, companion.id];
+        guestUpdate.invitationKind = 'individual_with_companion';
+        guestUpdate.plusOneType = 'withDetails';
         guestUpdate.invitedSeatCount = afterState.invitedSeatCount;
       }
       const counters: Record<string, number> = {};
@@ -629,10 +610,28 @@ async function handleProcessRSVPResponse(
       )) {
         if (change) counters[key] = Math.max(0, (event[key] || 0) + change);
       }
+      // The timeline must follow the committed reply, regardless of email settings.
       if (previousStatus !== response.status && response.status !== 'pending') {
+        const primary = eventGuestData.partyMembers?.[0] ?? eventGuestData;
+        const guestName =
+          [primary.firstName, primary.lastName].filter(Boolean).join(' ').trim() ||
+          'Gość';
+        tx.create(db.collection('activities').doc(), {
+          userId: event.userId,
+          eventId: eventRef.id,
+          eventGuestId: eventGuestRef.id,
+          type: `guest_${response.status}`,
+          guestName,
+          eventTitle: event.title || 'Wydarzenie',
+          message: `${guestName}: ${STATUS_LABELS[response.status]}`,
+          timestamp: now,
+        });
         tx.create(db.collection('analytics').doc(), {
-          userId: event.userId, eventId: rsvpToken.eventId, metricType: 'guest_responded',
-          value: 1, timestamp: now,
+          userId: event.userId,
+          eventId: rsvpToken.eventId,
+          metricType: 'guest_responded',
+          value: 1,
+          timestamp: now,
         });
       }
       tx.update(eventGuestRef, guestUpdate);
@@ -687,17 +686,38 @@ export const readInvitation = functions.https.onCall(async input => {
     data.eventId !== eventId
   )
     return null;
-  const deadline =
-    parseDate(event.get('rsvpDeadline')) ??
-    parseDate(event.get('date')) ??
-    null;
+  const date = parseDate(event.get('date'));
+  if (!date) return null;
+  const deadline = invitationDeadline(event.data()!, invitation.expiresAt);
   const meta = {
     ...invitation,
-    expiresAt: invitation.expiresAt?.getTime() ?? null,
+    expiresAt: deadline,
   };
-  if (isDeadlinePassed(deadline, invitation.expiresAt))
-    return { meta, guest: null };
-  const contact = data.contactId
+  if (deadline < Date.now())
+    return {
+      meta,
+      guest: null,
+      event: null,
+      eventPassed: date.getTime() < Date.now(),
+    };
+  const details = event.data()!;
+  const preview = {
+    title: details.title || '',
+    description: details.description || '',
+    date: date.getTime(),
+    rsvpDeadline: deadline < date.getTime() ? deadline : null,
+    location: details.location || '',
+    ...(Number.isFinite(details.latitude) && Number.isFinite(details.longitude)
+      ? { latitude: details.latitude, longitude: details.longitude }
+      : {}),
+    dresscode: details.dresscode || '',
+    additionalInfo: details.additionalInfo || '',
+    organizerEmail: details.organizerEmail || '',
+    organizerPhone: details.organizerPhone || '',
+    allowPlusOne: details.allowPlusOne === true,
+    requireRSVP: details.requireRSVP !== false,
+  };
+  const contact = isDocumentId(data.contactId)
     ? (await db.collection('contacts').doc(data.contactId).get()).data()
     : null;
   const source =
@@ -730,5 +750,5 @@ export const readInvitation = functions.https.onCall(async input => {
     data.rsvpDietaryRestrictions ?? source.dietaryRestrictions ?? '';
   for (const key of ['invitedAt', 'respondedAt', 'createdAt', 'updatedAt'])
     result[key] = parseDate(data[key])?.getTime() ?? null;
-  return { meta, guest: result };
+  return { meta, guest: result, event: preview };
 });

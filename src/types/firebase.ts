@@ -41,6 +41,10 @@ export interface FirebaseUser {
 
 // Firebase Event type
 export interface FirebaseEvent {
+  latitude?: number;
+  longitude?: number;
+  allowPlusOne?: boolean;
+  requireRSVP?: boolean;
   id: string;
   userId: string;
   title: string;
@@ -78,6 +82,11 @@ export interface FirebaseEvent {
 }
 
 export interface CreateEventData {
+  isPrivate?: boolean;
+  latitude?: number;
+  longitude?: number;
+  allowPlusOne?: boolean;
+  requireRSVP?: boolean;
   coverPattern?: EventCover;
   title: string;
   description: string;

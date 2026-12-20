@@ -6,7 +6,7 @@
   container: editor / inline-size;
   background: var(--dashboard-canvas-bg);
   color: var(--dashboard-ink);
-  padding: clamp(16px, 2vw, 32px);
+  padding: var(--dashboard-page-padding);
   width: 100%;
   min-height: 100%;
   overflow-wrap: anywhere;
@@ -326,7 +326,7 @@
   gap: 12px;
   justify-content: flex-end;
   position: fixed;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(12px + var(--dashboard-bottom-offset));
   z-index: 10;
   background: var(--dashboard-surface);
   border: 1px solid var(--dashboard-line);
@@ -364,4 +364,11 @@
   .edit-event__actions svg {
     display: none;
   }
+}
+
+@container edit-section (width < 250px) {
+  .edit-event .cover-picker__grid {grid-template-columns: minmax(0, 1fr);}
+}
+@media (width < 300px) {
+  .edit-event__actions .pp-btn {min-width:0; padding:6px; white-space:normal;}
 }

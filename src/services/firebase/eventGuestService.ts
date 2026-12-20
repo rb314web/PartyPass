@@ -3,9 +3,7 @@ import {
   collection,
   doc,
   documentId,
-  getDoc,
   getDocs,
-  updateDoc,
   runTransaction,
   query,
   where,
@@ -23,7 +21,6 @@ import {
 } from '../../types';
 import { COLLECTIONS } from '../../types/firebase';
 import {
-  buildPartyMembersForCreate,
   diffCountContributions,
   getAttendingCountFromGuest,
   getInvitedSeatCount,
@@ -31,18 +28,8 @@ import {
   isLegacyCompanionDocument,
   aggregateRsvpCountsFromGuests,
   type EventRsvpCounts,
-  type InvitationCountState,
 } from '../../utils/partyInvitationUtils';
-import {
-  sanitizeForFirestore,
-  sanitizePartyMembers,
-} from '../../utils/firestoreUtils';
-
-export interface EventCountOptions {
-  adjustGuestCount?: boolean;
-  statusSeats?: number;
-  guestCountSeats?: number;
-}
+import { eventCommand, refreshDashboard } from './eventCommand';
 
 export class EventGuestService {
   /**
@@ -68,6 +55,7 @@ export class EventGuestService {
         Object.entries(data).filter(([, v]) => v !== undefined)
       ),
     });
+    refreshDashboard();
     const { id, time, guest } = result.data;
     return {
       ...guest,
@@ -165,7 +153,9 @@ export class EventGuestService {
       firstName: (eventGuestData.firstName as string) || '',
       lastName: (eventGuestData.lastName as string) || '',
       email: (eventGuestData.email as string) || '',
-      phone: eventGuestData.phone as string | undefined,
+      phone: (eventGuestData.phone || eventGuestData.phoneNumber) as
+        | string
+        | undefined,
       dietaryRestrictions: (eventGuestData.rsvpDietaryRestrictions ??
         eventGuestData.dietaryRestrictions) as string | undefined,
       notes: (eventGuestData.rsvpNotes ?? eventGuestData.notes) as
@@ -177,7 +167,9 @@ export class EventGuestService {
         email: (eventGuestData.email as string) || '',
         firstName: (eventGuestData.firstName as string) || '',
         lastName: (eventGuestData.lastName as string) || '',
-        phone: eventGuestData.phone as string | undefined,
+        phone: (eventGuestData.phone || eventGuestData.phoneNumber) as
+          | string
+          | undefined,
         dietaryRestrictions: eventGuestData.dietaryRestrictions as
           | string
           | undefined,
@@ -330,6 +322,7 @@ export class EventGuestService {
             )
           );
       });
+      refreshDashboard();
     } catch (error: any) {
       throw new Error(
         `Błąd podczas aktualizacji statusu gościa: ${error.message}`
@@ -344,34 +337,7 @@ export class EventGuestService {
     eventId: string,
     guestId: string
   ): Promise<void> {
-    try {
-      const guestRef = doc(db, COLLECTIONS.GUESTS, guestId);
-      await runTransaction(db, async tx => {
-        const guest = (await tx.get(guestRef)).data() as EventGuest | undefined;
-        if (!guest || guest.eventId !== eventId)
-          throw new Error('Nie znaleziono gościa wydarzenia');
-        const invitedSeatCount = getInvitedSeatCount(guest);
-        const counts = getStatusSeatContribution({
-          status: guest.status || 'pending',
-          invitedSeatCount,
-          attendingCount: getAttendingCountFromGuest(guest),
-        });
-        tx.delete(guestRef);
-        tx.update(doc(db, COLLECTIONS.EVENTS, eventId), {
-          guestCount: increment(-invitedSeatCount),
-          ...Object.fromEntries(
-            Object.entries(counts).map(([field, value]) => [
-              field,
-              increment(-value),
-            ])
-          ),
-        });
-      });
-    } catch (error: any) {
-      throw new Error(
-        `Błąd podczas usuwania gościa z wydarzenia: ${error.message}`
-      );
-    }
+    await eventCommand('removeGuest', { eventId, guestId });
   }
 
   /**
@@ -390,238 +356,12 @@ export class EventGuestService {
       | 'couple'
       | 'individual_with_companion' = 'individual_with_companion'
   ): Promise<void> {
-    try {
-      const mainGuestQuery = query(
-        collection(db, COLLECTIONS.GUESTS),
-        where('eventId', '==', eventId),
-        where('contactId', '==', contactId)
-      );
-
-      const mainGuestSnapshot = await getDocs(mainGuestQuery);
-      if (mainGuestSnapshot.empty) {
-        throw new Error('Gość nie został znaleziony');
-      }
-
-      const mainGuestDoc = mainGuestSnapshot.docs[0];
-      const mainGuestData = mainGuestDoc.data() as EventGuest;
-      const contactRef = doc(db, COLLECTIONS.CONTACTS, contactId);
-      const contactSnap = await getDoc(contactRef);
-      const contactData = contactSnap.data() || {};
-
-      const previousSeats = getInvitedSeatCount(mainGuestData);
-      const previousState: InvitationCountState = {
-        status: mainGuestData.status || 'pending',
-        invitedSeatCount: previousSeats,
-        attendingCount: getAttendingCountFromGuest(mainGuestData),
-      };
-
-      if (plusOneType === 'none') {
-        const { partyMembers, invitedSeatCount } = buildPartyMembersForCreate(
-          {
-            id: contactId,
-            firstName: (contactData.firstName as string) || '',
-            lastName: (contactData.lastName as string) || '',
-          },
-          { plusOneType: 'none' }
-        );
-
-        await updateDoc(
-          mainGuestDoc.ref,
-          sanitizeForFirestore({
-            invitationKind: 'individual',
-            invitedSeatCount,
-            partyMembers: sanitizePartyMembers(partyMembers),
-            plusOneType: 'none',
-            plusOneDetails: null,
-            attendingMemberIds:
-              mainGuestData.attendingMemberIds?.slice(0, 1) || [],
-            attendingCount: Math.min(
-              getAttendingCountFromGuest(mainGuestData),
-              1
-            ),
-            updatedAt: Timestamp.now(),
-          })
-        );
-
-        if (previousSeats > 1) {
-          await this.syncInvitationCounts(eventId, previousState, {
-            ...previousState,
-            invitedSeatCount: 1,
-            attendingCount: Math.min(previousState.attendingCount, 1),
-          });
-          await this.adjustGuestCountTotal(eventId, -1);
-        }
-        return;
-      }
-
-      const {
-        partyMembers,
-        invitedSeatCount,
-        invitationKind: kind,
-      } = buildPartyMembersForCreate(
-        {
-          id: contactId,
-          firstName: (contactData.firstName as string) || '',
-          lastName: (contactData.lastName as string) || '',
-        },
-        {
-          invitationKind,
-          plusOneType: 'withDetails',
-          plusOneDetails,
-        }
-      );
-
-      const secondMember = partyMembers[1];
-      await updateDoc(
-        mainGuestDoc.ref,
-        sanitizeForFirestore({
-          invitationKind: kind,
-          invitedSeatCount,
-          partyMembers: sanitizePartyMembers(partyMembers),
-          plusOneType: 'withDetails',
-          plusOneDetails: secondMember
-            ? {
-                firstName: secondMember.firstName || '',
-                lastName: secondMember.lastName || '',
-                dietaryRestrictions: secondMember.dietaryRestrictions || '',
-              }
-            : {
-                firstName: plusOneDetails?.firstName || '',
-                lastName: plusOneDetails?.lastName || '',
-                dietaryRestrictions: plusOneDetails?.dietaryRestrictions || '',
-              },
-          updatedAt: Timestamp.now(),
-        })
-      );
-
-      if (previousSeats === 1 && invitedSeatCount === 2) {
-        await this.syncInvitationCounts(eventId, previousState, {
-          ...previousState,
-          invitedSeatCount: 2,
-        });
-        await this.adjustGuestCountTotal(eventId, 1);
-      }
-    } catch (error: any) {
-      throw new Error(
-        `Błąd podczas aktualizacji informacji o osobie towarzyszącej: ${error.message}`
-      );
-    }
-  }
-
-  static async syncInvitationCounts(
-    eventId: string,
-    before: InvitationCountState,
-    after: InvitationCountState
-  ): Promise<void> {
-    const delta = diffCountContributions(
-      getStatusSeatContribution(before),
-      getStatusSeatContribution(after)
-    );
-    await this.applyCountDelta(eventId, delta);
-  }
-
-  static async revertInvitationCounts(
-    eventId: string,
-    state: InvitationCountState
-  ): Promise<void> {
-    const contrib = getStatusSeatContribution(state);
-    const inverted = Object.fromEntries(
-      Object.entries(contrib).map(([key, value]) => [key, -value])
-    );
-    await this.applyCountDelta(eventId, inverted);
-  }
-
-  private static async applyCountDelta(
-    eventId: string,
-    delta: Record<string, number>
-  ): Promise<void> {
-    if (!Object.keys(delta).length) return;
-
-    await updateDoc(
-      doc(db, COLLECTIONS.EVENTS, eventId),
-      Object.fromEntries(
-        Object.entries(delta).map(([field, value]) => [field, increment(value)])
-      )
-    );
-  }
-
-  private static async adjustGuestCountTotal(eventId: string, delta: number) {
-    if (delta)
-      await updateDoc(doc(db, COLLECTIONS.EVENTS, eventId), {
-        guestCount: increment(delta),
-      });
-  }
-
-  static async updateEventCounts(
-    eventId: string,
-    status: string,
-    operation: 'add' | 'remove',
-    options: EventCountOptions | boolean = false
-  ): Promise<void> {
-    const opts: EventCountOptions =
-      typeof options === 'boolean'
-        ? {
-            adjustGuestCount: options,
-            statusSeats: 1,
-            guestCountSeats: options ? 1 : 0,
-          }
-        : { statusSeats: 1, guestCountSeats: 0, ...options };
-
-    const seats = opts.statusSeats ?? 1;
-    const sign = operation === 'add' ? 1 : -1;
-
-    const state: InvitationCountState = {
-      status: status as GuestStatus,
-      invitedSeatCount: seats,
-      attendingCount:
-        status === 'accepted' || status === 'maybe'
-          ? seats
-          : status === 'declined'
-            ? 0
-            : 0,
-    };
-
-    if (status === 'pending') {
-      state.attendingCount = 0;
-    }
-
-    const contrib = getStatusSeatContribution(state);
-    const delta = Object.fromEntries(
-      Object.entries(contrib).map(([key, value]) => [key, value * sign])
-    );
-
-    await this.applyCountDelta(eventId, delta);
-
-    if (opts.adjustGuestCount && opts.guestCountSeats) {
-      await this.adjustGuestCountTotal(eventId, opts.guestCountSeats * sign);
-    }
-  }
-
-  static async applyRsvpResponseToGuest(
-    eventGuestId: string,
-    eventId: string,
-    guestData: Record<string, unknown>,
-    guestUpdate: Record<string, unknown>,
-    beforeState: InvitationCountState,
-    afterState: InvitationCountState
-  ): Promise<void> {
-    const { updatedAt: _u, respondedAt: _r, ...rest } = guestUpdate;
-    await updateDoc(
-      doc(db, COLLECTIONS.GUESTS, eventGuestId),
-      sanitizeForFirestore({
-        ...rest,
-        updatedAt: Timestamp.now(),
-        respondedAt: Timestamp.now(),
-      })
-    );
-    await this.syncInvitationCounts(eventId, beforeState, afterState);
-
-    const beforeSeats = getInvitedSeatCount(guestData as unknown as EventGuest);
-    const afterSeats =
-      (guestUpdate.invitedSeatCount as number | undefined) ?? beforeSeats;
-    if (afterSeats > beforeSeats) {
-      await this.adjustGuestCountTotal(eventId, afterSeats - beforeSeats);
-    }
+    await eventCommand('changeParty', {
+      eventId,
+      contactId,
+      kind: plusOneType === 'none' ? 'individual' : invitationKind,
+      partner: plusOneDetails ?? null,
+    });
   }
 
   /**
@@ -749,20 +489,6 @@ export class EventGuestService {
     });
 
     return result;
-  }
-
-  /** Zapisuje liczniki RSVP wyliczone z listy gości. */
-  static async persistEventCounts(
-    eventId: string,
-    counts: EventRsvpCounts
-  ): Promise<void> {
-    await updateDoc(doc(db, COLLECTIONS.EVENTS, eventId), {
-      guestCount: counts.guestCount,
-      acceptedCount: counts.acceptedCount,
-      pendingCount: counts.pendingCount,
-      declinedCount: counts.declinedCount,
-      maybeCount: counts.maybeCount,
-    });
   }
 
   /**

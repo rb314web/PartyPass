@@ -3,12 +3,11 @@ import type { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import {
   collection,
   doc as firebaseDoc,
-  addDoc,
   getDoc,
   getDocs,
-  getCountFromServer,
+  getAggregateFromServer,
+  sum,
   updateDoc,
-  deleteDoc,
   query,
   where,
   orderBy,
@@ -25,7 +24,8 @@ import {
   COLLECTIONS,
 } from '../../types/firebase';
 import { AnalyticsService } from './analyticsService';
-import { PlanLimitExceededError, canCreateGuest, getPlanLimits, PlanType } from './planLimitsService';
+import { eventCommand } from './eventCommand';
+import { EventGuestService } from './eventGuestService';
 
 export interface GuestFilters {
   eventId?: string;
@@ -61,14 +61,14 @@ const convertFirebaseGuestToGuest = (
 };
 
 export class GuestService {
-  // Get total guest count for user (efficient Firestore count query)
+  // Plan rozlicza miejsca, w tym obie osoby na jednym zaproszeniu.
   static async getGuestCount(userId: string): Promise<number> {
-    const q = query(
-      collection(db, COLLECTIONS.GUESTS),
+    const events = query(
+      collection(db, COLLECTIONS.EVENTS),
       where('userId', '==', userId)
     );
-    const snapshot = await getCountFromServer(q);
-    return snapshot.data().count;
+    const usage = await getAggregateFromServer(events, { seats: sum('guestCount') });
+    return usage.data().seats;
   }
 
   /** Pojedynczy gość po ID (2 odczyty Firestore zamiast skanowania listy). */
@@ -193,41 +193,8 @@ export class GuestService {
     guestData: CreateGuestData
   ): Promise<Guest> {
     try {
-      // Sprawdź limity na podstawie planu użytkownika
-      const userDoc = await getDoc(firebaseDoc(db, COLLECTIONS.USERS, userId));
-      const userPlanType = (userDoc.data()?.planType || 'starter') as PlanType;
-      
-      // Pobierz ilość istniejących gości użytkownika (wydajna metoda count)
-      const guestsQuery = query(
-        collection(db, COLLECTIONS.GUESTS),
-        where('userId', '==', userId)
-      );
-      const guestsSnapshot = await getCountFromServer(guestsQuery);
-      const guestCount = guestsSnapshot.data().count;
-      
-      // Sprawdź czy może dodawać nowych gości
-      if (!canCreateGuest(guestCount, userPlanType)) {
-        throw new PlanLimitExceededError('guests', userPlanType,
-          getPlanLimits(userPlanType).guests,
-          guestCount
-        );
-      }
-
-      // Sprawdź limit gości dla konkretnego wydarzenia (maxGuests na evencie)
       const eventRef = firebaseDoc(db, COLLECTIONS.EVENTS, eventId);
-      const eventDocForValidation = await getDoc(eventRef);
-      if (eventDocForValidation.exists()) {
-        const eventForValidation = eventDocForValidation.data() as FirebaseEvent;
-        if (
-          eventForValidation.maxGuests > 0 &&
-          (eventForValidation.guestCount || 0) >= eventForValidation.maxGuests
-        ) {
-          throw new Error(
-            `Osiągnięto maksymalną liczbę gości (${eventForValidation.maxGuests}) dla tego wydarzenia.`
-          );
-        }
-      }
-
+      const docRef = await eventCommand('addGuest', { userId, eventId, guest: guestData });
       const newGuest: Omit<FirebaseGuest, 'id'> = {
         userId,
         eventId,
@@ -243,7 +210,7 @@ export class GuestService {
         plusOne: guestData.plusOne || false,
       };
 
-      const docRef = await addDoc(collection(db, COLLECTIONS.GUESTS), newGuest);
+
       // Generate RSVP token after creating the guest
       try {
         const { NewRSVPService } = await import('./newRSVPService');
@@ -253,7 +220,7 @@ export class GuestService {
         );
 
         // Update guest with the RSVP token
-        await updateDoc(docRef, {
+        await updateDoc(firebaseDoc(db, COLLECTIONS.GUESTS, docRef.id), {
           rsvpToken: rsvpToken.token,
         });
 
@@ -307,19 +274,7 @@ export class GuestService {
         }
       }
 
-      // Update event guest counts (reuse eventRef from validation above)
-      const eventDoc = await getDoc(eventRef);
-      const eventData = eventDoc.data() as FirebaseEvent | undefined;
-
-      if (eventData) {
-        const updates = {
-          guestCount: (eventData.guestCount || 0) + 1,
-          pendingCount: (eventData.pendingCount || 0) + 1,
-        };
-
-        await updateDoc(eventRef, updates);
-      }
-
+      const eventData = (await getDoc(eventRef)).data() as FirebaseEvent | undefined;
       return convertFirebaseGuestToGuest(
         { ...newGuest, id: docRef.id },
         eventData
@@ -355,52 +310,15 @@ export class GuestService {
       if (updateData.dietaryRestrictions !== undefined)
         updateFields.dietaryRestrictions = updateData.dietaryRestrictions;
       if (updateData.notes !== undefined) updateFields.notes = updateData.notes;
-      if (typeof updateData.plusOne === 'boolean')
-        updateFields.plusOne = updateData.plusOne;
-      if (updateData.plusOneDetails !== undefined)
-        updateFields.plusOneDetails = updateData.plusOneDetails;
-
-      // Jeśli zmienia się status, zaktualizuj liczniki wydarzenia
+      if (typeof updateData.plusOne === 'boolean' || updateData.plusOneDetails !== undefined) {
+        await eventCommand('changeParty', {
+          guestId, eventId: oldData.eventId,
+          kind: (updateData.plusOne ?? oldData.plusOne) ? 'individual_with_companion' : 'individual',
+          partner: updateData.plusOneDetails ?? oldData.plusOneDetails ?? null,
+        });
+      }
       if (updateData.status && updateData.status !== oldData.status) {
-        const eventRef = firebaseDoc(db, COLLECTIONS.EVENTS, oldData.eventId);
-        const eventDoc = await getDoc(eventRef);
-        const eventData = eventDoc.data() as FirebaseEvent | undefined;
-
-        if (eventData) {
-          const updates: Partial<FirebaseEvent> = {};
-
-          // Zmniejsz licznik starego statusu
-          if (oldData.status === 'accepted') {
-            updates.acceptedCount = Math.max(
-              0,
-              (eventData.acceptedCount || 0) - 1
-            );
-          } else if (oldData.status === 'declined') {
-            updates.declinedCount = Math.max(
-              0,
-              (eventData.declinedCount || 0) - 1
-            );
-          } else if (oldData.status === 'pending') {
-            updates.pendingCount = Math.max(
-              0,
-              (eventData.pendingCount || 0) - 1
-            );
-          }
-
-          // Zwiększ licznik nowego statusu
-          if (updateData.status === 'accepted') {
-            updates.acceptedCount = (eventData.acceptedCount || 0) + 1;
-          } else if (updateData.status === 'declined') {
-            updates.declinedCount = (eventData.declinedCount || 0) + 1;
-          } else if (updateData.status === 'pending') {
-            updates.pendingCount = (eventData.pendingCount || 0) + 1;
-          }
-
-          await updateDoc(eventRef, updates);
-        }
-        updateFields.status = updateData.status;
-        updateFields.respondedAt = Timestamp.now();
-
+        await EventGuestService.updateGuestStatus(oldData.eventId, guestId, updateData.status);
         // Track analytics for guest response
         try {
           await AnalyticsService.trackMetric(
@@ -455,34 +373,7 @@ export class GuestService {
         throw new Error('Gość nie istnieje');
       }
 
-      // Update event counts
-      const eventRef = firebaseDoc(db, COLLECTIONS.EVENTS, guestData.eventId);
-      const eventDoc = await getDoc(eventRef);
-      const eventData = eventDoc.data() as FirebaseEvent | undefined;
-
-      if (eventData) {
-        const updates: Partial<FirebaseEvent> = {
-          guestCount: Math.max(0, (eventData.guestCount || 0) - 1),
-        };
-
-        if (guestData.status === 'accepted') {
-          updates.acceptedCount = Math.max(
-            0,
-            (eventData.acceptedCount || 0) - 1
-          );
-        } else if (guestData.status === 'declined') {
-          updates.declinedCount = Math.max(
-            0,
-            (eventData.declinedCount || 0) - 1
-          );
-        } else if (guestData.status === 'pending') {
-          updates.pendingCount = Math.max(0, (eventData.pendingCount || 0) - 1);
-        }
-
-        await updateDoc(eventRef, updates);
-      }
-
-      await deleteDoc(guestRef);
+      await EventGuestService.removeGuestById(guestData.eventId, guestId);
     } catch (error: any) {
       throw new Error(`Błąd podczas usuwania gościa: ${error.message}`);
     }

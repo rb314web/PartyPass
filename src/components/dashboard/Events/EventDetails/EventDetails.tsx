@@ -285,21 +285,11 @@ const EventDetails: React.FC = () => {
   const handleDuplicateConfirm = async (duplicateData: DuplicateEventData) => {
     if (!event || !user) return;
 
-    try {
-      await EventService.duplicateEvent(event.id, user.id, {
-        title: duplicateData.title,
-        date: duplicateData.date,
-        includeGuests: duplicateData.includeGuests,
-        guestAction: duplicateData.guestAction
-      });
-
-      showToast('Wydarzenie zostało pomyślnie zduplikowane!', 'success');
-      setShowDuplicateModal(false);
-      
-      // Optionally redirect to the events list to see the new event
+    const result = await EventService.duplicateEvent(event.id, user.id, duplicateData);
+    if (result.warning) {
+      showToast(result.warning);
+    } else {
       navigate('/dashboard/events');
-    } catch (error: any) {
-      showToast(`Błąd podczas duplikowania wydarzenia: ${error.message}`);
     }
   };
 
@@ -389,49 +379,24 @@ const EventDetails: React.FC = () => {
     setShowRSVPLinkModal(true);
   };
 
-  // Znajdź osobę towarzyszącą dla głównego gościa
-  const findCompanionGuest = (mainGuest: EventGuest & { contact: Contact }) => {
-    if (!mainGuest.contactId) return null;
-    
-    // Szukaj gościa bez contactId dodanego w podobnym czasie
-    return eventGuests.find(guest => 
-      !guest.contactId && 
-      guest.id !== mainGuest.id &&
-      Math.abs(guest.invitedAt.getTime() - mainGuest.invitedAt.getTime()) < 5000 // 5 sekund różnicy
-    ) || null;
-  };
-
   const handleEditPlusOne = (eventGuest: EventGuest & { contact: Contact }) => {
-    if (!eventGuest.contactId) return; // Tylko dla głównych gości
-    
-    const companion = findCompanionGuest(eventGuest);
-    
-    if (companion) {
-      // Edytuj istniejącą osobę towarzyszącą
-      if (companion.contact.firstName || companion.contact.lastName) {
-        // Sprawdź czy to mąż/żona czy osoba towarzysząca
-        // Na podstawie danych w plusOneDetails lub domyślnie jako companion
-        // Dla uproszczenia, jeśli są dane, ustawiamy jako companion (można później dodać rozróżnienie)
-        setEditPlusOneType('companion');
-        setEditPlusOneDetails({
-          firstName: companion.contact.firstName || '',
-          lastName: companion.contact.lastName || '',
-          dietaryRestrictions: companion.contact.dietaryRestrictions || '',
-        });
-      } else {
-        // Osoba towarzysząca bez szczegółów - domyślnie companion
-        setEditPlusOneType('companion');
-        setEditPlusOneDetails({});
-      }
-    } else {
-      // Brak osoby towarzyszącej
-      setEditPlusOneType('none');
-      setEditPlusOneDetails({});
-    }
-    
-    // Użyj contactId z eventGuest, jeśli dostępne, w przeciwnym razie contact.id
-    const contactIdToUse = eventGuest.contactId || eventGuest.contact.id;
-    setEditingGuestId(contactIdToUse);
+    if (!eventGuest.contactId) return;
+
+    const partner = eventGuest.partyMembers?.[1] ?? eventGuest.plusOneDetails;
+    const couple = eventGuest.invitationKind === 'couple';
+    const hasCompanion =
+      partner ||
+      eventGuest.invitedSeatCount === 2 ||
+      eventGuest.invitationKind === 'individual_with_companion' ||
+      eventGuest.plusOneType === 'withDetails' ||
+      eventGuest.plusOneType === 'withoutDetails';
+    setEditPlusOneType(couple ? 'spouse' : hasCompanion ? 'companion' : 'none');
+    setEditPlusOneDetails(partner ? {
+      firstName: partner.firstName || '',
+      lastName: partner.lastName || '',
+      dietaryRestrictions: partner.dietaryRestrictions || '',
+    } : {});
+    setEditingGuestId(eventGuest.contactId);
   };
 
   const handleSavePlusOne = async () => {
@@ -468,7 +433,7 @@ const EventDetails: React.FC = () => {
       setEditPlusOneDetails({});
     } catch (error) {
       console.error('Błąd podczas aktualizacji informacji o osobie towarzyszącej:', error);
-      showToast('Wystąpił błąd podczas aktualizacji informacji');
+      showToast(error instanceof Error ? error.message : 'Wystąpił błąd podczas aktualizacji informacji');
     } finally {
       setIsUpdating(false);
     }

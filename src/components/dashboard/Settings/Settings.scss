@@ -1,17 +1,6 @@
 .settings {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: var(--space-3xl) var(--space-4xl);
   color: var(--dashboard-ink);
   --settings-gap: clamp(20px, 2vw, 32px);
-
-  @media (max-width: 768px) {
-    padding: var(--space-2xl) var(--space-xl);
-  }
-  @media (max-width: 480px) {
-    padding: var(--space-xl) var(--space-lg);
-  }
 
   &__header {
     margin-bottom: var(--settings-gap);
@@ -39,10 +28,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
     min-height: 48px;
     padding: 12px;
     font: inherit;
     text-align: left;
+    white-space: normal;
     background: transparent;
     border: 1px solid transparent;
     border-radius: 12px;
@@ -81,6 +72,8 @@
   }
   &__tab-content {
     display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
     gap: 4px;
   }
   &__tab-label {
@@ -140,8 +133,19 @@
     .profile-settings__section {
       margin-bottom: 0;
     }
+    .profile-settings__grid,
+    .appearance-settings__form-grid,
+    .security-settings__form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 1.25rem;
+
+      @media (max-width: 768px) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
     .profile-settings__grid {
-      gap: 1.25rem;
+      row-gap: 1.25rem;
       margin-bottom: 1.25rem;
     }
     .profile-settings__hint {
@@ -197,6 +201,7 @@
       }
       @media (max-width: 540px) {
         width: 100%;
+        white-space: normal;
       }
     }
     @media (max-width: 650px) {

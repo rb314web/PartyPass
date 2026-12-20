@@ -86,8 +86,10 @@ describe('PricingPlans', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /rocznie/i }));
 
-    expect(screen.getByText('24 PLN')).toBeInTheDocument();
-    expect(screen.getByText('83 PLN')).toBeInTheDocument();
+    expect(screen.getByText('≈ 24 PLN')).toBeInTheDocument();
+    expect(screen.getByText('≈ 83 PLN')).toBeInTheDocument();
+    expect(screen.getByText('290 PLN za rok')).toBeInTheDocument();
+    expect(screen.getByText('990 PLN za rok')).toBeInTheDocument();
   });
 
   it('scrolls to contact section for enterprise plan', () => {

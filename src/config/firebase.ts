@@ -1,6 +1,7 @@
 // config/firebase.ts
 import { initializeApp } from 'firebase/app';
 import {
+  connectAuthEmulator,
   initializeAuth,
   indexedDBLocalPersistence,
   browserLocalPersistence,
@@ -10,6 +11,9 @@ import type { Analytics } from 'firebase/analytics';
 import type { FirebaseStorage } from 'firebase/storage';
 import type { Functions } from 'firebase/functions';
 import { readEnv } from './env';
+import { isSensitivePath } from '../utils/analyticsPath';
+
+export const isRsvpDemo = import.meta.env.DEV && import.meta.env.MODE === 'rsvp-demo';
 
 const firebaseConfig = {
   apiKey: readEnv('FIREBASE_API_KEY'),
@@ -45,6 +49,7 @@ export const firebaseApp = app;
 export const auth = initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
 });
+if (isRsvpDemo) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
 
 // Firestore (`db`) jest w `config/firestore` — osobno, żeby SDK Firestore (~60 kB gzip)
 // nie trafiał do paczki startowej strony głównej. Kod startowy ładuje go dynamicznie.
@@ -59,8 +64,9 @@ export function getFirebaseStorage(): Promise<FirebaseStorage> {
   }
 
   if (!storageLoad) {
-    storageLoad = import('firebase/storage').then(({ getStorage }) => {
+    storageLoad = import('firebase/storage').then(({ getStorage, connectStorageEmulator }) => {
       storageInstance = getStorage(app);
+      if (isRsvpDemo) connectStorageEmulator(storageInstance, '127.0.0.1', 9199);
       return storageInstance;
     });
   }
@@ -76,7 +82,7 @@ let analyticsLoad: Promise<Analytics | null> | null = null;
 
 /** Firebase Analytics — tylko w przeglądarce, gdy measurementId jest ustawione. */
 export function getFirebaseAnalytics(): Promise<Analytics | null> {
-  if (typeof window === 'undefined' || !firebaseConfig.measurementId) {
+  if (typeof window === 'undefined' || !firebaseConfig.measurementId || isSensitivePath(window.location.pathname)) {
     return Promise.resolve(null);
   }
 
@@ -106,8 +112,9 @@ export function getFirebaseFunctions(): Promise<Functions> {
   }
 
   if (!functionsLoad) {
-    functionsLoad = import('firebase/functions').then(({ getFunctions }) => {
+    functionsLoad = import('firebase/functions').then(({ getFunctions, connectFunctionsEmulator }) => {
       functionsInstance = getFunctions(app);
+      if (isRsvpDemo) connectFunctionsEmulator(functionsInstance, '127.0.0.1', 5001);
       return functionsInstance;
     });
   }

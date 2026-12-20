@@ -7,11 +7,10 @@ import React, {
   useRef,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MapContainer, TileLayer, Marker } from 'react-leaflet';
+import { Marker } from 'react-leaflet';
 import { divIcon } from 'leaflet';
 import { MapPin, ExternalLink, Copy } from 'lucide-react';
-import 'leaflet/dist/leaflet.css';
-import '../../../../../styles/leaflet-overrides.css';
+import StreetMap from '../../../../common/StreetMap/StreetMap';
 import { formatRsvpLocationDisplay } from '../../../../../utils/rsvpEventHelpers';
 import './EventLocationMap.scss';
 
@@ -82,10 +81,6 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
 
     return () => observer.disconnect();
   }, [themeMode]);
-
-  const tileLayerUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  const tileLayerAttribution =
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
   const addressLines = useMemo(() => {
     if (!location) {
@@ -288,17 +283,17 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
       <section className={stateClassName}>
         <div className="event-location-map__container">
           <div className="event-location-map__placeholder">
-        <div className="event-location-map__state event-location-map__state--error">
+            <div className="event-location-map__state event-location-map__state--error">
               <MapPin size={32} />
-          <p>{t('map.error')}</p>
-          <button
-            type="button"
-            onClick={openInGoogleMaps}
-            className="event-location-map__state-btn"
-          >
-            <ExternalLink size={16} />
-            {t('map.openInGoogleMaps')}
-          </button>
+              <p>{t('map.error')}</p>
+              <button
+                type="button"
+                onClick={openInGoogleMaps}
+                className="event-location-map__state-btn"
+              >
+                <ExternalLink size={16} />
+                {t('map.openInGoogleMaps')}
+              </button>
             </div>
           </div>
         </div>
@@ -309,20 +304,18 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
   return (
     <section className={stateClassName}>
       <div className="event-location-map__container">
-        <MapContainer
+        <StreetMap
           center={[coordinates.lat, coordinates.lng]}
           zoom={DEFAULT_ZOOM}
           scrollWheelZoom={false}
           className="event-location-map__map"
-          key={`map-${isDarkMode ? 'dark' : 'light'}`}
         >
-          <TileLayer
-            key={isDarkMode ? 'dark' : 'light'}
-            url={tileLayerUrl}
-            attribution={tileLayerAttribution}
+          <Marker
+            icon={locationPin}
+            title={location}
+            position={[coordinates.lat, coordinates.lng]}
           />
-          <Marker icon={locationPin} title={location} position={[coordinates.lat, coordinates.lng]} />
-        </MapContainer>
+        </StreetMap>
 
         <div className="event-location-map__info">
           <div className="event-location-map__info-header">

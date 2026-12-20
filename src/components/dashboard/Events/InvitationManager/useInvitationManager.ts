@@ -1,6 +1,6 @@
 import { httpsCallable } from 'firebase/functions';
 import { getFirebaseFunctions } from '../../../../config/firebase';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NewRSVPService } from '../../../../services/firebase/newRSVPService';
 import { InvitationService } from '../../../../services/firebase/invitationService';
 import {
@@ -36,7 +36,9 @@ export function useInvitationManager(event: Event) {
   const [includeQr, setIncludeQr] = useState(true);
   const [previewToken, setPreviewToken] = useState<string | null>(null);
   const [phase, setPhase] = useState<SendPhase>('idle');
-  const [sendResult, setSendResult] = useState<InvitationSendResult | null>(null);
+  const [sendResult, setSendResult] = useState<InvitationSendResult | null>(
+    null
+  );
   const [sendError, setSendError] = useState<string | null>(null);
   const emailSetup = InvitationService.getEmailSetupStatus();
 
@@ -44,7 +46,9 @@ export function useInvitationManager(event: Event) {
     setLoading(true);
     setLoadError(null);
     try {
-      const generated = await NewRSVPService.generateInvitationsForEvent(event.id);
+      const generated = await NewRSVPService.generateInvitationsForEvent(
+        event.id
+      );
 
       let logs: Awaited<
         ReturnType<typeof InvitationService.getInvitationLogsForEvent>
@@ -153,74 +157,127 @@ export function useInvitationManager(event: Event) {
     win.print();
   };
 
-  const send = async () => {
-    if (selected.length === 0 || phase === 'sending') return;
+  const guestById = new Map(
+    invitations.map(guest => [guest.eventGuestId, guest])
+  );
+  const issues = (sendResult?.results ?? []).flatMap(item => {
+    const guest = guestById.get(item.eventGuestId);
+    if (!guest || item.status === 'sent') return [];
+    return [{ guest, item }];
+  });
+  const retryGuests = issues
+    .filter(({ item }) => item.status === 'failed' && item.retryable !== false)
+    .map(({ guest }) => guest);
 
-    setPhase('sending');
+  const clearFeedback = () => {
+    setPhase('idle');
     setSendResult(null);
     setSendError(null);
+  };
 
-    const delivery: InvitationDelivery = {
-      method,
-      recipients: selected.map(s => s.email),
-      subject,
-      message,
-      includeQR: includeQr,
-      kind,
+  const sending = useRef(false);
+  const send = async (batch: GuestInvitation[], retry = false) => {
+    if (!batch.length || sending.current) return;
+    sending.current = true;
+    setPhase('sending');
+    setSendError(null);
+    setSendResult(null);
+
+    const finish = (result: InvitationSendResult) => {
+      const current = new Map(
+        result.results.map(item => [item.eventGuestId, item])
+      );
+      const results =
+        retry && sendResult
+          ? sendResult.results.map(
+              item => current.get(item.eventGuestId) ?? item
+            )
+          : result.results;
+      const count = (status: 'sent' | 'failed' | 'skipped') =>
+        results.filter(item => item.status === status).length;
+      const failed = count('failed');
+      setSendResult({
+        results,
+        failed,
+        sent: count('sent'),
+        skipped: count('skipped'),
+      });
+      setPhase(failed ? 'error' : 'success');
+      setSelectedIds([]);
+      const now = new Date();
+      setInvitations(previous =>
+        previous.map(guest =>
+          current.get(guest.eventGuestId)?.status === 'sent'
+            ? { ...guest, lastInvitationSentAt: now }
+            : guest
+        )
+      );
     };
 
     try {
       if (method === 'email') {
-        const result = await NewRSVPService.sendEmailInvitations(
-          selected,
-          event,
-          delivery
+        const delivery: InvitationDelivery = {
+          method,
+          recipients: batch.map(guest => guest.email),
+          subject,
+          message,
+          includeQR: includeQr,
+          kind,
+        };
+        finish(
+          await NewRSVPService.sendEmailInvitations(batch, event, delivery)
         );
-        setSendResult(result);
-        setPhase(result.failed > 0 ? 'error' : 'success');
-        if (result.failed === 0) await reload();
       } else if (method === 'sms') {
-        const sendSms = httpsCallable<{
-          eventId: string;
-          kind: InvitationKind;
-          recipients: { eventGuestId: string; rsvpToken: string }[];
-        }, InvitationSendResult>(await getFirebaseFunctions(), 'sendSmsInvitations', {
+        const sendSms = httpsCallable<
+          {
+            eventId: string;
+            kind: InvitationKind;
+            recipients: { eventGuestId: string; rsvpToken: string }[];
+          },
+          InvitationSendResult
+        >(await getFirebaseFunctions(), 'sendSmsInvitations', {
           timeout: 550000,
         });
         const { data } = await sendSms({
           eventId: event.id,
           kind,
-          recipients: selected.map(({ eventGuestId, rsvpToken }) => ({
+          recipients: batch.map(({ eventGuestId, rsvpToken }) => ({
             eventGuestId,
             rsvpToken,
           })),
         });
-        setSendResult(data);
-        setPhase(data.failed ? 'error' : 'success');
+        finish(data);
       } else {
-        openPrint(selected);
+        openPrint(batch);
         setPhase('success');
       }
     } catch (err) {
-      const partial = (err as { sendResult?: InvitationSendResult }).sendResult;
-      if (partial) setSendResult(partial);
-      setSendError(
-        err instanceof Error ? err.message : 'Nie udało się wysłać zaproszeń'
-      );
-      setPhase('error');
+      const partial = (err as { sendResult?: InvitationSendResult } | null)
+        ?.sendResult;
+      if (partial) finish(partial);
+      else {
+        setSelectedIds([]);
+        setSendError(
+          err instanceof Error
+            ? err.message
+            : 'Nie udało się potwierdzić wysyłki.'
+        );
+        setPhase('error');
+      }
     } finally {
-      window.setTimeout(() => setPhase(current => current === 'sending' ? current : 'idle'), 4000);
+      sending.current = false;
     }
   };
 
   const canSend =
     selected.length > 0 &&
     phase !== 'sending' &&
-    (method !== 'email' || emailCount > 0) &&
+    (method !== 'email' ||
+      (emailCount > 0 && (emailSetup.configured || emailCount <= 100))) &&
     (method !== 'sms' || (phoneCount > 0 && selected.length <= 50));
 
   const previewGuest = previewToken
-    ? invitations.find(i => i.rsvpToken === previewToken) ?? null
+    ? (invitations.find(i => i.rsvpToken === previewToken) ?? null)
     : null;
 
   return {
@@ -232,7 +289,11 @@ export function useInvitationManager(event: Event) {
     setFilter,
     filterCounts,
     kind,
-    setKind,
+    setKind: (next: InvitationKind) => {
+      if (next === kind || sending.current) return;
+      clearFeedback();
+      setKind(next);
+    },
     selectedIds,
     toggleGuest,
     toggleAllVisible,
@@ -243,9 +304,7 @@ export function useInvitationManager(event: Event) {
     method,
     setMethod: (next: DeliveryMethod) => {
       if (next === method || phase === 'sending') return;
-      setSendError(null);
-      setSendResult(null);
-      setPhase('idle');
+      clearFeedback();
       setMethod(next);
     },
     subject,
@@ -258,7 +317,12 @@ export function useInvitationManager(event: Event) {
     sendResult,
     sendError,
     emailSetup,
-    send,
+    issues,
+    retryCount: retryGuests.length,
+    retryFailed: () => send(retryGuests, true),
+    send: () => {
+      if (canSend) return send(selected);
+    },
     canSend,
     previewToken,
     setPreviewToken,

@@ -28,16 +28,17 @@ PartyPass to aplikacja do organizacji wydarzeń: kreator wydarzeń, lista gości
 ## Szybki start
 
 ### Wymagania
-- Node.js 18+
+- Node.js 22, Java 21+ do testów emulatora
 - npm
-- Projekt Firebase (Auth, Firestore, Storage; opcjonalnie Functions)
+- Projekt Firebase (Auth, Firestore, Storage i Functions)
 
 ### Instalacja
 
 ```bash
 git clone <repo-url> partypass
 cd partypass
-npm install
+npm ci
+npm ci --prefix functions
 cp .env.example .env
 # Uzupełnij .env — patrz sekcja „Zmienne środowiskowe”
 npm start
@@ -116,15 +117,27 @@ Wymagane minimum:
 
 Opcjonalne:
 - `REACT_APP_EMAILJS_*` — zaproszenia i formularz kontaktowy
-- `REACT_APP_STRIPE_PUBLISHABLE_KEY` — płatności
+- `VITE_PAYMENTS_ENABLED=true` — pokazuje opcję zakupu po konfiguracji Autopay na serwerze (zobacz [wdrożenie](WDROZENIE_NAPRAW.md))
 - `REACT_APP_OPENWEATHER_API_KEY` — pogoda (fallback: Open-Meteo)
 
 ## Firebase
 
 1. Utwórz projekt w [Firebase Console](https://console.firebase.google.com/)
 2. Włącz Authentication (email + Google), Firestore, Storage
-3. Wdróż reguły: `firebase deploy --only firestore:rules`
-4. Functions (opcjonalnie): `cd functions && npm install && npm run build`
+3. Zbuduj backend poleceniem `npm --prefix functions run build`. Funkcje obsługują m.in. kontakty, tworzenie i kopiowanie wydarzeń, zmiany liczby miejsc oraz publiczne RSVP.
+4. Najpierw sprawdź wersję na projekcie testowym. Wdróż indeksy i Functions, następnie nowego klienta i reguły Firestore w jednym oknie wdrożeniowym. Starszy klient odczytuje dokument wydarzenia bezpośrednio i zapisuje wydarzenia z przeglądarki. Po zmianie reguł wymaga odświeżenia. [Instrukcja wdrożenia](WDROZENIE_NAPRAW.md)
+
+## Lokalny podgląd zaproszenia gościa
+
+Użyj Node.js 22 i Javy 21 lub nowszej dostępnej w `PATH`. Po instalacji zależności w obu katalogach uruchom w katalogu PartyPass poniższe polecenie.
+
+```sh
+npm run dev:rsvp
+```
+
+Otwórz [testowe zaproszenie](http://127.0.0.1:3001/rsvp/demo-zaproszenie?lang=pl). Możesz potwierdzić obecność, dodać osobę towarzyszącą, odświeżyć stronę i zmienić odpowiedź. Tryb używa projektu `demo-partypass` i lokalnych emulatorów Functions, Firestore, Auth oraz Storage. Wymaga wolnych portów 3001, 5001, 8080, 9099 i 9199. Przykładowy organizator ma wyłączone powiadomienia e-mail. Ctrl+C kończy sesję i usuwa dane przykładowe.
+
+Zwykłe `npm start` używa projektu z konfiguracji aplikacji. Polecenie `npm run check:rsvp` sprawdza w tym projekcie dostęp z przeglądarki, odczyt losowego identyfikatora oraz odrzucenie pustego żądania zapisu. Nie podawaj linku gościa. Jeśli `readInvitation` lub `processRSVPResponse` zwracają HTTP 404, sprawdź wdrożenie obu funkcji w regionie `us-central1`. Podgląd lokalny działa bez wdrażania tych funkcji do chmury. Prawdziwe zaproszenia pozostają w swoim projekcie.
 
 ## Testowanie
 
@@ -133,7 +146,24 @@ npm test
 npm test -- --coverage
 ```
 
-Obecnie testy obejmują głównie landing, komponenty wspólne, hooki auth/theme i utils RSVP. Rozszerzanie pokrycia — w toku.
+Testy Functions i reguł wykorzystują lokalny emulator. Wykonaj je po kompilacji backendu.
+
+```sh
+npm --prefix functions run build
+npx firebase emulators:exec --project demo-partypass --only firestore 'node --test functions/*.test.cjs'
+```
+
+Po zatrzymaniu podglądu uruchom `npm run test:rsvp`. Polecenie samo uruchamia i zatrzymuje lokalne emulatory. Przed pierwszym testem zainstaluj przeglądarkę poleceniem `npx playwright install chromium`.
+
+Testy w Chromium obejmują tworzenie wydarzenia i kontaktu, otwarcie linku przez gościa bez konta, odpowiedź z osobą towarzyszącą, wygaśnięcie zaproszenia, duplikowanie wydarzenia oraz usuwanie konta z plikami. Test usuwania sprawdza działanie funkcji po skasowaniu użytkownika w Auth. Emulator Storage korzysta z domyślnych reguł projektu demonstracyjnego. Uprawnienia do plików w docelowym projekcie wymagają osobnego sprawdzenia.
+
+W teście zakupu Playwright przechwytuje formularz przed wysłaniem do Autopay. Lokalne funkcje obsługują zamówienie i symulowane powiadomienia ITN z jednorazowym kluczem testowym. Test sprawdza powrót do aplikacji, zmianę planu i historię zamówień. Instrukcje dotyczące rzeczywistej bramki testowej znajdziesz w [planie wdrożenia](WDROZENIE_NAPRAW.md).
+
+Dla kompilacji bez konfiguracji produkcyjnej ustaw testowe identyfikatory tak jak w CI. Nie publikuj tej kompilacji.
+
+```sh
+REACT_APP_FIREBASE_API_KEY=demo-key REACT_APP_FIREBASE_PROJECT_ID=demo-partypass REACT_APP_FIREBASE_APP_ID=demo-partypass npm run test:e2e
+```
 
 ## CI/CD
 
@@ -142,10 +172,13 @@ Workflow: `.github/workflows/ci-cd.yml` — na push/PR do `main` i `develop`:
 - `tsc --noEmit`
 - `npm test`
 - `npm run build`
+- testy Chromium oraz Functions z emulatorem Firestore na Node 22
 
-Deploy staging/production — szkielety w workflow (do podpięcia Firebase Hosting / Vercel).
+Zadania testowe używają identyfikatorów demo. Zadania staging i production pobierają zmienne Firebase z odpowiadających im środowisk GitHub i pomijają budowanie bez FIREBASE_PROJECT_ID. Publikacja pozostaje szkieletem.
 
 ## Deployment
+
+Poniższe polecenia dotyczą wyłącznie hostingu. Zmiany backendu oraz reguł wprowadź zgodnie z [procedurą wdrożenia](WDROZENIE_NAPRAW.md).
 
 ```bash
 npm run build

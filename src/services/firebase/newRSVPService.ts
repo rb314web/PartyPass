@@ -36,6 +36,23 @@ import {
 
 import QRCode from 'qrcode';
 
+export type InvitationEvent = Pick<
+  Event,
+  | 'title'
+  | 'description'
+  | 'date'
+  | 'rsvpDeadline'
+  | 'location'
+  | 'latitude'
+  | 'longitude'
+  | 'dresscode'
+  | 'additionalInfo'
+  | 'organizerEmail'
+  | 'organizerPhone'
+  | 'allowPlusOne'
+  | 'requireRSVP'
+>;
+
 export class NewRSVPService {
   private static readonly RSVP_TOKENS_COLLECTION = 'rsvpTokens';
   private static readonly BASE_URL =
@@ -43,33 +60,27 @@ export class NewRSVPService {
     globalThis.location?.origin ||
     'http://localhost:3000';
 
-  /**
-   * Generuje unikalny token RSVP dla EventGuest
-   */
+  private static async getInvitationDeadline(eventId: string): Promise<Date> {
+    const event = (await getDoc(doc(db, COLLECTIONS.EVENTS, eventId))).data();
+    const date = parseFirestoreDate(event?.date);
+    if (!date || event?.status === 'cancelled')
+      throw new Error('Wydarzenie nie jest dostępne.');
+    const deadline = resolveRsvpDeadlineFromDates(
+      parseFirestoreDate(event?.rsvpDeadline),
+      date
+    );
+    return deadline < date ? deadline : date;
+  }
+
   static async generateRSVPToken(
     eventGuestId: string,
-    eventId: string
+    eventId: string,
+    deadline?: Date
   ): Promise<RSVPToken> {
     try {
+      const expiresAt = deadline ?? (await this.getInvitationDeadline(eventId));
       const token = this.generateUniqueToken();
       const now = new Date();
-
-      // Termin odpowiedzi: 1) rsvpDeadline ustawiony przez organizatora,
-      // 2) inaczej godzina rozpoczęcia wydarzenia. Fallback: 30 dni od teraz.
-      let expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      try {
-        const eventSnap = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
-        if (eventSnap.exists()) {
-          const data = eventSnap.data();
-          const deadline = parseFirestoreDate(data?.rsvpDeadline);
-          const eventDate = parseFirestoreDate(data?.date);
-          if (eventDate) {
-            expiresAt = resolveRsvpDeadlineFromDates(deadline, eventDate);
-          }
-        }
-      } catch {
-        // zachowaj fallback
-      }
 
       const rsvpTokenData = {
         eventGuestId,
@@ -104,6 +115,13 @@ export class NewRSVPService {
    */
   private static async readInvitation(token: string) {
     type Preview = {
+      event:
+        | (Omit<InvitationEvent, 'date' | 'rsvpDeadline'> & {
+            date: number;
+            rsvpDeadline: number | null;
+          })
+        | null;
+      eventPassed?: boolean;
       meta: {
         id: string;
         eventGuestId: string;
@@ -135,40 +153,32 @@ export class NewRSVPService {
       'readInvitation'
     );
     const { data } = await read({ token });
-    if (!data) return null;
+    if (data === null) return null;
+    // Niepełna odpowiedź starszej funkcji nie oznacza wygaśnięcia zaproszenia.
+    if (
+      !data?.meta ||
+      data.event === undefined ||
+      data.guest === undefined ||
+      (data.event === null) !== (data.guest === null)
+    ) {
+      throw new Error('Niepełna odpowiedź usługi RSVP.');
+    }
     const rsvpToken: RSVPToken = {
       ...data.meta,
       createdAt: new Date(data.meta.createdAt),
-      expiresAt: data.meta.expiresAt
-        ? new Date(data.meta.expiresAt)
-        : undefined,
+      expiresAt:
+        data.meta.expiresAt != null ? new Date(data.meta.expiresAt) : undefined,
     };
-    return { rsvpToken, guest: data.guest };
+    return {
+      rsvpToken,
+      guest: data.guest,
+      event: data.event,
+      eventPassed: data.eventPassed,
+    };
   }
 
   static async getRSVPToken(token: string): Promise<RSVPToken | null> {
     return (await this.readInvitation(token))?.rsvpToken ?? null;
-  }
-
-  /**
-   * Zwraca aktualny termin RSVP dla wydarzenia (autorytatywny, „na żywo").
-   * Priorytet: rsvpDeadline ustawiony przez organizatora, inaczej godzina rozpoczęcia wydarzenia.
-   * Dzięki temu zmiana terminu przez organizatora działa również dla już wygenerowanych linków.
-   */
-  private static async getEventDeadline(eventId: string): Promise<Date | null> {
-    try {
-      const snap = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
-      if (!snap.exists()) return null;
-      const data = snap.data();
-      const deadline = parseFirestoreDate(data?.rsvpDeadline);
-      const eventDate = parseFirestoreDate(data?.date);
-      if (eventDate) {
-        return resolveRsvpDeadlineFromDates(deadline, eventDate);
-      }
-      return null;
-    } catch {
-      return null;
-    }
   }
 
   /**
@@ -178,20 +188,9 @@ export class NewRSVPService {
     token: string
   ): Promise<{ valid: boolean; reason?: string }> {
     try {
-      const rsvpToken = await this.getRSVPToken(token);
-
-      if (!rsvpToken) {
-        return { valid: false, reason: 'Token nie istnieje' };
-      }
-
-      // Autorytatywny termin pochodzi z wydarzenia (uwzględnia zmiany organizatora).
-      // Gdy nie uda się go ustalić, opieramy się na terminie zapisanym w tokenie.
-      const deadline = await this.getEventDeadline(rsvpToken.eventId);
-      const deadlinePassed = deadline
-        ? deadline.getTime() < Date.now()
-        : !isRSVPTokenActive(rsvpToken);
-
-      if (deadlinePassed) {
+      const preview = await this.readInvitation(token);
+      if (!preview) return { valid: false, reason: 'Token nie istnieje' };
+      if (!preview.guest || !preview.event) {
         return {
           valid: false,
           reason: 'Termin na przesłanie odpowiedzi minął',
@@ -209,84 +208,52 @@ export class NewRSVPService {
    */
   static async getRSVPData(token: string): Promise<{
     eventGuest: (EventGuest & { contact: Contact }) | null;
-    event: Event;
+    event: InvitationEvent | null;
+    eventPassed?: boolean;
     rsvpToken: RSVPToken;
   } | null> {
-    try {
-      const preview = await this.readInvitation(token);
-      if (!preview) return null;
-      const { rsvpToken, guest } = preview;
-      // Pobierz dane Event
-      const eventRef = doc(db, COLLECTIONS.EVENTS, rsvpToken.eventId);
-      const eventDoc = await getDoc(eventRef);
-
-      if (!eventDoc.exists()) {
-        throw new Error('Wydarzenie nie istnieje');
-      }
-
-      const eventData = eventDoc.data();
-
-      const event: Event = {
-        id: eventDoc.id,
-        userId: eventData.userId,
-        title: eventData.title,
-        description: eventData.description || '',
-        date: eventData.date.toDate(),
-        rsvpDeadline: eventData.rsvpDeadline
-          ? eventData.rsvpDeadline.toDate()
-          : undefined,
-        location: eventData.location,
-        latitude: eventData.latitude,
-        longitude: eventData.longitude,
-        maxGuests: eventData.maxGuests || 0,
-        guestCount: eventData.guestCount || 0,
-        acceptedCount: eventData.acceptedCount || 0,
-        declinedCount: eventData.declinedCount || 0,
-        pendingCount: eventData.pendingCount || 0,
-        maybeCount: eventData.maybeCount || 0,
-        status: eventData.status,
-        dresscode: eventData.dresscode || '',
-        additionalInfo: eventData.additionalInfo || '',
-        organizerEmail: eventData.organizerEmail || '',
-        organizerPhone: eventData.organizerPhone || '',
-        allowPlusOne: Boolean(eventData.allowPlusOne),
-        createdAt: eventData.createdAt.toDate(),
-        updatedAt: eventData.updatedAt?.toDate(),
-      };
-
-      if (!guest) return { eventGuest: null, event, rsvpToken };
-      const createdAt = new Date(guest.createdAt ?? 0);
-      const contact: Contact = {
-        id: '',
-        userId: '',
-        firstName: guest.firstName,
-        lastName: guest.lastName,
-        email: guest.email,
-        phone: guest.phone,
-        dietaryRestrictions: guest.dietaryRestrictions,
-        createdAt,
-      };
-      const eventGuest = {
-        ...guest,
-        id: rsvpToken.eventGuestId,
-        eventId: rsvpToken.eventId,
-        contact,
-        createdAt,
-        invitedAt: new Date(guest.invitedAt ?? createdAt.getTime()),
-        respondedAt: guest.respondedAt
-          ? new Date(guest.respondedAt)
-          : undefined,
-        updatedAt: guest.updatedAt ? new Date(guest.updatedAt) : undefined,
-        rsvpToken: token,
-      };
-      return {
-        eventGuest: eventGuest as EventGuest & { contact: Contact },
-        event,
-        rsvpToken,
-      };
-    } catch (error: any) {
-      throw new Error(`Błąd podczas pobierania danych RSVP: ${error.message}`);
+    const preview = await this.readInvitation(token);
+    if (!preview) return null;
+    const { rsvpToken, guest, event: details, eventPassed } = preview;
+    if (!guest || !details) {
+      return { eventGuest: null, event: null, eventPassed, rsvpToken };
     }
+    const event: InvitationEvent = {
+      ...details,
+      date: new Date(details.date),
+      rsvpDeadline:
+        details.rsvpDeadline == null
+          ? undefined
+          : new Date(details.rsvpDeadline),
+    };
+
+    const createdAt = new Date(guest.createdAt ?? 0);
+    const contact: Contact = {
+      id: '',
+      userId: '',
+      firstName: guest.firstName,
+      lastName: guest.lastName,
+      email: guest.email,
+      phone: guest.phone,
+      dietaryRestrictions: guest.dietaryRestrictions,
+      createdAt,
+    };
+    const eventGuest = {
+      ...guest,
+      id: rsvpToken.eventGuestId,
+      eventId: rsvpToken.eventId,
+      contact,
+      createdAt,
+      invitedAt: new Date(guest.invitedAt ?? createdAt.getTime()),
+      respondedAt: guest.respondedAt ? new Date(guest.respondedAt) : undefined,
+      updatedAt: guest.updatedAt ? new Date(guest.updatedAt) : undefined,
+      rsvpToken: token,
+    };
+    return {
+      eventGuest: eventGuest as EventGuest & { contact: Contact },
+      event,
+      rsvpToken,
+    };
   }
 
   /**
@@ -404,19 +371,33 @@ export class NewRSVPService {
     eventId: string
   ): Promise<GuestInvitation[]> {
     try {
-      // Pobierz wszystkich gości wydarzenia przez EventGuestService
       const eventGuests = await EventGuestService.getEventGuests(eventId);
+      if (!eventGuests.length) return [];
+
+      // Odczytujemy termin i istniejące linki raz dla całej listy.
+      const [deadline, snapshot] = await Promise.all([
+        this.getInvitationDeadline(eventId),
+        getDocs(
+          query(
+            collection(db, this.RSVP_TOKENS_COLLECTION),
+            where('eventId', '==', eventId)
+          )
+        ),
+      ]);
+      const active = new Map<string, RSVPToken>();
+      for (const document of snapshot.docs) {
+        const token = this.mapTokenDocument(document);
+        const id = token.eventGuestId || token.guestId;
+        if (!id || !isRSVPTokenActive(token)) continue;
+        const previous = active.get(id);
+        if (!previous || token.createdAt > previous.createdAt)
+          active.set(id, token);
+      }
       const invitations: GuestInvitation[] = [];
-
       for (const eventGuest of eventGuests) {
-        let rsvpToken = await this.getActiveRSVPTokenForEventGuest(
-          eventGuest.id,
-          eventId
-        );
-
-        if (!rsvpToken) {
-          rsvpToken = await this.generateRSVPToken(eventGuest.id, eventId);
-        }
+        const rsvpToken =
+          active.get(eventGuest.id) ??
+          (await this.generateRSVPToken(eventGuest.id, eventId, deadline));
 
         const rsvpUrl = this.generateRSVPUrl(rsvpToken.token);
         const qrCode = await this.generateQRCode(rsvpToken.token);
@@ -442,7 +423,7 @@ export class NewRSVPService {
   }
 
   /**
-   * Najnowszy aktywny token RSVP dla gościa (nie wygasły, nie użyte)
+   * Najnowszy aktywny token RSVP dla jednego gościa, również po odpowiedzi.
    */
   private static async getActiveRSVPTokenForEventGuest(
     eventGuestId: string,

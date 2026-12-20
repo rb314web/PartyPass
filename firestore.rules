@@ -11,24 +11,6 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
     
-    // Sprawdzenie czy dokument jest tworzony z poprawnymi danymi
-    function hasValidEventData() {
-      let data = request.resource.data;
-      return data.userId == request.auth.uid
-        && data.title is string && data.title.size() > 0
-        && data.description is string
-        && data.date is timestamp
-        && data.location is string && data.location.size() > 0
-        && data.maxGuests is number && data.maxGuests > 0
-        && data.status in ['active', 'completed', 'cancelled']
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp
-        && data.guestCount is number
-        && data.acceptedCount is number
-        && data.pendingCount is number
-        && data.declinedCount is number;
-    }
-    
     // Sprawdzenie czy aktualizacja dokumentu jest poprawna
     function hasValidEventUpdate() {
       let data = request.resource.data;
@@ -49,24 +31,21 @@ service cloud.firestore {
 
     // Wydarzenia
     match /events/{eventId} {
-      // Pojedynczy odczyt — publiczny (strona RSVP dla gości bez konta)
-      allow get: if true;
-      allow list: if isAuthenticated() && isOwner(resource.data.userId);
-      allow create: if isAuthenticated() && hasValidEventData();
-      allow update: if isAuthenticated() && isOwner(resource.data.userId) && hasValidEventUpdate();
-      allow delete: if isAuthenticated() && isOwner(resource.data.userId);
+      // Gość otrzymuje wyłącznie widok zaproszenia z readInvitation.
+      allow read: if isAuthenticated() && isOwner(resource.data.userId);
+      // Tworzenie, kopiowanie, usuwanie i zmiana liczby miejsc przez eventCommand.
+      allow update: if isAuthenticated() && isOwner(resource.data.userId) && hasValidEventUpdate()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['guestCount'])
+        && request.resource.data.maxGuests >= resource.data.get('guestCount', 0);
     }
     
     // Goście
     match /guests/{guestId} {
       // Publiczne RSVP przechodzi przez readInvitation i processRSVPResponse.
       allow read: if isAuthenticated() && (resource.data.get('userId', '') == request.auth.uid || ownsEvent(resource.data.eventId));
-      allow create: if ownsEvent(request.resource.data.eventId)
-        && request.resource.data.userId == request.auth.uid
-        && !('contactId' in request.resource.data);
       allow update: if ownsEvent(resource.data.eventId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['contactId','userId','eventId']);
-      allow delete: if ownsEvent(resource.data.eventId);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+          ['contactId','userId','eventId','invitedSeatCount','partyMembers','invitationKind','plusOneType','plusOne','plusOneDetails']);
     }
 
     // Aktywności

@@ -37,88 +37,97 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
             {vm.filterCounts.pending} bez odpowiedzi
           </p>
 
-          <div className="inv-modal__segments" role="tablist" aria-label="Typ wiadomości">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={vm.kind === 'invitation'}
-            className={`inv-modal__segment${vm.kind === 'invitation' ? ' is-active' : ''}`}
-            onClick={() => vm.setKind('invitation')}
+          <div
+            className="inv-modal__segments"
+            role="tablist"
+            aria-label="Typ wiadomości"
           >
-            <Mail size={16} />
-            Zaproszenie
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={vm.kind === 'reminder'}
-            className={`inv-modal__segment${vm.kind === 'reminder' ? ' is-active' : ''}`}
-            onClick={() => vm.setKind('reminder')}
-          >
-            <Bell size={16} />
-            Przypomnienie
-          </button>
-        </div>
-
-        {vm.loading ? (
-          <div className="inv-modal__loading">
-            <LoadingSpinner
-              variant="full"
-              icon={<Mail />}
-              title="Przygotowanie zaproszeń"
-              subtitle="Generuję linki RSVP…"
-            />
-          </div>
-        ) : vm.loadError ? (
-          <div className="inv-modal__error">
-            <p>{vm.loadError}</p>
             <button
               type="button"
-              className="pp-btn pp-btn--outline"
-              onClick={vm.reload}
+              role="tab"
+              disabled={vm.phase === 'sending'}
+              aria-selected={vm.kind === 'invitation'}
+              className={`inv-modal__segment${vm.kind === 'invitation' ? ' is-active' : ''}`}
+              onClick={() => vm.setKind('invitation')}
             >
-              Spróbuj ponownie
+              <Mail size={16} />
+              Zaproszenie
+            </button>
+            <button
+              type="button"
+              role="tab"
+              disabled={vm.phase === 'sending'}
+              aria-selected={vm.kind === 'reminder'}
+              className={`inv-modal__segment${vm.kind === 'reminder' ? ' is-active' : ''}`}
+              onClick={() => vm.setKind('reminder')}
+            >
+              <Bell size={16} />
+              Przypomnienie
             </button>
           </div>
-        ) : (
-          <div className="inv-modal__layout">
-            <GuestListPanel
-              visible={vm.visible}
-              selectedIds={vm.selectedIds}
-              totalCount={vm.invitations.length}
-              filter={vm.filter}
-              filterCounts={vm.filterCounts}
-              allVisibleSelected={vm.allVisibleSelected}
-              onFilterChange={vm.setFilter}
-              onToggleGuest={vm.toggleGuest}
-              onToggleAllVisible={vm.toggleAllVisible}
-              onPreview={vm.setPreviewToken}
-              onCopy={vm.copyLink}
-              onDownloadQr={vm.downloadQr}
-            />
-            <DeliveryPanel
-              method={vm.method}
-              onMethodChange={vm.setMethod}
-              subject={vm.subject}
-              onSubjectChange={vm.setSubject}
-              message={vm.message}
-              onMessageChange={vm.setMessage}
-              includeQr={vm.includeQr}
-              onIncludeQrChange={vm.setIncludeQr}
-              phase={vm.phase}
-              sendResult={vm.sendResult}
-              sendError={vm.sendError}
-              emailConfigured={vm.emailSetup.configured}
-              emailSetupMessage={vm.emailSetup.message}
-              canSend={vm.canSend}
-              isReminder={vm.kind === 'reminder'}
-              selectedCount={vm.selected.length}
-              emailCount={vm.emailCount}
-              phoneCount={vm.phoneCount}
-              onSend={vm.send}
-            />
-          </div>
-        )}
+
+          {vm.loading ? (
+            <div className="inv-modal__loading">
+              <LoadingSpinner
+                variant="full"
+                icon={<Mail />}
+                title="Przygotowanie zaproszeń"
+                subtitle="Generuję linki RSVP…"
+              />
+            </div>
+          ) : vm.loadError ? (
+            <div className="inv-modal__error">
+              <p>{vm.loadError}</p>
+              <button
+                type="button"
+                className="pp-btn pp-btn--outline"
+                onClick={vm.reload}
+              >
+                Spróbuj ponownie
+              </button>
+            </div>
+          ) : (
+            <div className="inv-modal__layout">
+              <GuestListPanel
+                sending={vm.phase === 'sending'}
+                visible={vm.visible}
+                selectedIds={vm.selectedIds}
+                totalCount={vm.invitations.length}
+                filter={vm.filter}
+                filterCounts={vm.filterCounts}
+                allVisibleSelected={vm.allVisibleSelected}
+                onFilterChange={vm.setFilter}
+                onToggleGuest={vm.toggleGuest}
+                onToggleAllVisible={vm.toggleAllVisible}
+                onPreview={vm.setPreviewToken}
+                onCopy={vm.copyLink}
+                onDownloadQr={vm.downloadQr}
+              />
+              <DeliveryPanel
+                method={vm.method}
+                onMethodChange={vm.setMethod}
+                subject={vm.subject}
+                onSubjectChange={vm.setSubject}
+                message={vm.message}
+                onMessageChange={vm.setMessage}
+                includeQr={vm.includeQr}
+                onIncludeQrChange={vm.setIncludeQr}
+                phase={vm.phase}
+                sendResult={vm.sendResult}
+                sendError={vm.sendError}
+                issues={vm.issues}
+                retryCount={vm.retryCount}
+                onRetry={vm.retryFailed}
+                emailConfigured={vm.emailSetup.configured}
+                canSend={vm.canSend}
+                isReminder={vm.kind === 'reminder'}
+                selectedCount={vm.selected.length}
+                emailCount={vm.emailCount}
+                phoneCount={vm.phoneCount}
+                onSend={vm.send}
+              />
+            </div>
+          )}
         </div>
       </Modal>
 

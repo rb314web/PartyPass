@@ -29,6 +29,8 @@
   }
 
   &__title {
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: clamp(1.75rem, 3vw, 2.25rem);
     font-weight: 700;
@@ -65,4 +67,9 @@
       }
     }
   }
+}
+
+@media (width < 300px) {
+  .page-header__title-row .page-header__title {font-size: 21px;}
+  .page-header__title-row .page-header__icon {display: none;}
 }

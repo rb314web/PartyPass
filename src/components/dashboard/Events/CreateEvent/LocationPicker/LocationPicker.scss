@@ -187,6 +187,11 @@
   &__hints {
     margin-top: 1rem;
     padding: 1rem 1.125rem;
+
+    @media (max-width: 300px) {
+      padding: 0.625rem;
+      overflow-wrap: anywhere;
+    }
     background: var(--bg-tertiary);
     border: 1px solid var(--border-primary);
     border-left: 3px solid var(--color-primary);

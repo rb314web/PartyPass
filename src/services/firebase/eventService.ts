@@ -13,6 +13,7 @@ import {
   limit,
   startAfter,
   onSnapshot,
+  deleteField,
   writeBatch,
   Timestamp,
   QueryDocumentSnapshot,
@@ -25,12 +26,11 @@ import {
   COLLECTIONS,
   CreateEventData as BaseCreateEventData,
 } from '../../types/firebase';
-import { Event, Activity, Guest } from '../../types';
+import { Event, Activity } from '../../types';
 import { AnalyticsService } from './analyticsService';
 import { notificationService } from '../notificationService';
 import SearchService from '../searchService';
-import { EventGuestService } from './eventGuestService';
-import { PlanLimitExceededError, canCreateEvent, getPlanLimits, PlanType } from './planLimitsService';
+import { eventCommand, refreshDashboard } from './eventCommand';
 
 export type EventStatus = 'active' | 'completed' | 'cancelled';
 
@@ -92,78 +92,67 @@ export interface EventChartData {
   date: Date;
 }
 
+// Sprzątanie konta musi odnaleźć również starsze okładki po usunięciu wydarzenia.
+async function uploadEventImage(userId: string, image: File) {
+  const [{ ref, uploadBytes, getDownloadURL }, storage] = await Promise.all([
+    import('firebase/storage'),
+    getFirebaseStorage(),
+  ]);
+  const file = ref(storage, `events/${userId}/${crypto.randomUUID()}_${image.name}`);
+  await uploadBytes(file, image);
+  return getDownloadURL(file);
+}
+
+export function summarizeEvents(events: Event[], now = new Date()): EventStats {
+  const active = events.filter(event => event.status === 'active');
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const recent = events.filter(event => event.createdAt >= monthStart);
+  const places = (items: Event[]) =>
+    items.reduce((sum, event) => sum + (event.guestCount || 0), 0);
+  const acceptedGuests = active.reduce(
+    (sum, event) => sum + (event.acceptedCount || 0),
+    0
+  );
+  const declinedGuests = active.reduce(
+    (sum, event) => sum + (event.declinedCount || 0),
+    0
+  );
+  const invited = places(active);
+  return {
+    totalEvents: events.length,
+    activeEvents: active.length,
+    completedEvents: events.filter(event => event.status === 'completed')
+      .length,
+    cancelledEvents: events.filter(event => event.status === 'cancelled')
+      .length,
+    // Limit konta obejmuje wszystkie miejsca. Odpowiedzi dotyczą wydarzeń aktywnych.
+    totalGuests: places(events),
+    acceptedGuests,
+    declinedGuests,
+    pendingGuests: active.reduce(
+      (sum, event) => sum + (event.pendingCount || 0),
+      0
+    ),
+    responseRate: invited
+      ? Math.round(((acceptedGuests + declinedGuests) * 100) / invited)
+      : 0,
+    eventsThisMonth: recent.length,
+    guestsThisMonth: places(recent),
+    upcomingEvents: active.filter(event => event.date > now).length,
+  };
+}
+
 export class EventService {
   // Get event by ID
   static async getEventById(
     eventId: string,
     userId?: string
   ): Promise<Event | null> {
-    try {
-      console.log(
-        'Próba pobrania wydarzenia:',
-        eventId,
-        'dla użytkownika:',
-        userId
-      );
-      console.log('Firebase Auth currentUser:', auth.currentUser?.uid);
-      const eventDoc = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
-
-      if (!eventDoc.exists()) {
-        console.log('Wydarzenie nie istnieje:', eventId);
-        return null;
-      }
-
-      const eventData = eventDoc.data() as FirebaseEvent;
-      console.log('Dane wydarzenia:', {
-        eventId,
-        userId: eventData.userId,
-        requestUserId: userId,
-      });
-
-      // Sprawdź uprawnienia użytkownika
-      if (userId && eventData.userId !== userId) {
-        console.warn(
-          'Brak dostępu do wydarzenia:',
-          eventId,
-          'właściciel:',
-          eventData.userId,
-          'żądający:',
-          userId
-        );
-        return null;
-      }
-
-      // Pobierz gości wydarzenia
-      console.log('Pobieranie gości dla wydarzenia:', eventId);
-      const guestsQuery = query(
-        collection(db, COLLECTIONS.GUESTS),
-        where('eventId', '==', eventId)
-        // Tymczasowo usunięte orderBy ze względu na potencjalne problemy z indeksem
-        // orderBy('createdAt', 'desc')
-      );
-
-      console.log('Wykonywanie zapytania o gości...');
-      const guestsSnapshot = await getDocs(guestsQuery);
-      console.log('Otrzymano gości:', guestsSnapshot.docs.length);
-      const guests = guestsSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        invitedAt: doc.data().invitedAt?.toDate(),
-        respondedAt: doc.data().respondedAt?.toDate(),
-        createdAt: doc.data().createdAt?.toDate(),
-        updatedAt: doc.data().updatedAt?.toDate(),
-      })) as Guest[];
-
-      // Konwertuj wydarzenie i dodaj gości
-      const event = this.convertFirebaseEventToEvent(eventId, eventData);
-      event.guests = guests;
-
-      return event;
-    } catch (error: any) {
-      console.error('Pełny błąd Firebase:', error);
-      console.error('Auth state:', auth.currentUser);
-      throw new Error(`Błąd podczas pobierania wydarzenia: ${error.message}`);
-    }
+    const snapshot = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
+    if (!snapshot.exists()) return null;
+    const data = snapshot.data() as FirebaseEvent;
+    if (userId && data.userId !== userId) return null;
+    return this.convertFirebaseEventToEvent(eventId, data);
   }
 
   // Create new event
@@ -172,97 +161,30 @@ export class EventService {
     eventData: CreateEventData
   ): Promise<Event> {
     try {
-      // Sprawdź limity na podstawie planu użytkownika
-      const userDoc = await getDoc(doc(db, COLLECTIONS.USERS, userId));
-      const userPlanType = (userDoc.data()?.planType || 'starter') as PlanType;
-      const organizerEmail =
-        (userDoc.data()?.email as string | undefined)?.trim() ||
-        auth.currentUser?.email?.trim() ||
-        '';
-      const organizerPhone =
-        (userDoc.data()?.phoneNumber as string | undefined)?.trim() || '';
-      
-      // Pobierz ilość istniejących zdarzeń użytkownika (wydajna metoda count)
-      const eventsQuery = query(
-        collection(db, COLLECTIONS.EVENTS),
-        where('userId', '==', userId)
-      );
-      const eventsSnapshot = await getCountFromServer(eventsQuery);
-      const eventCount = eventsSnapshot.data().count;
-      
-      // Sprawdź czy może tworzyć nowe wydarzenie
-      if (!canCreateEvent(eventCount, userPlanType)) {
-        throw new PlanLimitExceededError('events', userPlanType,
-          getPlanLimits(userPlanType).events,
-          eventCount
-        );
-      }
+      const imageUrl = eventData.image
+        ? await uploadEventImage(userId, eventData.image)
+        : undefined;
 
-      let imageUrl: string | undefined;
-
-      // Upload image if provided
-      if (eventData.image) {
-        const [{ ref, uploadBytes, getDownloadURL }, storage] = await Promise.all([
-          import('firebase/storage'),
-          getFirebaseStorage(),
-        ]);
-        const imageRef = ref(
-          storage,
-          `events/${userId}/${Date.now()}_${eventData.image.name}`
-        );
-        await uploadBytes(imageRef, eventData.image);
-        imageUrl = await getDownloadURL(imageRef);
-      }
-
-      // Create event document
-      const eventDoc: Omit<FirebaseEvent, 'id'> = {
+      const docRef = await eventCommand('create', {
         userId,
         title: eventData.title,
         description: eventData.description,
-        date: Timestamp.fromDate(eventData.date),
+        date: eventData.date.getTime(),
+        rsvpDeadline: eventData.rsvpDeadline?.getTime() ?? null,
         location: eventData.location,
+        latitude: eventData.latitude ?? null,
+        longitude: eventData.longitude ?? null,
         maxGuests: eventData.maxGuests,
-        status: 'active',
-        createdAt: Timestamp.now(),
-        updatedAt: Timestamp.now(),
         category: eventData.category || 'other',
-        tags: eventData.tags || [],
-        isPublic: eventData.isPublic ?? false,
-        settings: eventData.settings || {
-          allowGuestInvites: false,
-          requireApproval: false,
-          sendReminders: true,
-          reminderDays: [1, 7],
-        },
-        guestCount: eventData.guestCount || 0,
-        acceptedCount: eventData.acceptedCount || 0,
-        declinedCount: eventData.declinedCount || 0,
-        pendingCount: eventData.pendingCount || 0,
-        maybeCount: 0,
-        dresscode: eventData.dresscode,
-        additionalInfo: eventData.additionalInfo,
-      };
-
-      if (eventData.coverPattern) eventDoc.coverPattern = eventData.coverPattern;
-
-      // Dodaj imageUrl tylko jeśli został wygenerowany
-      if (imageUrl) {
-        eventDoc.imageUrl = imageUrl;
-      }
-
-      // Termin RSVP (opcjonalny) — zapisz tylko gdy podano
-      if (eventData.rsvpDeadline) {
-        eventDoc.rsvpDeadline = Timestamp.fromDate(eventData.rsvpDeadline);
-      }
-
-      if (organizerEmail) {
-        eventDoc.organizerEmail = organizerEmail;
-      }
-      if (organizerPhone) {
-        eventDoc.organizerPhone = organizerPhone;
-      }
-
-      const docRef = await addDoc(collection(db, COLLECTIONS.EVENTS), eventDoc);
+        tags: eventData.tags ?? [],
+        allowPlusOne: eventData.allowPlusOne ?? false,
+        requireRSVP: eventData.requireRSVP ?? true,
+        settings: eventData.settings ?? null,
+        coverPattern: eventData.coverPattern ?? null,
+        dresscode: eventData.dresscode ?? '',
+        additionalInfo: eventData.additionalInfo ?? '',
+        imageUrl: imageUrl ?? null,
+      });
 
       // Track analytics for event creation
       try {
@@ -275,7 +197,7 @@ export class EventService {
             maxGuests: eventData.maxGuests,
             hasImage: !!imageUrl,
             location: eventData.location,
-            isPublic: eventData.isPublic ?? false,
+            isPublic: false,
           },
           docRef.id
         );
@@ -291,6 +213,7 @@ export class EventService {
         await EventService.createActivityWithNotification(
           {
             type: 'event_created',
+            eventTitle: eventData.title,
             message: `Utworzono wydarzenie "${eventData.title}"`,
             eventId: docRef.id,
           },
@@ -303,15 +226,11 @@ export class EventService {
         );
       }
 
-      const newEvent = this.convertFirebaseEventToEvent(docRef.id, {
-        ...eventDoc,
-        id: docRef.id,
-      });
-
-      // Clear search cache after creating event
       SearchService.clearCache();
-
-      return newEvent;
+      const created = await this.getEventById(docRef.id, userId);
+      if (!created)
+        throw new Error('Nie udało się odczytać zapisanego wydarzenia.');
+      return created;
     } catch (error: any) {
       throw new Error(`Błąd podczas tworzenia wydarzenia: ${error.message}`);
     }
@@ -327,10 +246,12 @@ export class EventService {
       const updateFields: Partial<FirebaseEvent> = {
         updatedAt: Timestamp.now(),
       };
-      if (updateData.coverSource) updateFields.coverSource = updateData.coverSource;
-      if (updateData.coverPattern) updateFields.coverPattern = updateData.coverPattern;
+      if (updateData.coverSource)
+        updateFields.coverSource = updateData.coverSource;
+      if (updateData.coverPattern)
+        updateFields.coverPattern = updateData.coverPattern;
       if (updateData.title) updateFields.title = updateData.title;
-      if (updateData.description)
+      if (updateData.description !== undefined)
         updateFields.description = updateData.description;
       if (updateData.date)
         updateFields.date = Timestamp.fromDate(updateData.date);
@@ -342,9 +263,16 @@ export class EventService {
       if (updateData.maxGuests) updateFields.maxGuests = updateData.maxGuests;
       if (updateData.category) updateFields.category = updateData.category;
       if (updateData.tags) updateFields.tags = updateData.tags;
-      if (updateData.isPublic !== undefined)
-        updateFields.isPublic = updateData.isPublic;
-      if (updateData.settings) updateFields.settings = updateData.settings;
+      if (updateData.isPrivate !== undefined) updateFields.isPublic = false;
+      if (updateData.allowPlusOne !== undefined)
+        updateFields.allowPlusOne = updateData.allowPlusOne;
+      if (updateData.requireRSVP !== undefined)
+        updateFields.requireRSVP = updateData.requireRSVP;
+      if (updateData.settings)
+        updateFields.settings = {
+          ...updateData.settings,
+          sendReminders: false,
+        };
       if (updateData.status) updateFields.status = updateData.status;
       if (updateData.dresscode !== undefined)
         updateFields.dresscode = updateData.dresscode;
@@ -361,8 +289,12 @@ export class EventService {
           updateFields.organizerEmail = auth.currentUser.email.trim();
         }
         if (!existing.organizerPhone?.trim()) {
-          const userDoc = await getDoc(doc(db, COLLECTIONS.USERS, existing.userId));
-          const phone = (userDoc.data()?.phoneNumber as string | undefined)?.trim();
+          const userDoc = await getDoc(
+            doc(db, COLLECTIONS.USERS, existing.userId)
+          );
+          const phone = (
+            userDoc.data()?.phoneNumber as string | undefined
+          )?.trim();
           if (phone) {
             updateFields.organizerPhone = phone;
           }
@@ -371,25 +303,27 @@ export class EventService {
 
       // Handle image upload
       if (updateData.image) {
-        const [{ ref, uploadBytes, getDownloadURL }, storage] = await Promise.all([
-          import('firebase/storage'),
-          getFirebaseStorage(),
-        ]);
-        const imageRef = ref(
-          storage,
-          `events/${eventId}/${Date.now()}_${updateData.image.name}`
-        );
-        await uploadBytes(imageRef, updateData.image);
-        const imageUrl = await getDownloadURL(imageRef);
-        updateFields.imageUrl = imageUrl;
+        const owner = existingSnap.data()?.userId;
+        if (!owner || owner !== auth.currentUser?.uid)
+          throw new Error('Brak dostępu do wydarzenia.');
+        updateFields.imageUrl = await uploadEventImage(owner, updateData.image);
         updateFields.coverSource = 'photo';
       }
-      await updateDoc(eventRef, updateFields);
+      const coordinates =
+        Number.isFinite(updateData.latitude) &&
+        Number.isFinite(updateData.longitude)
+          ? { latitude: updateData.latitude!, longitude: updateData.longitude! }
+          : updateData.location !== undefined &&
+              updateData.location !== existingSnap.data()?.location
+            ? { latitude: deleteField(), longitude: deleteField() }
+            : {};
+      await updateDoc(eventRef, { ...updateFields, ...coordinates });
+      refreshDashboard();
 
       // Track analytics for event update
       try {
         await AnalyticsService.trackMetric(
-          updateFields.userId || '',
+          existingSnap.data()?.userId || '',
           'event_updated',
           1,
           {
@@ -405,29 +339,19 @@ export class EventService {
         console.warn('Failed to track event update analytics:', analyticsError);
       }
 
-      // Create activity for event update
-      try {
-        const eventDoc = await getDoc(eventRef);
-        const eventData = eventDoc.data() as FirebaseEvent;
-
-        await EventService.createActivityWithNotification(
-          {
-            type: 'event_updated',
-            message: `Zaktualizowano wydarzenie "${eventData.title}"`,
-            eventId: eventId,
-          },
-          eventData.userId
-        );
-      } catch (activityError) {
-        console.warn(
-          'Failed to create activity for event update:',
-          activityError
-        );
-      }
-
-      // Get updated event
       const updatedDoc = await getDoc(eventRef);
       const eventData = updatedDoc.data() as FirebaseEvent;
+      await EventService.createActivityWithNotification(
+        {
+          type: updateData.status === 'cancelled' ? 'event_cancelled' : 'event_updated',
+          eventTitle: eventData.title,
+          message: updateData.status === 'cancelled'
+            ? `Anulowano wydarzenie "${eventData.title}"`
+            : `Zaktualizowano wydarzenie "${eventData.title}"`,
+          eventId,
+        },
+        eventData.userId
+      );
 
       const updatedEvent = this.convertFirebaseEventToEvent(eventId, eventData);
 
@@ -450,7 +374,7 @@ export class EventService {
       }
 
       const eventData = eventDoc.data() as FirebaseEvent;
-      const batch = writeBatch(db);
+      await eventCommand('delete', { eventId });
 
       // 1. Usuń obrazy z Firebase Storage
       if (eventData.imageUrl) {
@@ -466,57 +390,6 @@ export class EventService {
           // Kontynuuj usuwanie nawet jeśli obraz nie może zostać usunięty
         }
       }
-
-      // 2. Usuń gości
-      const guestsQuery = query(
-        collection(db, COLLECTIONS.GUESTS),
-        where('eventId', '==', eventId)
-      );
-      const guestsSnapshot = await getDocs(guestsQuery);
-      guestsSnapshot.forEach(guestDoc => {
-        batch.delete(guestDoc.ref);
-      });
-
-      // 3. Usuń powiązane aktywności
-      const activitiesQuery = query(
-        collection(db, COLLECTIONS.ACTIVITIES),
-        where('eventId', '==', eventId),
-        where('userId', '==', eventData.userId) // Filtruj tylko aktywności użytkownika
-      );
-      const activitiesSnapshot = await getDocs(activitiesQuery);
-      activitiesSnapshot.forEach(activityDoc => {
-        batch.delete(activityDoc.ref);
-      });
-
-      // 4. Dodaj nową aktywność o usunięciu wydarzenia
-      const activityRef = doc(collection(db, COLLECTIONS.ACTIVITIES));
-      batch.set(activityRef, {
-        type: 'event_deleted',
-        userId: eventData.userId,
-        eventId,
-        message: `Wydarzenie "${eventData.title}" zostało usunięte`,
-        timestamp: Timestamp.now(),
-        metadata: {
-          eventTitle: eventData.title,
-          guestCount: eventData.guestCount,
-          eventDate: eventData.date,
-        },
-      });
-
-      // 5. Usuń powiadomienia związane z wydarzeniem
-      const notificationsQuery = query(
-        collection(db, COLLECTIONS.NOTIFICATIONS),
-        where('eventId', '==', eventId),
-        where('userId', '==', eventData.userId) // Filtruj tylko powiadomienia użytkownika
-      );
-      const notificationsSnapshot = await getDocs(notificationsQuery);
-      notificationsSnapshot.forEach(notificationDoc => {
-        batch.delete(notificationDoc.ref);
-      });
-
-      // 6. Usuń samo wydarzenie
-      batch.delete(doc(db, COLLECTIONS.EVENTS, eventId)); // Wykonaj wszystkie operacje w batchu
-      await batch.commit();
 
       // Track analytics for event deletion
       try {
@@ -571,119 +444,52 @@ export class EventService {
       includeGuests: boolean;
       guestAction: 'copy' | 'invite' | 'none';
     }
-  ): Promise<Event> {
+  ): Promise<{ id: string; warning?: string }> {
+    const { id, seats } = await eventCommand('duplicate', {
+      eventId,
+      userId,
+      title: duplicateData.title,
+      date: duplicateData.date.getTime(),
+      includeGuests: duplicateData.includeGuests,
+    });
+    SearchService.clearCache();
+    if (
+      !seats ||
+      !duplicateData.includeGuests ||
+      duplicateData.guestAction !== 'invite'
+    ) {
+      return { id };
+    }
+
+    // Kopia już istnieje. Błąd dostawy nie może spowodować ponownego kopiowania.
     try {
-      // Get original event
-      const originalEvent = await this.getEventById(eventId, userId);
-      if (!originalEvent) {
-        throw new Error('Oryginalne wydarzenie nie zostało znalezione');
+      const copy = await this.getEventById(id, userId);
+      if (!copy) throw new Error('Brak kopii');
+      const { NewRSVPService } = await import('./newRSVPService');
+      const invitations = await NewRSVPService.generateInvitationsForEvent(id);
+      let sent = 0;
+      for (let i = 0; i < invitations.length; i += 100) {
+        const batch = invitations.slice(i, i + 100);
+        const result = await NewRSVPService.sendEmailInvitations(batch, copy, {
+          method: 'email',
+          kind: 'invitation',
+          recipients: batch.map(guest => guest.eventGuestId),
+        });
+        sent += result.sent;
       }
-
-      // Create duplicate event data
-      const duplicateEventData: Omit<FirebaseEvent, 'id'> = {
-        userId,
-        title: duplicateData.title,
-        ...(originalEvent.coverPattern && { coverPattern: originalEvent.coverPattern }),
-        description: originalEvent.description,
-        date: Timestamp.fromDate(duplicateData.date),
-        location: originalEvent.location,
-        maxGuests: originalEvent.maxGuests,
-        status: 'active',
-        createdAt: Timestamp.now(),
-        updatedAt: Timestamp.now(),
-        category: 'other',
-        tags: [],
-        isPublic: false,
-        settings: {
-          allowGuestInvites: false,
-          requireApproval: false,
-          sendReminders: true,
-          reminderDays: [1, 7],
-        },
-        guestCount: 0,
-        acceptedCount: 0,
-        declinedCount: 0,
-        pendingCount: 0,
-        maybeCount: 0,
-        dresscode: originalEvent.dresscode || '',
-        additionalInfo: originalEvent.additionalInfo || '',
+      if (!invitations.length || sent !== invitations.length) {
+        return {
+          id,
+          warning: `Kopia powstała. Wysłano ${sent} z ${invitations.length} zaproszeń. Sprawdź listę gości.`,
+        };
+      }
+      return { id };
+    } catch {
+      return {
+        id,
+        warning:
+          'Kopia powstała. Sprawdź historię wysyłki przed ponowieniem zaproszeń.',
       };
-
-      // Create the duplicate event
-      const docRef = await addDoc(
-        collection(db, COLLECTIONS.EVENTS),
-        duplicateEventData
-      );
-      const newEventId = docRef.id;
-
-      // Handle guests if requested
-      if (
-        duplicateData.includeGuests &&
-        originalEvent.guests &&
-        originalEvent.guests.length > 0
-      ) {
-        const batch = writeBatch(db);
-        let guestCount = 0;
-
-        for (const originalGuest of originalEvent.guests) {
-          const guestData = {
-            userId,
-            eventId: newEventId,
-            email: originalGuest.email,
-            firstName: originalGuest.firstName,
-            lastName: originalGuest.lastName,
-            status:
-              duplicateData.guestAction === 'invite' ? 'pending' : 'pending',
-            invitedAt: Timestamp.now(),
-            createdAt: Timestamp.now(),
-            phone: originalGuest.phone || '',
-            dietaryRestrictions: originalGuest.dietaryRestrictions || '',
-            plusOne: originalGuest.plusOne || false,
-            notes: originalGuest.notes || '',
-            eventName: duplicateData.title,
-            eventDate: Timestamp.fromDate(duplicateData.date),
-            rsvpToken: Math.random().toString(36).substring(2, 15),
-          };
-
-          const guestRef = doc(collection(db, COLLECTIONS.GUESTS));
-          batch.set(guestRef, guestData);
-          guestCount++;
-        }
-
-        // Update event with guest count
-        batch.update(docRef, {
-          guestCount,
-          pendingCount: guestCount,
-        });
-
-        await batch.commit();
-
-        // Create activity for duplication
-        await addDoc(collection(db, COLLECTIONS.ACTIVITIES), {
-          type: 'event_duplicated',
-          userId,
-          eventId: newEventId,
-          message: `Wydarzenie "${duplicateData.title}" zostało zduplikowane z "${originalEvent.title}"`,
-          timestamp: Timestamp.now(),
-          metadata: {
-            originalEventId: eventId,
-            originalEventTitle: originalEvent.title,
-            newEventTitle: duplicateData.title,
-            guestsCopied: guestCount,
-            guestAction: duplicateData.guestAction,
-          },
-        });
-      }
-
-      // Get the created event
-      const createdEvent = await this.getEventById(newEventId, userId);
-      if (!createdEvent) {
-        throw new Error('Nie udało się pobrać zduplikowanego wydarzenia');
-      }
-
-      return createdEvent;
-    } catch (error: any) {
-      throw new Error(`Błąd podczas duplikowania wydarzenia: ${error.message}`);
     }
   }
 
@@ -709,7 +515,6 @@ export class EventService {
     hasMore: boolean;
   }> {
     try {
-      
       let q = query(
         collection(db, COLLECTIONS.EVENTS),
         where('userId', '==', userId),
@@ -746,7 +551,6 @@ export class EventService {
         events.push(this.convertFirebaseEventToEvent(doc.id, eventData));
       });
 
-
       // Apply search filter in memory if needed
       let filteredEvents = events;
       if (filters.search) {
@@ -762,7 +566,6 @@ export class EventService {
       const lastVisible = querySnapshot.docs[querySnapshot.docs.length - 1];
       const hasMore = querySnapshot.docs.length === pageSize;
 
-
       return {
         events: filteredEvents,
         lastDoc: lastVisible || null,
@@ -771,232 +574,77 @@ export class EventService {
     } catch (error: any) {
       throw new Error(`Błąd podczas pobierania wydarzeń: ${error.message}`);
     }
-  }   // Get event statistics
-  static async getEventStats(userId: string): Promise<EventStats> {
-    try {
-      const eventsQuery = query(
-        collection(db, COLLECTIONS.EVENTS),
-        where('userId', '==', userId)
-      );
-      const eventsSnapshot = await getDocs(eventsQuery);
-
-      // If no events, return empty stats
-      if (eventsSnapshot.size === 0) {
-        return {
-          totalEvents: 0,
-          activeEvents: 0,
-          completedEvents: 0,
-          cancelledEvents: 0,
-          totalGuests: 0,
-          acceptedGuests: 0,
-          pendingGuests: 0,
-          declinedGuests: 0,
-          responseRate: 0,
-          eventsThisMonth: 0,
-          guestsThisMonth: 0,
-          upcomingEvents: 0,
-        };
-      }
-
-      const events: FirebaseEvent[] = [];
-      eventsSnapshot.forEach(doc => {
-        const eventData = { id: doc.id, ...doc.data() } as FirebaseEvent;
-        events.push(eventData);
-      });
-
-      const now = new Date();
-      const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-      const rsvpRelevantEvents = events.filter(
-        event => event.status === 'active' || event.status === 'draft'
-      );
-      const rsvpCountsByEvent = await EventGuestService.getRsvpCountsForEvents(
-        rsvpRelevantEvents.map(event => event.id)
-      );
-
-      let rsvpGuestTotal = 0;
-      let rsvpAccepted = 0;
-      let rsvpPending = 0;
-      let rsvpDeclined = 0;
-
-      rsvpRelevantEvents.forEach(event => {
-        const counts = rsvpCountsByEvent.get(event.id);
-        if (!counts) return;
-        rsvpGuestTotal += counts.guestCount;
-        rsvpAccepted += counts.acceptedCount;
-        rsvpPending += counts.pendingCount;
-        rsvpDeclined += counts.declinedCount;
-      });
-
-      const stats: EventStats = {
-        totalEvents: events.length,
-        activeEvents: events.filter(
-          e => e.status === 'active' || e.status === 'draft'
-        ).length,
-        completedEvents: events.filter(e => e.status === 'completed').length,
-        cancelledEvents: events.filter(e => e.status === 'cancelled').length,
-        totalGuests: rsvpGuestTotal,
-        acceptedGuests: rsvpAccepted,
-        pendingGuests: rsvpPending,
-        declinedGuests: rsvpDeclined,
-        responseRate: 0,
-        eventsThisMonth: events.filter(
-          event => event.createdAt && event.createdAt.toDate() >= thisMonth
-        ).length,
-        guestsThisMonth: events
-          .filter(
-            event => event.createdAt && event.createdAt.toDate() >= thisMonth
-          )
-          .reduce((acc, event) => acc + (event.guestCount || 0), 0),
-        upcomingEvents: events.filter(
-          event =>
-            event.status === 'active' && event.date && event.date.toDate() > now
-        ).length,
-      };
-
-
-      // Calculate response rate
-      if (stats.totalGuests > 0) {
-        stats.responseRate = Math.round(
-          ((stats.acceptedGuests + stats.declinedGuests) / stats.totalGuests) *
-            100
-        );
-      }
-
-      return stats;
-    } catch (error: any) {
-      console.error('getEventStats: Błąd podczas pobierania statystyk:', error);
-
-      // W przypadku błędu, zwróć przykładowe dane
-      const fallbackStats: EventStats = {
-        totalEvents: 3,
-        activeEvents: 1,
-        completedEvents: 1,
-        cancelledEvents: 0,
-        totalGuests: 25,
-        acceptedGuests: 18,
-        pendingGuests: 5,
-        declinedGuests: 2,
-        responseRate: 80,
-        eventsThisMonth: 2,
-        guestsThisMonth: 15,
-        upcomingEvents: 1,
-      };
-
-      return fallbackStats;
-    }
   }
 
-  // Get chart data for last 6 months
+  // Kalendarz, mapa, najbliższy termin i statystyki korzystają z tych samych liczników.
+  static async getDashboardEvents(userId: string): Promise<Event[]> {
+    const snapshot = await getDocs(
+      query(collection(db, COLLECTIONS.EVENTS), where('userId', '==', userId))
+    );
+    return snapshot.docs.map(item =>
+      this.convertFirebaseEventToEvent(item.id, item.data() as FirebaseEvent)
+    );
+  }
+
+  static async getEventStats(userId: string): Promise<EventStats> {
+    return summarizeEvents(await this.getDashboardEvents(userId));
+  }
+
   static async getEventChartData(userId: string): Promise<EventChartData[]> {
-    try {
-
-      const now = new Date();
-      const sixMonthsAgo = new Date();
-      sixMonthsAgo.setMonth(now.getMonth() - 5); // Get last 6 months including current
-      sixMonthsAgo.setDate(1); // Start from first day of the month
-      sixMonthsAgo.setHours(0, 0, 0, 0);
-
-      console.log('Chart data query range:', sixMonthsAgo, 'to', now);
-      console.log('Querying for userId:', userId);
-
-      // First try to get all user events, then filter by date
-      const eventsQuery = query(
-        collection(db, COLLECTIONS.EVENTS),
-        where('userId', '==', userId)
-      );
-
-      const eventsSnapshot = await getDocs(eventsQuery);
-
-      console.log('Found events:', eventsSnapshot.size);
-
-      // Initialize chart data for last 6 months
-      const chartData: EventChartData[] = [];
-      for (let i = 0; i < 6; i++) {
-        const date = new Date();
-        date.setMonth(now.getMonth() - (5 - i));
-        date.setDate(1);
-        date.setHours(0, 0, 0, 0);
-
-        chartData.push({
-          month: date.toLocaleDateString('pl-PL', { month: 'short' }),
-          events: 0,
-          guests: 0,
-          date: new Date(date),
-        });
+    const now = new Date();
+    const chart = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+      return {
+        month: date.toLocaleDateString('pl-PL', { month: 'short' }),
+        events: 0,
+        guests: 0,
+        date,
+      };
+    });
+    for (const event of await this.getDashboardEvents(userId)) {
+      const index =
+        (event.createdAt.getFullYear() - now.getFullYear()) * 12 +
+        event.createdAt.getMonth() -
+        now.getMonth() +
+        5;
+      if (chart[index]) {
+        chart[index].events++;
+        chart[index].guests += event.guestCount;
       }
-
-      // Process events and aggregate by month
-      eventsSnapshot.forEach(doc => {
-        const event = doc.data() as FirebaseEvent;
-        const eventDate = event.createdAt.toDate();
-
-        // Skip events outside of our 6 month range
-        if (eventDate < sixMonthsAgo) {
-          console.log('Skipping event outside range:', event.title, eventDate);
-          return;
-        }
-
-        const eventMonth = new Date(
-          eventDate.getFullYear(),
-          eventDate.getMonth(),
-          1
-        );
-
-        console.log(
-          'Processing event:',
-          event.title,
-          'created at:',
-          eventDate,
-          'guests:',
-          event.guestCount
-        );
-
-        // Find matching month in chart data
-        const chartEntry = chartData.find(
-          entry => entry.date.getTime() === eventMonth.getTime()
-        );
-
-        if (chartEntry) {
-          chartEntry.events += 1;
-          chartEntry.guests += event.guestCount || 0;
-          console.log(
-            'Added to month:',
-            chartEntry.month,
-            'total events:',
-            chartEntry.events,
-            'total guests:',
-            chartEntry.guests
-          );
-        } else {
-          console.log('No matching month found for:', eventMonth);
-        }
-      });
-
-      console.log('Final chart data:', chartData);
-      return chartData;
-    } catch (error) {
-      console.error('Error getting chart data:', error);
-
-      // Return mock data on error
-      const now = new Date();
-      const mockData: EventChartData[] = [];
-
-      for (let i = 0; i < 6; i++) {
-        const date = new Date();
-        date.setMonth(now.getMonth() - (5 - i));
-        date.setDate(1);
-
-        mockData.push({
-          month: date.toLocaleDateString('pl-PL', { month: 'short' }),
-          events: Math.floor(Math.random() * 8) + 1,
-          guests: Math.floor(Math.random() * 50) + 10,
-          date: new Date(date),
-        });
-      }
-
-      return mockData;
     }
+    return chart;
+  }
+
+  static subscribeToActivities(
+    userId: string,
+    start: Date,
+    end: Date,
+    onChange: (rows: Activity[], cached: boolean) => void,
+    onError: () => void
+  ): () => void {
+    const history = query(
+      collection(db, COLLECTIONS.ACTIVITIES),
+      where('userId', '==', userId),
+      where('timestamp', '>=', Timestamp.fromDate(start)),
+      where('timestamp', '<', Timestamp.fromDate(end)),
+      orderBy('timestamp', 'desc')
+    );
+    return onSnapshot(
+      history,
+      { includeMetadataChanges: true },
+      snapshot => {
+        const rows = snapshot.docs.map(item => {
+          const data = item.data({ serverTimestamps: 'estimate' });
+          return {
+            ...data,
+            id: item.id,
+            timestamp: data.timestamp.toDate(),
+          } as Activity;
+        });
+        onChange(rows, snapshot.metadata.fromCache);
+      },
+      onError
+    );
   }
 
   // Get recent activities
@@ -1004,26 +652,21 @@ export class EventService {
     userId: string,
     limitCount: number = 10
   ): Promise<Activity[]> {
-    try {
-      const q = query(
-        collection(db, COLLECTIONS.ACTIVITIES),
-        where('userId', '==', userId),
-        orderBy('timestamp', 'desc'),
-        limit(limitCount)
-      );
+    const q = query(
+      collection(db, COLLECTIONS.ACTIVITIES),
+      where('userId', '==', userId),
+      orderBy('timestamp', 'desc'),
+      limit(limitCount)
+    );
 
-      const snapshot = await getDocs(q);
-      const activities = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        timestamp: doc.data().timestamp?.toDate() || new Date(),
-      })) as Activity[];
+    const snapshot = await getDocs(q);
+    const activities = snapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+      timestamp: doc.data().timestamp?.toDate() || new Date(),
+    })) as Activity[];
 
-      return activities;
-    } catch (error: any) {
-      console.error('Error fetching activities:', error);
-      return []; // Return empty array on error
-    }
+    return activities;
   }
 
   // Real-time events listener
@@ -1127,6 +770,13 @@ export class EventService {
         ? firebaseEvent.rsvpDeadline.toDate()
         : undefined,
       location: firebaseEvent.location,
+      latitude: firebaseEvent.latitude,
+      longitude: firebaseEvent.longitude,
+      tags: firebaseEvent.tags ?? [],
+      isPrivate: firebaseEvent.isPublic !== true,
+      allowPlusOne: firebaseEvent.allowPlusOne === true,
+      requireRSVP: firebaseEvent.requireRSVP !== false,
+      sendReminders: firebaseEvent.settings?.sendReminders === true,
       maxGuests: firebaseEvent.maxGuests,
       status: normalizeEventStatus(firebaseEvent.status),
       createdAt: firebaseEvent.createdAt.toDate(),
@@ -1148,6 +798,7 @@ export class EventService {
     activityData: {
       type: Activity['type'];
       message: string;
+      eventTitle?: string;
       eventId?: string;
       contactId?: string;
       eventGuestId?: string;
@@ -1211,5 +862,6 @@ export class EventService {
     });
 
     await batch.commit();
+    refreshDashboard();
   }
 }

@@ -35,6 +35,10 @@
   "scripts": {
     "start": "vite",
     "dev": "vite",
+    "dev:rsvp": "npm --prefix functions run build && firebase emulators:exec --project demo-partypass --only auth,firestore,functions,storage \"npm run rsvp:serve\"",
+    "check:rsvp": "node scripts/check-rsvp.mjs",
+    "rsvp:serve": "node functions/rsvp-local.cjs && vite --mode rsvp-demo --host 127.0.0.1 --port 3001 --strictPort",
+    "test:rsvp": "npm --prefix functions run build && firebase emulators:exec --project demo-partypass --only auth,firestore,functions,storage \"playwright test --config=playwright.rsvp.config.ts\"",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

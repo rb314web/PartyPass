@@ -4,19 +4,9 @@
 .event-details {
   min-height: 100vh;
   width: 100%;
-  margin: 0 auto;
-  max-width: 1600px;
-  padding: var(--space-xl, 1.25rem) var(--space-2xl, 1.5rem);
+  padding: var(--dashboard-page-padding);
   background: var(--bg-secondary, #f8f9fb);
   color: var(--text-primary, #111827);
-
-  @media (max-width: 768px) {
-    padding: var(--space-lg, 1rem) var(--space-lg, 1rem);
-  }
-
-  @media (max-width: 480px) {
-    padding: var(--space-md, 0.875rem) var(--space-md, 0.875rem);
-  }
 
   &__loading,
   &__error {

@@ -1,5 +1,8 @@
 {
   "nav": {
+    "mobile": "Nawigacja mobilna",
+    "start": "Start",
+    "more": "Więcej",
     "dashboard": "Dashboard",
     "search": "Wyszukaj",
     "events": "Wydarzenia",
@@ -296,9 +299,9 @@
       "billingMonthly": "Miesięcznie",
       "billingYearly": "Rocznie",
       "yearlySave": "Oszczędzasz {{percent}}%",
-      "yearlyEquivalent": "≈ {{price}} PLN/miesiąc, rozliczane rocznie",
+      "yearlyEquivalent": "{{price}} PLN za rok",
       "notIncluded": "Ograniczenia:",
-      "footnote": "Możesz zmienić lub anulować plan w dowolnym momencie. Bez ukrytych opłat.",
+      "footnote": "Płatność jednorazowa za miesiąc lub rok. Po tym okresie konto wraca do planu Starter.",
       "cta": {
         "starter": "Rozpocznij za darmo",
         "pro": "Wybierz Pro",
@@ -362,7 +365,7 @@
         },
         "changePlan": {
           "question": "Czy mogę zmienić plan później?",
-          "answer": "Tak — plan możesz zmienić lub anulować w dowolnym momencie z ustawień konta. Bez ukrytych opłat i długoterminowych zobowiązań."
+          "answer": "W planie Starter możesz kupić Pro lub Enterprise. Po zakończeniu opłaconego okresu możesz wybrać kolejny plan. W trakcie tego okresu zmiana planu jest niedostępna."
         },
         "rsvpLink": {
           "question": "Jak działa link RSVP?",
@@ -608,9 +611,10 @@
       "changeResponse": "Zmień odpowiedź"
     },
     "errors": {
-      "missingToken": "Brak tokenu w linku",
-      "tokenNotFound": "Nie znaleziono danych dla tego tokenu",
-      "loadFailed": "Nie udało się załadować danych",
+      "missingToken": "Link jest niepełny. Otwórz pełny adres z zaproszenia.",
+      "tokenNotFound": "Sprawdź, czy link jest kompletny, lub poproś organizatora o nowe zaproszenie.",
+      "loadFailed": "Nie udało się otworzyć zaproszenia. Spróbuj ponownie za chwilę. Jeśli problem wróci, skontaktuj się z organizatorem.",
+      "retry": "Spróbuj ponownie",
       "submitFailed": "Nie udało się wysłać odpowiedzi",
       "genericTitle": "Ups! Coś poszło nie tak"
     },
@@ -637,6 +641,8 @@
     },
     "form": {
       "willYouAttend": "Czy będziesz?",
+      "responseRequired": "Organizator prosi o potwierdzenie lub odmowę udziału.",
+      "responseOptional": "Odpowiedź jest opcjonalna.",
       "responseSavedHint": "Twoja odpowiedź została zapisana — możesz ją zmienić do {{deadline}}.",
       "plusOne": "Przyjdę z osobą towarzyszącą (+1)",
       "partyWhoCouple": "Kto z Was przyjdzie?",
@@ -763,6 +769,15 @@
     }
   },
   "map": {
+    "period": "Okres na mapie",
+    "upcoming": "Wszystkie nadchodzące",
+    "week": "Najbliższe 7 dni",
+    "month": "Najbliższe 30 dni",
+    "tilesUnavailable": "Mapa jest chwilowo niedostępna.",
+    "retry": "Wczytaj mapę ponownie",
+    "noLocations": "Brak wydarzeń z lokalizacją",
+    "noEventsInPeriod": "W tym okresie nie ma wydarzeń z lokalizacją. Wybierz dłuższy okres.",
+    "locations": "Lokalizacje wydarzeń",
     "loading": "Ładowanie mapy...",
     "error": "Nie udało się wyświetlić mapy dla tej lokalizacji.",
     "openInGoogleMaps": "Otwórz w Google Maps",
@@ -774,6 +789,8 @@
     "navigateAria": "Otwórz w Google Maps"
   },
   "dashboardHome": {
+    "loadError": "Nie udało się pobrać danych panelu.",
+    "retry": "Spróbuj ponownie",
     "lede": "RSVP, goście i terminy — wszystko pod ręką.",
     "quickActionsLabel": "Szybkie akcje",
     "spotlightLabel": "Najbliższe wydarzenie",
@@ -871,6 +888,10 @@
     "calendarPrevMonth": "Poprzedni miesiąc",
     "calendarNextMonth": "Następny miesiąc",
     "calendarToday": "Dzisiaj",
+    "calendarEvents_one": "{{count}} wydarzenie",
+    "calendarEvents_few": "{{count}} wydarzenia",
+    "calendarEvents_many": "{{count}} wydarzeń",
+    "calendarEvents_other": "{{count}} wydarzenia",
     "calendarUpcoming": "Nadchodzące wydarzenia",
     "calendarNoUpcoming": "Brak nadchodzących wydarzeń",
     "quickNewEvent": "Nowe wydarzenie",

@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { readEnv } from '../config/env';
 import { hasAnalyticsConsent } from '../services/cookieConsent';
+import { isSensitivePath } from '../utils/analyticsPath';
 
 declare global {
   interface Window {
@@ -20,6 +21,7 @@ let analyticsInitialized = false;
 export const getGaTrackingId = () => GA_TRACKING_ID;
 
 export const initAnalytics = () => {
+  if (isSensitivePath(window.location.pathname)) return;
   if (analyticsInitialized || !GA_TRACKING_ID || GA_TRACKING_ID === 'GA_MEASUREMENT_ID') {
     return;
   }
@@ -38,7 +40,7 @@ export const initAnalytics = () => {
   gtag('js', new Date());
   gtag('config', GA_TRACKING_ID, {
     page_title: document.title,
-    page_location: window.location.href,
+    page_location: window.location.origin + window.location.pathname,
     send_page_view: false,
   });
 
@@ -47,14 +49,15 @@ export const initAnalytics = () => {
 
 // Track page views
 export const trackPageView = (pagePath: string, pageTitle?: string) => {
-  if (!hasAnalyticsConsent() || !window.gtag) {
+  if (!hasAnalyticsConsent() || !window.gtag || isSensitivePath(pagePath) ||
+      isSensitivePath(window.location.pathname)) {
     return;
   }
 
   window.gtag('event', 'page_view', {
-    page_path: pagePath,
+    page_path: pagePath.split(/[?#]/)[0],
     page_title: pageTitle || document.title,
-    page_location: window.location.href,
+    page_location: window.location.origin + window.location.pathname,
   });
 };
 
@@ -62,6 +65,7 @@ export const trackEvent = (
   eventName: string,
   parameters: Record<string, string | number | boolean> = {}
 ) => {
+  if (isSensitivePath(window.location.pathname)) return;
   if (!hasAnalyticsConsent()) {
     if (process.env.NODE_ENV === 'development') {
       console.debug('[Analytics]', eventName, parameters);

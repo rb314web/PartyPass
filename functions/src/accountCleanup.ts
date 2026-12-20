@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
 
 async function clearMatches(query: admin.firestore.Query) {
@@ -55,7 +56,7 @@ export async function removeAccountData(uid: string, removeFiles = clearFiles) {
     await clearMatches(owned(name));
   // Zachowaj historię rozliczeń bez powiązania z usuniętym kontem.
   for (const payment of (await owned('payments').get()).docs)
-    await payment.ref.update({ userId: admin.firestore.FieldValue.delete() });
+    await payment.ref.update({ userId: FieldValue.delete() });
   const batch = db.batch();
   for (const name of ['contactWrites', 'userSettings', 'users'])
     batch.delete(db.collection(name).doc(uid));

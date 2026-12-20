@@ -1,97 +1,53 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { formatDistanceToNow } from 'date-fns';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
-import { Calendar, AlertCircle, CheckCircle } from 'lucide-react';
-import { useNotifications } from '../../../hooks/useNotifications';
+import { Bell, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, Inbox } from 'lucide-react';
+import type { useNotifications } from '../../../hooks/useNotifications';
 
-interface ActivitiesNotificationsPanelProps {
-  onHide: () => void;
+interface Props {
+  notices: ReturnType<typeof useNotifications>;
+  limit: number;
+  more: () => void;
 }
 
-const ActivitiesNotificationsPanel: React.FC<
-  ActivitiesNotificationsPanelProps
-> = ({ onHide }) => {
-  const navigate = useNavigate();
-  const { notifications, markAsRead, markAllAsRead } = useNotifications(20);
-
-  if (notifications.length === 0) {
-    return null;
-  }
-
-  const handleNotificationClick = async (notification: {
-    id: string;
-    actionUrl?: string;
-  }) => {
-    await markAsRead(notification.id);
-
-    if (notification.actionUrl) {
-      navigate(notification.actionUrl);
-    }
+export default function ActivitiesNotificationsPanel({notices,limit,more}:Props) {
+  const {notifications,markAsRead,markAllAsRead,loading,loadFailed,actionFailed,retry}=notices;
+  const [unread,setUnread]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const current=notifications.slice(0,limit);
+  const rows=unread ? current.filter(row=>!row.read) : current;
+  const markAll=async()=>{
+    setSaving(true);
+    try {await markAllAsRead();} finally {setSaving(false);}
   };
-
-  return (
-    <div className="activities__notifications">
-      <div className="activities__notifications-header">
-        <h2>Powiadomienia</h2>
-        <div className="activities__notifications-actions">
-          <button
-            onClick={markAllAsRead}
-            className="activities__mark-all-read"
-            type="button"
-          >
-            Oznacz wszystkie jako przeczytane
-          </button>
-          <button
-            onClick={onHide}
-            className="activities__hide-notifications"
-            type="button"
-          >
-            Ukryj
-          </button>
-        </div>
-      </div>
-
-      <div className="activities__notifications-list">
-        {notifications.slice(0, 5).map(notification => (
-          <div
-            key={notification.id}
-            className={`activities__notification ${!notification.read ? 'activities__notification--unread' : ''}`}
-            onClick={() => handleNotificationClick(notification)}
-            style={{
-              cursor: notification.actionUrl ? 'pointer' : 'default',
-            }}
-          >
-            <div
-              className={`activities__notification-icon activities__notification-icon--${notification.priority}`}
-            >
-              {notification.type === 'activity' && <CheckCircle size={20} />}
-              {notification.type === 'system' && <AlertCircle size={20} />}
-              {notification.type === 'reminder' && <Calendar size={20} />}
-              {notification.type === 'warning' && <AlertCircle size={20} />}
-            </div>
-            <div className="activities__notification-content">
-              <div className="activities__notification-title">
-                {notification.title}
-              </div>
-              <div className="activities__notification-message">
-                {notification.message}
-              </div>
-              <div className="activities__notification-time">
-                {formatDistanceToNow(notification.timestamp, {
-                  addSuffix: true,
-                  locale: pl,
-                })}
-              </div>
-            </div>
-            {!notification.read && (
-              <div className="activities__notification-badge"></div>
-            )}
-          </div>
-        ))}
-      </div>
+  return <section className="activities__feed activities__notices" aria-label="Powiadomienia">
+    <div className="activities__tabs">
+      <button type="button" aria-pressed={!unread} onClick={()=>setUnread(false)}>Wszystkie</button>
+      <button type="button" aria-pressed={unread} onClick={()=>setUnread(true)}>Nieprzeczytane</button>
+      <button type="button" className="activities__mark" onClick={markAll} disabled={saving||!current.some(n=>!n.read)}>
+        <CheckCheck size={18}/>Oznacz wszystkie jako przeczytane
+      </button>
     </div>
-  );
-};
-
-export default ActivitiesNotificationsPanel;
+    {loadFailed&&<div role="alert" className="activities__error">Nie udało się pobrać powiadomień.<button type="button" onClick={retry}>Spróbuj ponownie</button></div>}
+    {actionFailed&&<div role="alert" className="activities__error">Nie udało się zapisać zmiany. Spróbuj ponownie.</div>}
+    {rows.map(item=>{
+      const Icon=item.type==='reminder'?CalendarDays:item.type==='warning'?CircleAlert:Bell;
+      const body=<><span className="activities__portrait"><Icon size={18}/></span>
+        <span className="activities__copy">
+          <strong>{item.title}</strong><span>{item.message}</span>
+          <time dateTime={item.timestamp.toISOString()}>{format(item.timestamp,'d MMMM yyyy · HH:mm',{locale:pl})}</time>
+        </span></>;
+      return <article key={item.id} className={'activities__notice '+(item.type==='warning'?'tone-amber':'tone-violet')} data-unread={!item.read}>
+        {item.actionUrl?.startsWith('/dashboard/') ?
+          <Link to={item.actionUrl} onClick={()=>{if(!item.read) void markAsRead(item.id);}}>{body}<ChevronRight size={17}/></Link>
+          :<div>{body}</div>}
+        {!item.read&&<button type="button" aria-label={'Oznacz jako przeczytane — '+item.title}
+          title="Oznacz jako przeczytane" onClick={()=>void markAsRead(item.id)}><Check size={19}/></button>}
+      </article>
+    })}
+    {loading&&<p role="status">Ładowanie powiadomień…</p>}
+    {!loading&&!loadFailed&&!rows.length&&<div className="activities__empty"><Inbox/><h2>{unread?'Brak nieprzeczytanych powiadomień':'Brak powiadomień'}</h2></div>}
+    {notifications.length>limit&&<button type="button" className="activities__more" disabled={loading} onClick={more}>Pokaż starsze<ChevronDown size={16}/></button>}
+  </section>;
+}

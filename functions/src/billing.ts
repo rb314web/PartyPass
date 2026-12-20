@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
 import { createHash, timingSafeEqual } from 'crypto';
 import { SaxesParser } from 'saxes';
@@ -57,7 +58,7 @@ export const beginPayment = secure.https.onCall(async (data, context) => {
       plan,
       service,
       status: 'pending',
-      createdAt: admin.firestore.Timestamp.now(),
+      createdAt: Timestamp.now(),
     });
   });
   return {
@@ -177,7 +178,7 @@ export async function settle(fields: Record<string, string>) {
       tx.update(account, {
         planType: payment.plan,
         paidUntil: end,
-        requestedPlan: admin.firestore.FieldValue.delete(),
+        requestedPlan: FieldValue.delete(),
       });
       tx.update(order, {
         status: 'confirmed',
@@ -227,7 +228,7 @@ export const expirePlans = functions.pubsub
   .schedule('every 15 minutes')
   .onRun(async () => {
     const db = admin.firestore();
-    const now = admin.firestore.Timestamp.now();
+    const now = Timestamp.now();
     const expired = await db
       .collection('users')
       .where('paidUntil', '<=', now)
@@ -238,7 +239,7 @@ export const expirePlans = functions.pubsub
         if (current.get('paidUntil')?.toMillis() <= now.toMillis())
           tx.update(doc.ref, {
             planType: 'starter',
-            paidUntil: admin.firestore.FieldValue.delete(),
+            paidUntil: FieldValue.delete(),
           });
       });
     }

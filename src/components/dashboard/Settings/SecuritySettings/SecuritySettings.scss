@@ -50,9 +50,14 @@
     border-radius: 10px;
   }
   &__form {
-    display: grid;
-    gap: 1.125rem;
-    max-width: 580px;
+    row-gap: 1.125rem;
+
+    > .pp-field:first-child,
+    > .pp-field-error,
+    > .security-settings__save-btn {
+      grid-column: 1 / -1;
+    }
+
     .pp-input-wrap {
       position: relative;
     }

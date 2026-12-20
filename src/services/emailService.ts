@@ -1,5 +1,10 @@
 // services/emailService.ts
-import { GuestInvitation, Event, InvitationDelivery } from '../types';
+import {
+  GuestInvitation,
+  Event,
+  InvitationDelivery,
+  InvitationSendResultItem,
+} from '../types';
 
 type EmailJsClient = typeof import('@emailjs/browser').default;
 
@@ -124,32 +129,22 @@ export class EmailService {
     event: Event,
     delivery: InvitationDelivery,
     delayMs: number = 1000
-  ): Promise<{ sent: number; failed: number; errors: string[] }> {
-    const results = {
-      sent: 0,
-      failed: 0,
-      errors: [] as string[],
-    };
-
-    for (let i = 0; i < invitations.length; i++) {
-      const invitation = invitations[i];
-
+  ): Promise<InvitationSendResultItem[]> {
+    const results: InvitationSendResultItem[] = [];
+    for (const [index, invitation] of invitations.entries()) {
+      if (index > 0) await new Promise(resolve => setTimeout(resolve, delayMs));
+      const { eventGuestId } = invitation;
       try {
         await this.sendInvitationEmail(invitation, event, delivery);
-        results.sent++;
-
-        // Dodaj opóźnienie między e-mailami (aby uniknąć rate limiting)
-        if (i < invitations.length - 1) {
-          await new Promise(resolve => setTimeout(resolve, delayMs));
-        }
+        results.push({ eventGuestId, status: 'sent' });
       } catch (error) {
-        results.failed++;
-        results.errors.push(
-          `${invitation.email}: ${error instanceof Error ? error.message : 'Unknown error'}`
-        );
+        results.push({
+          eventGuestId,
+          status: 'failed',
+          error: error instanceof Error ? error.message : 'Błąd wysyłki e-mail',
+        });
       }
     }
-
     return results;
   }
 
@@ -255,7 +250,10 @@ PartyPass - Zarządzanie wydarzeniami
         '',
         data.message.trim(),
       ]
-        .filter((line, index, arr) => line !== '' || (index > 0 && arr[index - 1] !== ''))
+        .filter(
+          (line, index, arr) =>
+            line !== '' || (index > 0 && arr[index - 1] !== '')
+        )
         .join('\n');
 
       const templateParams = {
@@ -334,22 +332,32 @@ PartyPass - Zarządzanie wydarzeniami
     }
   ): Promise<void> {
     try {
-      if (!this.SERVICE_ID || !this.RSVP_NOTIFICATION_TEMPLATE_ID || !this.PUBLIC_KEY) {
+      if (
+        !this.SERVICE_ID ||
+        !this.RSVP_NOTIFICATION_TEMPLATE_ID ||
+        !this.PUBLIC_KEY
+      ) {
         console.warn('RSVP notification template not configured');
-        this.logRSVPNotificationToConsole(organizerEmail, organizerName, guestData, event, stats);
+        this.logRSVPNotificationToConsole(
+          organizerEmail,
+          organizerName,
+          guestData,
+          event,
+          stats
+        );
         return;
       }
 
       const responseText = {
         accepted: 'potwierdził',
         declined: 'odrzucił',
-        maybe: 'jest niezdecydowany na'
+        maybe: 'jest niezdecydowany na',
       }[guestData.response];
 
       const statusBadge = {
         accepted: '✅ Potwierdził',
         declined: '❌ Odrzucił',
-        maybe: '❓ Niezdecydowany'
+        maybe: '❓ Niezdecydowany',
       }[guestData.response];
 
       const responseStatus = guestData.response;
@@ -391,7 +399,10 @@ PartyPass - Zarządzanie wydarzeniami
 
       console.log(`✅ RSVP notification sent to ${organizerEmail}`);
     } catch (error) {
-      console.error(`❌ Error sending RSVP notification to ${organizerEmail}:`, error);
+      console.error(
+        `❌ Error sending RSVP notification to ${organizerEmail}:`,
+        error
+      );
       // Don't throw - notification failure shouldn't break RSVP processing
     }
   }
@@ -424,11 +435,12 @@ PartyPass - Zarządzanie wydarzeniami
         return;
       }
 
-      const timeDescription = daysUntil === 0 
-        ? 'dzisiaj' 
-        : daysUntil === 1 
-          ? 'jutro' 
-          : `za ${daysUntil} dni`;
+      const timeDescription =
+        daysUntil === 0
+          ? 'dzisiaj'
+          : daysUntil === 1
+            ? 'jutro'
+            : `za ${daysUntil} dni`;
 
       const templateParams: any = {
         to_email: recipient.email,
@@ -469,7 +481,10 @@ PartyPass - Zarządzanie wydarzeniami
 
       console.log(`✅ Event reminder sent to ${recipient.email}`);
     } catch (error) {
-      console.error(`❌ Error sending event reminder to ${recipient.email}:`, error);
+      console.error(
+        `❌ Error sending event reminder to ${recipient.email}:`,
+        error
+      );
     }
   }
 

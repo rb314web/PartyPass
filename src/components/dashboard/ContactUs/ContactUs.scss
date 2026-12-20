@@ -1,18 +1,7 @@
 // components/dashboard/ContactUs/ContactUs.scss
 .contact-us {
-  padding: var(--space-3xl) var(--space-4xl);
-  max-width: 1600px;
-  margin: 0 auto;
   background: var(--bg-secondary);
   min-height: 100vh;
-
-  @media (max-width: 768px) {
-    padding: var(--space-2xl) var(--space-xl);
-  }
-
-  @media (max-width: 480px) {
-    padding: var(--space-xl) var(--space-lg);
-  }
 
   &__header {
     display: flex;
@@ -556,5 +545,15 @@
     &__success p {
       color: var(--text-secondary, #b3b3b3);
     }
+  }
+}
+
+@media (max-width: 480px) {
+  .contact-us {
+    overflow-wrap: anywhere;
+    &__content {grid-template-columns:minmax(0,1fr);}
+    &__form-container, &__faq-item {padding:14px;}
+    .pp-input, .pp-textarea, .pp-select {min-width:0;max-width:100%;}
+    &__submit {min-width:0; padding-inline:8px;white-space:normal;}
   }
 }

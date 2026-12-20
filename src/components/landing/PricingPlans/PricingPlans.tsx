@@ -43,7 +43,7 @@ const PricingPlans: React.FC = () => {
       : plan.pricing.monthly;
 
     return {
-      amount: `${displayPrice} PLN`,
+      amount: `${isYearly ? '≈ ' : ''}${displayPrice} PLN`,
       suffix: t('landing.pricing.perMonth'),
       note: isYearly
         ? t('landing.pricing.yearlyEquivalent', { price: plan.pricing.yearly })

@@ -1,28 +1,9 @@
 // components/dashboard/Events/CreateEvent/LocationPicker/LocationPicker.tsx
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  MapContainer,
-  TileLayer,
-  Marker,
-  useMapEvents,
-  useMap,
-} from 'react-leaflet';
-import { Icon } from 'leaflet';
+import { Marker, useMapEvents, useMap } from 'react-leaflet';
+import StreetMap, { mapMarker } from '../../../../common/StreetMap/StreetMap';
 import { MapPin, Search } from 'lucide-react';
-import 'leaflet/dist/leaflet.css';
-import '../../../../../styles/leaflet-overrides.css';
 import './LocationPicker.scss';
-
-// Fix for default markers in react-leaflet
-delete (Icon.Default.prototype as any)._getIconUrl;
-Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
 
 export interface LocationPickerProps {
   value: string;
@@ -56,7 +37,9 @@ const MapUpdater: React.FC<{ center: [number, number] | null }> = ({
   const map = useMap();
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    const observer = new ResizeObserver(() =>
+      map.invalidateSize({ pan: false })
+    );
     observer.observe(map.getContainer());
     return () => observer.disconnect();
   }, [map]);
@@ -250,7 +233,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
       <div className="location-picker__map-container">
         <div className="location-picker__map">
-          <MapContainer
+          <StreetMap
             center={
               selectedLocation
                 ? [selectedLocation.lat, selectedLocation.lng]
@@ -259,12 +242,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             zoom={selectedLocation ? 15 : 10}
             style={{ height: '100%', width: '100%' }}
           >
-            <TileLayer
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            />
             {selectedLocation && (
-              <Marker position={[selectedLocation.lat, selectedLocation.lng]} />
+              <Marker
+                icon={mapMarker}
+                position={[selectedLocation.lat, selectedLocation.lng]}
+              />
             )}
             <MapClickHandler onLocationSelect={handleMapClick} />
             <MapUpdater
@@ -274,7 +256,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
                   : null
               }
             />
-          </MapContainer>
+          </StreetMap>
         </div>
       </div>
     </div>

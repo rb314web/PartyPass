@@ -491,8 +491,9 @@ const Events: React.FC = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
   const [isDeletingEvent, setIsDeletingEvent] = useState(false);
-  const [canAddEvent, setCanAddEvent] = useState(true);
-  const [limitMessage, setLimitMessage] = useState('');
+  const plan = user?.planType as PlanType;
+  const canAddEvent = canCreateEvent(events.length, plan);
+  const limitMessage = canAddEvent ? '' : getEventLimitErrorMessage(plan);
   const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(
     null
   );
@@ -503,22 +504,6 @@ const Events: React.FC = () => {
     },
     []
   );
-
-  // Sprawdź limit wydarzeń przy załadowaniu i po każdej zmianie listy
-  useEffect(() => {
-    const checkLimit = async () => {
-      if (!user?.id) return;
-      try {
-        const count = await EventService.getEventCount(user.id);
-        const allowed = canCreateEvent(count, user.planType as PlanType);
-        setCanAddEvent(allowed);
-        setLimitMessage(allowed ? '' : getEventLimitErrorMessage(user.planType as PlanType));
-      } catch (error) {
-        console.error('Error checking event limit:', error);
-      }
-    };
-    checkLimit();
-  }, [user?.id, user?.planType, events]);
 
   // Real-time synchronization state
   const [recentChanges, setRecentChanges] = useState<RecentChange[]>([]);
@@ -634,46 +619,8 @@ const Events: React.FC = () => {
   const handleDuplicateConfirm = async (duplicateData: DuplicateEventData) => {
     if (!user || !eventToDuplicate) return;
 
-    const tempId = `temp-${Date.now()}`;
-    try {
-
-      const optimisticEvent: Event = {
-        ...eventToDuplicate,
-        id: tempId,
-        title: duplicateData.title,
-        date: duplicateData.date,
-        status: 'active',
-        createdAt: new Date(),
-        guests: duplicateData.includeGuests ? eventToDuplicate.guests : [],
-        guestCount: duplicateData.includeGuests
-          ? eventToDuplicate.guestCount
-          : 0,
-        acceptedCount: 0,
-        declinedCount: 0,
-        pendingCount: duplicateData.includeGuests
-          ? eventToDuplicate.guestCount
-          : 0,
-      };
-
-      setEvents(prev => [optimisticEvent, ...prev]);
-
-      // Perform actual duplication
-      await EventService.duplicateEvent(eventToDuplicate.id, user.id, {
-        title: duplicateData.title,
-        date: duplicateData.date,
-        includeGuests: duplicateData.includeGuests,
-        guestAction: duplicateData.guestAction,
-      });
-
-      // Remove optimistic event and let real-time update handle the rest
-      setEvents(prev => prev.filter(e => e.id !== tempId));
-
-    } catch (error: any) {
-      // Remove optimistic update on error
-      setEvents(prev => prev.filter(e => e.id !== tempId));
-
-      showToast(`Błąd podczas duplikowania wydarzenia: ${error.message}`);
-    }
+    const result = await EventService.duplicateEvent(eventToDuplicate.id, user.id, duplicateData);
+    showToast(result.warning ?? 'Utworzono kopię wydarzenia.', result.warning ? 'error' : 'success');
   };
 
   const handleDeleteEvent = async (eventId: string) => {

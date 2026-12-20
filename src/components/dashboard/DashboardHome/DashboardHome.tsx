@@ -41,8 +41,11 @@ const DashboardHome: React.FC = () => {
     activities,
     calendarEvents,
     mapEvents,
+    hasMapEvents,
+    mapDays,
+    setMapDays,
     upcomingEvents,
-    isInitialLoading,
+    isInitialLoading, isError, retry,
   } = useDashboardHomeData(user?.id);
 
   const {
@@ -99,6 +102,7 @@ const DashboardHome: React.FC = () => {
     const allowedActivityTypes = [
       'guest_response',
       'event_created',
+      'event_duplicated',
       'guest_declined',
       'guest_accepted',
       'event_updated',
@@ -146,6 +150,15 @@ const DashboardHome: React.FC = () => {
     text.length > max ? `${text.slice(0, max).trim()}…` : text;
 
   const daysUntilNext = nextEvent ? differenceInCalendarDays(new Date(nextEvent.date), new Date()) : null;
+
+  if (isError) {
+    return (
+      <div role="alert" className="dashboard-home">
+        <p>{t('dashboardHome.loadError')}</p>
+        <button className="pp-btn pp-btn--outline" onClick={retry}>{t('dashboardHome.retry')}</button>
+      </div>
+    );
+  }
 
   return (
     <div className={viewClassName}>
@@ -335,11 +348,23 @@ const DashboardHome: React.FC = () => {
               <div>
                 <h2>{t('dashboardHome.mapTitle')}</h2>
                 <p>
-                  {mapEvents.length > 0
+                  {hasMapEvents
                     ? t('dashboardHome.mapDescWithEvents')
                     : t('dashboardHome.mapDescEmpty')}
                 </p>
               </div>
+              {hasMapEvents && (
+                <select
+                  className="dashboard-home__map-period"
+                  aria-label={t('map.period')}
+                  value={mapDays}
+                  onChange={event => setMapDays(Number(event.target.value))}
+                >
+                  <option value="0">{t('map.upcoming')}</option>
+                  <option value="7">{t('map.week')}</option>
+                  <option value="30">{t('map.month')}</option>
+                </select>
+              )}
             </div>
             {isMapVisible ? (
               <Suspense
@@ -353,7 +378,11 @@ const DashboardHome: React.FC = () => {
                   </div>
                 }
               >
-                <EventsMap events={mapEvents} />
+                <EventsMap
+                  key={mapDays}
+                  events={mapEvents}
+                  filtered={hasMapEvents && mapDays > 0}
+                />
               </Suspense>
             ) : (
               <div className="dashboard-home__map-deferred" aria-hidden="true">

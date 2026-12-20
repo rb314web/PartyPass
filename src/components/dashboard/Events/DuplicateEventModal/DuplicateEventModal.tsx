@@ -102,20 +102,22 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
     }
   };
 
-  const handleCustomDateChange = () => {
-    const newDate = new Date(`${customDate}T${customTime}`);
-    setDuplicateData(prev => ({ ...prev, date: newDate, customDate: newDate }));
-  };
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
     try {
-      await onDuplicate(duplicateData);
+      setError('');
+      const date = duplicateData.dateOffset === 'custom'
+        ? new Date(`${customDate}T${customTime}`)
+        : duplicateData.date;
+      if (!Number.isFinite(date.getTime())) throw new Error('Uzupełnij datę i godzinę.');
+      await onDuplicate({ ...duplicateData, date });
       onClose();
     } catch (error) {
-      console.error('Błąd podczas duplikowania wydarzenia:', error);
+      setError(error instanceof Error ? error.message : 'Nie udało się skopiować wydarzenia.');
     } finally {
       setIsSubmitting(false);
     }
@@ -239,19 +241,17 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
                 <div className="duplicate-modal__custom-date">
                   <input
                     type="date"
+                    aria-label="Data kopii"
+                    required
                     value={customDate}
-                    onChange={e => {
-                      setCustomDate(e.target.value);
-                      handleCustomDateChange();
-                    }}
+                    onChange={e => setCustomDate(e.target.value)}
                   />
                   <input
                     type="time"
+                    aria-label="Godzina kopii"
+                    required
                     value={customTime}
-                    onChange={e => {
-                      setCustomTime(e.target.value);
-                      handleCustomDateChange();
-                    }}
+                    onChange={e => setCustomTime(e.target.value)}
                   />
                 </div>
               )}
@@ -310,7 +310,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
                         }))
                       }
                     />
-                    <span>Skopiuj i wyślij nowe zaproszenia</span>
+                    <span>Skopiuj i wyślij nowe zaproszenia e-mailem</span>
                   </label>
                 </div>
               )}
@@ -324,6 +324,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
             </div>
           </div>
 
+          {error && <p role="alert">{error}</p>}
           <div className="duplicate-modal__actions">
             <button
               type="button"

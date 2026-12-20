@@ -2,9 +2,6 @@
   --line: color-mix(in srgb, var(--text-primary) 16%, transparent);
   --accent: color-mix(in srgb, #846cff 58%, var(--text-primary));
   --tint: color-mix(in srgb, #846cff 9%, var(--bg-primary));
-  width: 100%;
-  min-width: 0;
-  padding: clamp(16px, 2vw, 32px);
   color: var(--text-primary);
 
   .page-header {
@@ -610,6 +607,9 @@
   }
 
   &__name-button {
+    @media (max-width: 768px) {
+      min-height: 40px;
+    }
     padding: 0;
     border: 0;
     background: none;
@@ -957,7 +957,7 @@
   --tint: color-mix(in srgb, #846cff 9%, var(--bg-primary));
   position: fixed;
   z-index: 90;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: calc(20px + var(--dashboard-bottom-offset));
   inset-inline: 0;
   margin-inline: auto;
   width: max-content;
@@ -993,7 +993,7 @@
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 4px;
     width: min(390px, 100vw - 24px);
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: calc(10px + var(--dashboard-bottom-offset));
     button {
       padding-inline: 4px;
       font-size: 13px;

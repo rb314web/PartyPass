@@ -23,7 +23,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  @include respond-below('tablet') {
+  @media (max-width: 768px) {
     transform: translateX(-100%);
     width: 260px;
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);

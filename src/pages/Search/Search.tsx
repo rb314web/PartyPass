@@ -194,7 +194,7 @@ const Search: React.FC = () => {
               value={query}
               autoComplete="off"
               aria-label="Pole wyszukiwania"
-              placeholder="Nazwa wydarzenia, imię lub e-mail"
+              placeholder="Wydarzenie lub kontakt"
               maxLength={MAX_QUERY_LENGTH}
               onChange={event => {
                 const value = event.target.value;

@@ -7,8 +7,6 @@
   --pad: clamp(16px, 1.65vw, 26px);
   container: occasion / inline-size;
   background: var(--dashboard-canvas-bg);
-  max-width: none;
-  padding: clamp(16px, 2vw, 32px);
   --gap: clamp(18px, 1.6vw, 28px);
   color: var(--ink);
   .occasion-tools,
@@ -468,9 +466,15 @@
     .occasion-tools {
       font-size: 12px;
       gap: 2px;
+      div {
+        flex-wrap: wrap;
+      }
       button {
         font-size: inherit;
         padding: 5px;
+        min-width: 40px;
+        min-height: 40px;
+        justify-content: center;
       }
     }
   }

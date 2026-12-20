@@ -1,442 +1,347 @@
-// components/dashboard/EventsCalendar/CompactCalendar.tsx
-import React, { useState, useMemo, useEffect } from 'react';
-import { differenceInCalendarDays } from 'date-fns';
-import ReactDOM from 'react-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  addDays,
+  addMonths,
+  differenceInCalendarDays,
+  eachWeekOfInterval,
+  endOfMonth,
+  isSameMonth,
+  startOfDay,
+  startOfMonth,
+} from 'date-fns';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, Users, List } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CalendarRange,
+  Clock,
+  MapPin,
+  Users,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { Event } from '../../../types';
 import EventArtwork from '../Events/shared/EventArtwork';
-import type { EventCover } from '../../../constants/eventCovers';
 import './CompactCalendar.scss';
-
-interface Event {
-  id: string;
-  coverPattern?: EventCover;
-  imageUrl?: string;
-  coverSource?: 'pattern' | 'photo';
-  title: string;
-  date: string | Date;
-  location?: string;
-  status?: string;
-  guestCount?: number;
-  acceptedGuests?: number;
-  pendingGuests?: number;
-  declinedGuests?: number;
-}
 
 interface CompactCalendarProps {
   events: Event[];
-  /** Pierwsze wydarzenie z spotlight — pomijane na liście „Nadchodzące” */
+  /** Pierwsze wydarzenie z wyróżnionej karty pomijamy tylko na liście. */
   excludeEventId?: string;
 }
 
-const CompactCalendar: React.FC<CompactCalendarProps> = ({
+function formatTime(date: Date, locale: string) {
+  return date.toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function EventDay({
   events,
-  excludeEventId,
-}) => {
-  const navigate = useNavigate();
-  const { t, i18n } = useTranslation();
-  const dateLocale = i18n.language.startsWith('en') ? 'en-GB' : 'pl-PL';
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
-  const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
-  const [tooltipReady, setTooltipReady] = useState(false);
-  const [shouldRenderTooltip, setShouldRenderTooltip] = useState(false);
-  const hideTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  dateLabel,
+  locale,
+  children,
+}: {
+  events: Event[];
+  dateLabel: string;
+  locale: string;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [preview, setPreview] = useState<'hover' | 'open' | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-
-  // Calculate calendar
-  const { days, firstDayOfWeek, monthName } = useMemo(() => {
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-    const daysInMonth = lastDay.getDate();
-    const firstDayOfWeek = firstDay.getDay();
-    
-    const monthName = firstDay.toLocaleDateString(dateLocale, { 
-      month: 'long',
-      year: 'numeric' 
-    });
-
-    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-    return { days, firstDayOfWeek, monthName };
-  }, [year, month, dateLocale]);
-
-  // Get timeline events (next 4)
-  const timelineEvents = useMemo(() => {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    
-    return events
-      .filter(event => {
-        if (excludeEventId && event.id === excludeEventId) {
-          return false;
-        }
-        const eventDate = new Date(event.date);
-        const eventDateNormalized = new Date(
-          eventDate.getFullYear(),
-          eventDate.getMonth(),
-          eventDate.getDate()
-        );
-        return eventDateNormalized >= today;
-      })
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .slice(0, 4)
-      .map(event => {
-        const eventDate = new Date(event.date);
-        const diffDays = differenceInCalendarDays(eventDate, today);
-        let timeLabel = eventDate.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
-        if (diffDays === 0) timeLabel = t('dashboardHome.countdownToday');
-        else if (diffDays === 1) timeLabel = t('dashboardHome.countdownTomorrow');
-        else if (diffDays < 7) timeLabel = t('dashboardHome.countdownDays', { count: diffDays });
-
-        return {
-          ...event,
-          timeLabel,
-          diffDays
-        };
-      });
-  }, [events, excludeEventId, dateLocale, t]);
-
-  const getEventsOnDay = (day: number) => {
-    return events.filter(event => {
-      const eventDate = new Date(event.date);
-      return (
-        eventDate.getFullYear() === year &&
-        eventDate.getMonth() === month &&
-        eventDate.getDate() === day
-      );
-    });
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const getEventCountOnDay = (day: number) => {
-    return getEventsOnDay(day).length;
-  };
-
-  const isToday = (day: number) => {
-    const today = new Date();
-    return (
-      today.getFullYear() === year &&
-      today.getMonth() === month &&
-      today.getDate() === day
-    );
-  };
-
-  // Ukryj tooltip podczas scrollowania
   useEffect(() => {
-    const handleScroll = () => {
-      if (shouldRenderTooltip) {
-        if (hideTimeoutRef.current) {
-          clearTimeout(hideTimeoutRef.current);
-        }
-        setTooltipReady(false);
-        setHoveredDay(null);
-        setShouldRenderTooltip(false);
+    if (!preview) return;
+    const dismiss = (e: PointerEvent) => {
+      if (!container.current?.contains(e.target as Node)) setPreview(null);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (container.current?.contains(document.activeElement))
+          trigger.current?.focus();
+        setPreview(null);
       }
     };
-
-    window.addEventListener('scroll', handleScroll, true);
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
     return () => {
-      window.removeEventListener('scroll', handleScroll, true);
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
     };
-  }, [shouldRenderTooltip]);
+  }, [preview]);
 
-  const formatEventTime = (date: Date | string) => {
-    const eventDate = new Date(date);
-    return eventDate.toLocaleTimeString('pl-PL', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-  };
+  return (
+    <div
+      className="compact-calendar__events"
+      ref={container}
+      onPointerEnter={e => {
+        if (e.pointerType === 'mouse' && !preview) setPreview('hover');
+      }}
+      onPointerLeave={e => {
+        if (e.pointerType === 'mouse') setPreview(null);
+      }}
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setPreview(null);
+      }}
+    >
+      {events.length === 1 ? (
+        <Link
+          className="compact-calendar__trigger"
+          to={`/dashboard/events/${events[0].id}`}
+          aria-label={`${dateLabel}, ${events[0].title}`}
+        >
+          {children}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className="compact-calendar__trigger"
+          ref={trigger}
+          aria-expanded={!!preview}
+          aria-label={`${dateLabel}, ${t('dashboardHome.calendarEvents', { count: events.length })}`}
+          onClick={() => setPreview(preview === 'open' ? null : 'open')}
+        >
+          {children}
+        </button>
+      )}
+      {preview && (
+        <div className="compact-calendar__preview">
+          {events.map(event => (
+            <Link key={event.id} to={`/dashboard/events/${event.id}`}>
+              <strong>{event.title}</strong>
+              <span className="compact-calendar__meta">
+                <Clock size={13} aria-hidden />
+                {formatTime(event.date, locale)}
+                {event.location && (
+                  <>
+                    <MapPin size={13} aria-hidden />
+                    <span>{event.location}</span>
+                  </>
+                )}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const formatEventDate = (date: Date | string) => {
-    const eventDate = new Date(date);
-    const now = new Date();
-    
-    // Normalize to start of day for proper comparison
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const eventDay = new Date(
-      eventDate.getFullYear(),
-      eventDate.getMonth(),
-      eventDate.getDate()
+export default function CompactCalendar({
+  events,
+  excludeEventId,
+}: CompactCalendarProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language.startsWith('en') ? 'en-GB' : 'pl-PL';
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const today = startOfDay(new Date());
+  const weeks = eachWeekOfInterval(
+    { start: month, end: endOfMonth(month) },
+    { weekStartsOn: 1 }
+  );
+  const weekdays =
+    locale === 'pl-PL'
+      ? ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd']
+      : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+  const { byDay, ordered } = useMemo(() => {
+    const ordered = [...events].sort(
+      (a, b) => a.date.getTime() - b.date.getTime()
     );
-    
-    const diffTime = eventDay.getTime() - today.getTime();
-    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'Dzisiaj';
-    if (diffDays === 1) return 'Jutro';
-    
-    return eventDate.toLocaleDateString('pl-PL', {
-      day: 'numeric',
-      month: 'short',
-    });
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const getStatusInfo = (status?: string) => {
-    switch (status) {
-      case 'active':
-        return { label: 'Aktywne', color: 'green' };
-      case 'completed':
-        return { label: 'Zakończone', color: 'blue' };
-      case 'cancelled':
-        return { label: 'Anulowane', color: 'red' };
-      default:
-        return { label: 'Aktywne', color: 'green' };
+    const byDay = new Map<number, Event[]>();
+    for (const event of ordered) {
+      const key = startOfDay(event.date).getTime();
+      const bucket = byDay.get(key);
+      if (bucket) bucket.push(event);
+      else byDay.set(key, [event]);
     }
-  };
+    return { byDay, ordered };
+  }, [events]);
 
-  const goToPreviousMonth = () => setCurrentDate(new Date(year, month - 1, 1));
-  const goToNextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
-  const goToToday = () => setCurrentDate(new Date());
-  
-  const isCurrentMonth = useMemo(() => {
-    const today = new Date();
-    return today.getFullYear() === year && today.getMonth() === month;
-  }, [year, month]);
+  const upcoming = ordered
+    .filter(event => event.id !== excludeEventId && event.date >= today)
+    .slice(0, 4);
 
-  const weekDays = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
-  const adjustedFirstDay = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
+  function timeLabel(date: Date) {
+    const diff = differenceInCalendarDays(date, today);
+    if (diff === 0) return t('dashboardHome.countdownToday');
+    if (diff === 1) return t('dashboardHome.countdownTomorrow');
+    if (diff < 7) return t('dashboardHome.countdownDays', { count: diff });
+    return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  }
 
   return (
     <div className="compact-calendar">
-      {/* Calendar Card */}
       <div className="compact-calendar__card">
         <div className="compact-calendar__header">
-          <div className="compact-calendar__header-content">
-            <div className="compact-calendar__icon">
-              <Calendar size={18} />
-            </div>
-            <span className="compact-calendar__month">{monthName}</span>
+          <div className="compact-calendar__icon">
+            <CalendarDays size={20} aria-hidden />
           </div>
+          <h3 className="compact-calendar__month" aria-live="polite">
+            {month.toLocaleDateString(locale, { month: 'long' })}{' '}
+            <span>{month.getFullYear()}</span>
+          </h3>
           <div className="compact-calendar__nav">
-            <button onClick={goToPreviousMonth} aria-label={t('dashboardHome.calendarPrevMonth')}>
-              <ChevronLeft size={14} />
+            <button
+              type="button"
+              onClick={() => setMonth(addMonths(month, -1))}
+              aria-label={t('dashboardHome.calendarPrevMonth')}
+            >
+              <ChevronLeft size={17} aria-hidden />
             </button>
-            {!isCurrentMonth && (
-              <button 
-                onClick={goToToday} 
-                className="compact-calendar__today-btn"
-                aria-label={t('dashboardHome.calendarToday')}
-                title={t('dashboardHome.calendarToday')}
-              >
-                Dzisiaj
-              </button>
-            )}
-            <button onClick={goToNextMonth} aria-label={t('dashboardHome.calendarNextMonth')}>
-              <ChevronRight size={14} />
+            <button
+              type="button"
+              onClick={() => setMonth(startOfMonth(today))}
+              disabled={isSameMonth(today, month)}
+              aria-label={t('dashboardHome.calendarToday')}
+            >
+              {t('dashboardHome.countdownToday')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMonth(addMonths(month, 1))}
+              aria-label={t('dashboardHome.calendarNextMonth')}
+            >
+              <ChevronRight size={17} aria-hidden />
             </button>
           </div>
         </div>
 
-        <div className="compact-calendar__grid">
-          {weekDays.map(day => (
-            <div key={day} className="compact-calendar__weekday">{day}</div>
-          ))}
-          
-          {Array.from({ length: adjustedFirstDay }).map((_, i) => (
-            <div key={`empty-${i}`} className="compact-calendar__day compact-calendar__day--empty" />
-          ))}
-          
-          {days.map(day => {
-            const dayEvents = getEventsOnDay(day);
-            const eventCount = dayEvents.length;
-            const today = isToday(day);
-            const hasEvents = eventCount > 0;
-
-            return (
-              <div
-                key={day}
-                className={[
-                  'compact-calendar__day',
-                  today && 'compact-calendar__day--today',
-                  hasEvents && 'compact-calendar__day--event',
-                  hasEvents && 'compact-calendar__day--clickable',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-label={
-                  hasEvents
-                    ? `${day}. ${eventCount} ${eventCount === 1 ? 'wydarzenie' : 'wydarzenia'}`
-                    : `${day}`
-                }
-                onClick={() => {
-                  if (hasEvents && dayEvents[0]) {
-                    navigate(`/dashboard/events/${dayEvents[0].id}`);
-                  }
-                }}
-                onMouseEnter={(e) => {
-                  if (eventCount > 0) {
-                    // Anuluj timeout ukrywania
-                    if (hideTimeoutRef.current) {
-                      clearTimeout(hideTimeoutRef.current);
-                      hideTimeoutRef.current = null;
-                    }
-
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const viewportWidth = window.innerWidth;
-                    
-                    // Oblicz pozycję X - na mobile zawsze wycentruj
-                    let x = rect.left + rect.width / 2;
-                    if (viewportWidth <= 768) {
-                      x = viewportWidth / 2; // Wycentruj na małych ekranach
-                    }
-                    
-                    // Oblicz pozycję Y - sprawdź czy jest miejsce na górze
-                    let y = rect.top;
-                    const tooltipHeight = 150; // Przybliżona wysokość tooltip
-                    
-                    // Jeśli tooltip wyszedłby poza górę ekranu, pokaż go poniżej
-                    if (y - tooltipHeight < 20) {
-                      y = rect.bottom; // Ustaw poniżej elementu
-                    }
-                    
-                    // Ustaw pozycję i pokaż w DOM
-                    setTooltipPosition({ x, y });
-                    setHoveredDay(day);
-                    setShouldRenderTooltip(true);
-                    setTooltipReady(true);
-                  }
-                }}
-                onMouseLeave={() => {
-                  // Opóźnienie 150ms żeby dać czas na przejechanie na tooltip
-                  hideTimeoutRef.current = setTimeout(() => {
-                    setTooltipReady(false);
-                    setHoveredDay(null);
-                    setShouldRenderTooltip(false);
-                  }, 150);
-                }}
-              >
-                <span className="compact-calendar__day-number">{day}</span>
-                {hasEvents && (
-                  <div className="compact-calendar__event-dots" aria-hidden="true">
-                    {Array.from({ length: Math.min(eventCount, 3) }).map((_, i) => (
-                      <span key={i} className="compact-calendar__event-dot" />
-                    ))}
+        <table
+          className="compact-calendar__grid"
+          aria-label={month.toLocaleDateString(locale, {
+            month: 'long',
+            year: 'numeric',
+          })}
+        >
+          <thead>
+            <tr>
+              {weekdays.map((day, index) => (
+                <th
+                  scope="col"
+                  key={day}
+                  aria-label={addDays(weeks[0], index).toLocaleDateString(
+                    locale,
+                    { weekday: 'long' }
+                  )}
+                >
+                  {day}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map(monday => (
+              <tr key={monday.getTime()}>
+                {weekdays.map((_, column) => {
+                  const date = addDays(monday, column);
+                  const outside = !isSameMonth(date, month);
+                  const current =
+                    !outside && date.getTime() === today.getTime();
+                  const dayEvents = outside
+                    ? undefined
+                    : byDay.get(date.getTime());
+                  const number = (
+                    <span className="compact-calendar__number">
+                      {date.getDate()}
+                    </span>
+                  );
+                  return (
+                    <td
+                      key={date.getTime()}
+                      aria-hidden={outside || undefined}
+                      aria-current={current ? 'date' : undefined}
+                      style={
+                        dayEvents
+                          ? ({ '--column': column } as React.CSSProperties)
+                          : undefined
+                      }
+                    >
+                      {dayEvents ? (
+                        <EventDay
+                          events={dayEvents}
+                          dateLabel={date.toLocaleDateString(locale, {
+                            dateStyle: 'long',
+                          })}
+                          locale={locale}
+                        >
+                          {number}
+                          <span className="compact-calendar__dots" aria-hidden>
+                            {dayEvents.slice(0, 3).map(event => (
+                              <span key={event.id} />
+                            ))}
+                          </span>
+                        </EventDay>
+                      ) : (
+                        number
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="compact-calendar__card compact-calendar__card--timeline">
+        <div className="compact-calendar__header">
+          <div className="compact-calendar__icon">
+            <CalendarRange size={20} aria-hidden />
+          </div>
+          <h3>{t('dashboardHome.calendarUpcoming')}</h3>
+        </div>
+        <div className="compact-calendar__timeline">
+          {upcoming.map(event => (
+            <Link
+              key={event.id}
+              className="compact-calendar__item"
+              to={`/dashboard/events/${event.id}`}
+            >
+              <EventArtwork
+                event={event}
+                className="compact-calendar__thumbnail"
+              />
+              <div className="compact-calendar__details">
+                <div className="compact-calendar__date">
+                  {timeLabel(event.date)} <span>·</span>{' '}
+                  {formatTime(event.date, locale)}
+                </div>
+                <div className="compact-calendar__title">{event.title}</div>
+                {(event.location || event.guestCount > 0) && (
+                  <div className="compact-calendar__meta">
+                    {event.location && (
+                      <>
+                        <MapPin size={13} aria-hidden />
+                        <span>{event.location}</span>
+                      </>
+                    )}
+                    {event.guestCount > 0 && (
+                      <>
+                        <Users size={13} aria-hidden />
+                        {t('dashboardHome.guest', { count: event.guestCount })}
+                      </>
+                    )}
                   </div>
                 )}
               </div>
-            );
-          })}
-
-          {Array.from({
-            length: (7 - ((adjustedFirstDay + days.length) % 7)) % 7,
-          }).map((_, i) => (
-            <div
-              key={`trail-${i}`}
-              className="compact-calendar__day compact-calendar__day--empty"
-              aria-hidden="true"
-            />
+              <ChevronRight
+                className="compact-calendar__arrow"
+                size={17}
+                aria-hidden
+              />
+            </Link>
           ))}
-        </div>
-      </div>
-
-      {/* Timeline Card */}
-      <div className="compact-calendar__card compact-calendar__card--timeline">
-        <div className="compact-calendar__header">
-          <div className="compact-calendar__header-content">
-            <div className="compact-calendar__icon compact-calendar__icon--purple">
-              <List size={18} />
-            </div>
-            <span className="compact-calendar__month">{t('dashboardHome.calendarUpcoming')}</span>
-          </div>
-        </div>
-        <div className="compact-calendar__timeline">
-          {timelineEvents.length > 0 ? (
-            <>
-              {timelineEvents.map(event => (
-                <Link
-                  key={event.id}
-                  className="compact-calendar__timeline-item"
-                  to={`/dashboard/events/${event.id}`}
-                >
-                  <EventArtwork event={event} className="compact-calendar__thumbnail" />
-                  <div className="compact-calendar__timeline-content">
-                    <div className="compact-calendar__timeline-date">
-                      {event.timeLabel}
-                    </div>
-                    <div className="compact-calendar__timeline-title">
-                      {event.title}
-                    </div>
-                    <div className="compact-calendar__timeline-meta">
-                      {event.location && (
-                        <span>
-                          <MapPin size={12} />
-                          {event.location.length > 20 ? event.location.substring(0, 20) + '...' : event.location}
-                        </span>
-                      )}
-                      {(event.guestCount || 0) > 0 && (
-                        <span>
-                          <Users size={12} />
-                          {t('dashboardHome.guest', { count: event.guestCount ?? 0 })}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </>
-          ) : (
-            <div className="compact-calendar__timeline-empty">
-              <Calendar size={32} opacity={0.3} />
-              <p>{t('dashboardHome.calendarNoUpcoming')}</p>
+          {!upcoming.length && (
+            <div className="compact-calendar__empty">
+              <CalendarDays size={30} aria-hidden />
+              {t('dashboardHome.calendarNoUpcoming')}
             </div>
           )}
         </div>
       </div>
-      
-      {/* Tooltip for events - rendered via portal */}
-      {shouldRenderTooltip && hoveredDay !== null && getEventsOnDay(hoveredDay).length > 0 && ReactDOM.createPortal(
-        <div 
-          className={`compact-calendar__tooltip ${tooltipReady ? 'compact-calendar__tooltip--visible' : ''}`}
-          style={{
-            left: `${tooltipPosition.x}px`,
-            top: `${tooltipPosition.y}px`,
-          }}
-          onMouseEnter={() => {
-            // Anuluj ukrywanie gdy kursor jest na tooltip
-            if (hideTimeoutRef.current) {
-              clearTimeout(hideTimeoutRef.current);
-              hideTimeoutRef.current = null;
-            }
-            setTooltipReady(true);
-          }}
-          onMouseLeave={() => {
-            setTooltipReady(false);
-            setHoveredDay(null);
-            setShouldRenderTooltip(false);
-          }}
-        >
-          <div className="compact-calendar__tooltip-content">
-            {getEventsOnDay(hoveredDay).map((event, index) => (
-              <div 
-                key={event.id} 
-                className="compact-calendar__tooltip-event"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(`/dashboard/events/${event.id}`);
-                }}
-              >
-                <div className="compact-calendar__tooltip-title">{event.title}</div>
-                <div className="compact-calendar__tooltip-details">
-                  <span><Clock size={12} /> {formatEventTime(event.date)}</span>
-                  {event.location && (
-                    <span><MapPin size={12} /> {event.location}</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>,
-        document.body
-      )}
     </div>
   );
-};
-
-export default CompactCalendar;
-
+}

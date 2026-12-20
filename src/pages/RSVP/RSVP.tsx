@@ -25,9 +25,8 @@ import AppLoader from '../../components/common/AppLoader/AppLoader';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher/LanguageSwitcher';
 import LazyEventLocationMap from '../../components/dashboard/Events/EventDetails/EventLocationMap/LazyEventLocationMap';
 import EventWeatherPanel from '../../components/common/EventWeatherPanel/EventWeatherPanel';
-import { NewRSVPService } from '../../services/firebase/newRSVPService';
-import { NotificationTriggers } from '../../services/notificationTriggers';
-import { RSVPResponse, Guest, Event, GuestStatus, PartyMember, GuestInvitationKind } from '../../types';
+import { NewRSVPService, type InvitationEvent } from '../../services/firebase/newRSVPService';
+import { RSVPResponse, Guest, GuestStatus, PartyMember, GuestInvitationKind } from '../../types';
 import RSVPEventCountdown from './RSVPEventCountdown';
 import RSVPCalendarActions from './RSVPCalendarActions';
 import RSVPOrganizerContact from './RSVPOrganizerContact';
@@ -79,6 +78,11 @@ const getSubmittedStatusIcon = (status: RsvpSubmittedStatus): React.ReactNode =>
 };
 
 const RSVP: React.FC = () => {
+  const { token } = useParams<{ token: string }>();
+  return <InvitationPage key={token} />;
+};
+
+const InvitationPage: React.FC = () => {
   const { t } = useTranslation();
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
@@ -86,10 +90,12 @@ const RSVP: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [guest, setGuest] = useState<Guest | null>(null);
-  const [event, setEvent] = useState<Event | null>(null);
+  const [event, setEvent] = useState<InvitationEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<'missingToken' | 'tokenNotFound' | 'loadFailed' | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [alreadyResponded, setAlreadyResponded] = useState(false);
+  const [eventPassed, setEventPassed] = useState(false);
   const [deadlineExpired, setDeadlineExpired] = useState(false);
   // Ostatnia zapisana odpowiedź gościa (do odznacznika) — niezależna od bieżącego wyboru w formularzu
   const [savedStatus, setSavedStatus] = useState<GuestStatus>('pending');
@@ -138,23 +144,26 @@ const RSVP: React.FC = () => {
   const loadRSVPData = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       setError(null);
       setDeadlineExpired(false);
 
       if (!token) {
-        setError(t('rsvp.errors.missingToken'));
+        setLoadError('missingToken');
         return;
       }
 
       const rsvpData = await NewRSVPService.getRSVPData(token);
       if (!rsvpData) {
-        setError(t('rsvp.errors.tokenNotFound'));
+        setLoadError('tokenNotFound');
         return;
       }
 
       const { eventGuest, event: eventData } = rsvpData;
-      if (!eventGuest) {
-        setEvent(eventData);
+      if (!eventGuest || !eventData) {
+        setEvent(null);
+        setGuest(null);
+        setEventPassed(Boolean(rsvpData.eventPassed));
         setSavedStatus('pending');
         setDeadlineExpired(true);
         return;
@@ -212,19 +221,16 @@ const RSVP: React.FC = () => {
       if (isRsvpDeadlinePassed(deadline)) {
         setDeadlineExpired(true);
       }
-    } catch (err: any) {
-      console.error('Błąd podczas ładowania danych RSVP:', err);
-      setError(err.message || t('rsvp.errors.loadFailed'));
+    } catch {
+      setLoadError('loadFailed');
     } finally {
       setLoading(false);
     }
-  }, [token, t]);
+  }, [token]);
 
   useEffect(() => {
-    if (token) {
-      loadRSVPData();
-    }
-  }, [token, loadRSVPData]);
+    void loadRSVPData();
+  }, [loadRSVPData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -270,19 +276,6 @@ const RSVP: React.FC = () => {
       setSavedStatus(selectedStatus);
       setAlreadyResponded(true);
       setSubmitted(true);
-
-      if (event && guest) {
-        void NotificationTriggers.onGuestResponse(
-          event.id,
-          guest.id,
-          response,
-          {
-            event,
-            guestName: `${guest.firstName} ${guest.lastName}`.trim(),
-            guestEmail: guest.email,
-          }
-        );
-      }
     } catch (err: any) {
       console.error('Błąd podczas wysyłania odpowiedzi:', err);
       setError(err.message || t('rsvp.errors.submitFailed'));
@@ -305,7 +298,7 @@ const RSVP: React.FC = () => {
       minute: '2-digit',
     });
 
-  const renderStateEventBlock = (eventData: Event) => {
+  const renderStateEventBlock = (eventData: InvitationEvent) => {
     const location = eventData.location
       ? formatRsvpLocationDisplay(eventData.location, { maxLength: 48 })
       : null;
@@ -352,17 +345,26 @@ const RSVP: React.FC = () => {
     return <AppLoader />;
   }
 
-  if (error && (!guest || !event)) {
+  if (loadError) {
     return (
       <div className="rsvp rsvp--state">
         <div className="rsvp-state-card">
           {renderStateCardHead(
             <AlertCircle size={32} />,
             'error',
-            t('rsvp.errors.genericTitle'),
-            error
+            loadError === 'loadFailed' ? t('rsvp.errors.genericTitle') : t('rsvp.notFound.title'),
+            t(`rsvp.errors.${loadError}`)
           )}
           <div className="rsvp-state-card__actions">
+            {loadError === 'loadFailed' && (
+              <button
+                type="button"
+                className="rsvp-btn rsvp-btn--primary"
+                onClick={() => void loadRSVPData()}
+              >
+                {t('rsvp.errors.retry')}
+              </button>
+            )}
             <button className="rsvp-btn rsvp-btn--ghost" onClick={() => navigate('/')}>
               <ArrowLeft size={18} />
               {t('common.backToHome')}
@@ -437,6 +439,7 @@ const RSVP: React.FC = () => {
                 onClick={() => {
                   setSubmitted(false);
                   setAlreadyResponded(true);
+                  if (plusOne && !isMultiSeat) void loadRSVPData();
                 }}
               >
                 <PenLine size={18} />
@@ -457,11 +460,11 @@ const RSVP: React.FC = () => {
     );
   }
 
-  if (deadlineExpired && event) {
+  if (deadlineExpired) {
     const savedLabel =
       savedStatus !== 'pending' ? statusBadge[savedStatus]?.label : null;
     // Rozróżnienie: wydarzenie już się odbyło vs. minął tylko termin RSVP (wydarzenie wciąż przed nami)
-    const eventHasPassed = event.date.getTime() < Date.now();
+    const eventHasPassed = event ? event.date.getTime() < Date.now() : eventPassed;
     return (
       <div className="rsvp rsvp--state">
         <div className="rsvp-state-card">
@@ -480,7 +483,7 @@ const RSVP: React.FC = () => {
             }`
           )}
 
-          {renderStateEventBlock(event)}
+          {event && renderStateEventBlock(event)}
 
           <p className="rsvp-state-card__hint">
             {eventHasPassed
@@ -620,6 +623,11 @@ const RSVP: React.FC = () => {
               )}
             </div>
 
+            {!alreadyResponded && (
+              <p className="rsvp-form-card__note">
+                {t(event.requireRSVP ? 'rsvp.form.responseRequired' : 'rsvp.form.responseOptional')}
+              </p>
+            )}
             {alreadyResponded && (
               <div className="rsvp-form-card__note">
                 <Info size={16} />

@@ -1,0 +1,46 @@
+.street-map-fallback {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(12px, 3vw, 24px);
+  gap: 16px;
+  color: var(--dashboard-ink);
+  background: var(--dashboard-surface-muted);
+  font-size: 14px;
+
+  &__notice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px 20px;
+    width: 100%;
+
+    span,
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    svg {
+      flex: none;
+    }
+
+    button {
+      min-height: 40px;
+      padding: 8px 14px;
+      font: inherit;
+      font-weight: 600;
+      color: var(--dashboard-accent);
+      background: var(--dashboard-accent-soft);
+      border: 1px solid var(--dashboard-line);
+      border-radius: 12px;
+      cursor: pointer;
+      &:hover {
+        border-color: currentColor;
+      }
+    }
+  }
+}

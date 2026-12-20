@@ -1,5 +1,5 @@
 // components/dashboard/Settings/PlanSettings/PlanSettings.tsx
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Check,
   Crown,
@@ -14,13 +14,15 @@ import { useAuth } from '../../../../hooks/useAuth';
 import { usePayments } from '../../../../hooks/usePayments';
 import {
   EventService,
-  EventStats,
+  summarizeEvents,
 } from '../../../../services/firebase/eventService';
 import {
   getPlanLimits,
   PlanType,
 } from '../../../../services/firebase/planLimitsService';
-import { getPlanCatalog } from '../../../../constants/plans';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../../../../config/queryClient';
+import { getPlanCatalog, getYearlyDiscountPercent } from '../../../../constants/plans';
 import './PlanSettings.scss';
 import { useDashboardViewMotion } from '../../../../hooks/useDashboardViewMotion';
 import PageHeader from '../../../common/PageHeader/PageHeader';
@@ -38,8 +40,13 @@ const PlanSettings: React.FC = () => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(
     'monthly'
   );
-  const [usageStats, setUsageStats] = useState<EventStats | null>(null);
-  const [loadingStats, setLoadingStats] = useState(false);
+  const usage = useQuery({
+    queryKey: queryKeys.dashboardEvents(user?.id ?? ''),
+    enabled: !!user?.id,
+    queryFn: () => EventService.getDashboardEvents(user!.id),
+    select: summarizeEvents,
+  });
+  const usageStats = usage.data;
   const {
     isLoading: paymentLoading,
     error: paymentError,
@@ -68,26 +75,7 @@ const PlanSettings: React.FC = () => {
   }, [t]);
 
   const currentPlan = plans.find(p => p.id === user?.planType) ?? plans[0];
-  const yearlyDiscount = 17;
-
-  const loadUsageStats = useCallback(async () => {
-    if (!user?.id) return;
-    setLoadingStats(true);
-    try {
-      const stats = await EventService.getEventStats(user.id);
-      setUsageStats(stats);
-    } catch (error) {
-      console.error('Błąd podczas ładowania statystyk:', error);
-    } finally {
-      setLoadingStats(false);
-    }
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (user) {
-      loadUsageStats();
-    }
-  }, [user, loadUsageStats]);
+  const yearlyDiscount = getYearlyDiscountPercent();
 
   const getPrice = (plan: (typeof plans)[0]) => {
     if (plan.price.monthly === 0) return 'Darmowy';
@@ -196,7 +184,14 @@ const PlanSettings: React.FC = () => {
 
         <div className="plan-settings__usage-section">
           <h3 className="plan-settings__usage-title">Wykorzystanie zasobów</h3>
-          {loadingStats ? (
+          {usage.isError ? (
+            <div role="alert">
+              Nie udało się pobrać wykorzystania planu.{' '}
+              <button className="pp-btn pp-btn--outline" onClick={() => void usage.refetch()}>
+                Spróbuj ponownie
+              </button>
+            </div>
+          ) : usage.isPending ? (
             <div className="plan-settings__loading">
               <Loader size={16} className="plan-settings__spinner" />
               <span>Ładowanie statystyk...</span>
@@ -222,7 +217,7 @@ const PlanSettings: React.FC = () => {
               <div className="plan-settings__usage-item">
                 <div className="plan-settings__usage-item-header">
                   <span className="plan-settings__usage-item-label">
-                    Goście
+                    Miejsca we wszystkich wydarzeniach
                   </span>
                   <span className="plan-settings__usage-item-count">
                     {guestsUsed} / {guestsLimit}

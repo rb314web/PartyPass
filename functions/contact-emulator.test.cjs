@@ -102,6 +102,12 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     guestCount: 0,
     pendingCount: 0,
     maxGuests: 1,
+    description: '',
+    updatedAt: new Date(),
+    title: 'Zaproszenie',
+    location: 'Test',
+    isPublic: false,
+    privateMetadata: 'internal',
     date: new Date(Date.now() + 3600000),
   });
   const created = await call('create', { data });
@@ -135,6 +141,29 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     expiresAt: new Date(Date.now() + 3600000),
   });
   const path = 'guests/' + guest.id;
+  const tokensForEvent = store =>
+    sdk.query(
+      sdk.collection(store, 'rsvpTokens'),
+      sdk.where('eventId', '==', eventId)
+    );
+  assert.equal((await sdk.getDocs(tokensForEvent(mine))).size, 1);
+  await assert.rejects(sdk.getDocs(tokensForEvent(foreign)), {
+    code: 'permission-denied',
+  });
+  await db
+    .collection('invitationLogs')
+    .add({ eventId, userId: uid, sentAt: new Date() });
+  const logs = store =>
+    sdk.query(
+      sdk.collection(store, 'invitationLogs'),
+      sdk.where('userId', '==', uid),
+      sdk.where('eventId', '==', eventId),
+      sdk.orderBy('sentAt', 'desc')
+    );
+  assert.equal((await sdk.getDocs(logs(mine))).size, 1);
+  await assert.rejects(sdk.getDocs(logs(foreign)), {
+    code: 'permission-denied',
+  });
   assert.equal(
     (
       await sdk.getDocs(
@@ -179,7 +208,12 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     1
   );
   for (const stranger of [foreign, anon]) {
-    for (const key of [path, 'rsvpTokens/' + token, 'contacts/' + contactId])
+    for (const key of [
+      'events/' + eventId,
+      path,
+      'rsvpTokens/' + token,
+      'contacts/' + contactId,
+    ])
       await assert.rejects(sdk.getDoc(sdk.doc(stranger, key)), {
         code: 'permission-denied',
       });
@@ -191,7 +225,36 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     sdk.updateDoc(sdk.doc(mine, 'contacts', contactId), { notes: 'invalid' }),
     { code: 'permission-denied' }
   );
-  assert.equal((await readInvitation.run({ token }, {})).guest.notes, '');
+  assert.ok((await sdk.getDoc(sdk.doc(mine, 'events', eventId))).exists());
+  const mineEvent = sdk.doc(mine, 'events', eventId);
+  await sdk.updateDoc(mineEvent, {
+    description: 'Po zmianie',
+    updatedAt: new Date(),
+  });
+  await assert.rejects(sdk.updateDoc(mineEvent, { guestCount: 0 }), {
+    code: 'permission-denied',
+  });
+  await assert.rejects(
+    sdk.updateDoc(sdk.doc(mine, path), { invitedSeatCount: 2 }),
+    { code: 'permission-denied' }
+  );
+  await assert.rejects(sdk.deleteDoc(mineEvent), { code: 'permission-denied' });
+  await assert.rejects(
+    sdk.addDoc(
+      sdk.collection(mine, 'events'),
+      (await sdk.getDoc(mineEvent)).data()
+    ),
+    { code: 'permission-denied' }
+  );
+  assert.equal(await readInvitation.run({ token: randomUUID() }, {}), null);
+  const preview = await readInvitation.run({ token }, {});
+  assert.equal(preview.guest.notes, '');
+  assert.equal(preview.event.title, 'Zaproszenie');
+  assert.equal(preview.event.location, 'Test');
+  assert.equal(preview.event.description, 'Po zmianie');
+  assert.equal(preview.event.userId, undefined);
+  assert.equal(preview.event.privateMetadata, undefined);
+  assert.equal(preview.event.guestCount, undefined);
   await processRSVPResponse.run(
     {
       token,
@@ -234,6 +297,27 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     (await readInvitation.run({ token }, {})).guest.firstName,
     'Ala'
   );
+  const tokenDoc = db.doc('rsvpTokens/' + token);
+  // Skrócenie terminu po wystawieniu linku obowiązuje również już otwarty formularz.
+  await event.update({ rsvpDeadline: new Date(Date.now() - 60000) });
+  const closed = await readInvitation.run({ token }, {});
+  assert.equal(closed.event, null);
+  assert.equal(closed.guest, null);
+  assert.equal(closed.eventPassed, false);
+  await assert.rejects(
+    processRSVPResponse.run({ token, response: { status: 'declined' } }, {}),
+    { code: 'failed-precondition' }
+  );
+  assert.equal((await db.doc(path).get()).get('status'), 'accepted');
+  assert.equal((await event.get()).get('acceptedCount'), 1);
+  await event.update({ rsvpDeadline: new Date(Date.now() + 7200000) });
+  await tokenDoc.update({ expiresAt: new Date(0) });
+  assert.equal((await readInvitation.run({ token }, {})).event, null);
+  await assert.rejects(
+    processRSVPResponse.run({ token, response: { status: 'accepted' } }, {}),
+    { code: 'failed-precondition' }
+  );
+  await tokenDoc.update({ expiresAt: new Date(Date.now() + 3600000) });
   await event.update({ status: 'cancelled' });
   assert.equal(await readInvitation.run({ token }, {}), null);
   await assert.rejects(
@@ -241,8 +325,74 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     { code: 'failed-precondition' }
   );
   await event.update({ status: 'active', date: new Date(0) });
-  assert.equal((await readInvitation.run({ token }, {})).guest, null);
+  const expired = await readInvitation.run({ token }, {});
+  assert.equal(expired.guest, null);
+  assert.equal(expired.event, null);
+  assert.equal(expired.eventPassed, true);
+  await assert.rejects(
+    processRSVPResponse.run({ token, response: { status: 'declined' } }, {}),
+    { code: 'failed-precondition' }
+  );
 });
+test('starszy link z guestId działa aż do upływu terminu RSVP', async () => {
+  const owner = randomUUID();
+  const event = db.collection('events').doc();
+  const guest = db.collection('guests').doc();
+  const token = 'old-link-' + randomUUID();
+  await event.set({
+    userId: owner,
+    title: 'Starsze zaproszenie',
+    date: new Date(Date.now() + 86400000),
+    status: 'active',
+    guestCount: 1,
+    pendingCount: 1,
+  });
+  await guest.set({
+    eventId: event.id,
+    firstName: 'Ala',
+    status: 'pending',
+    notes: 'Prywatna notatka organizatora',
+  });
+  await db.collection('rsvpTokens').add({
+    eventId: event.id,
+    guestId: guest.id,
+    token,
+    createdAt: new Date(),
+  });
+
+  const read = () => readInvitation.run({ token }, {});
+  const reply = () =>
+    processRSVPResponse.run({ token, response: { status: 'accepted' } }, {});
+  const preview = await read();
+  assert.equal(preview.meta.eventGuestId, guest.id);
+  assert.equal(preview.guest.firstName, 'Ala');
+  assert.equal(preview.guest.notes, '');
+  await reply();
+  assert.equal((await read()).guest.status, 'accepted');
+  assert.equal((await event.get()).get('acceptedCount'), 1);
+  await event.update({ rsvpDeadline: new Date(Date.now() - 60000) });
+  const expired = await read();
+  assert.equal(expired.guest, null);
+  assert.equal(expired.event, null);
+  await assert.rejects(reply(), { code: 'failed-precondition' });
+});
+
+test('niepełne powiązania zaproszenia nie powodują awarii odczytu ani zapisu', async () => {
+  for (const fields of [
+    { eventId },
+    { eventId, guestId: 'guest/invalid' },
+    { eventGuestId: 'guest' },
+  ]) {
+    const token = randomUUID();
+    await db.collection('rsvpTokens').add({ token, ...fields });
+    assert.equal(await readInvitation.run({ token }, {}), null);
+    await assert.rejects(
+      processRSVPResponse.run({ token, response: { status: 'accepted' } }, {}),
+      { code: 'not-found' }
+    );
+  }
+});
+
 test('concurrent creates and legacy addresses', async () => {
   const owner = randomUUID();
   const legacy = db.collection('contacts').doc();
@@ -275,6 +425,16 @@ test('płatność przyznaje plan tylko raz i tylko dla zgodnego zamówienia', as
     { auth: { uid } }
   );
   assert.equal(order.fields.Amount, '29.00');
+  for (const [plan, expected] of [
+    ['pro', '290.00'],
+    ['enterprise', '990.00'],
+  ]) {
+    const annual = await beginPayment.run(
+      { plan, cycle: 'yearly' },
+      { auth: { uid } }
+    );
+    assert.equal(annual.fields.Amount, expected);
+  }
   const other = await beginPayment.run(
     { plan: 'enterprise', cycle: 'monthly' },
     { auth: { uid } }
@@ -292,6 +452,13 @@ test('płatność przyznaje plan tylko raz i tylko dla zgodnego zamówienia', as
   assert.equal(await settle(terms), true);
   const updated = await profile.get();
   assert.equal(updated.get('planType'), 'pro');
+  await assert.rejects(
+    beginPayment.run(
+      { plan: 'enterprise', cycle: 'monthly' },
+      { auth: { uid } }
+    ),
+    { code: 'failed-precondition' }
+  );
   assert.equal(await settle(terms), true);
   assert.equal(
     (await profile.get()).get('paidUntil').toMillis(),
@@ -345,4 +512,324 @@ test('sprzątanie konta można wznowić bez naruszenia danych innego konta', asy
   for (const ref of [...refs, event])
     assert.equal((await ref.get()).exists, false);
   assert.ok((await survivor.get()).exists);
+});
+
+test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', async () => {
+  const { eventCommand } = require(built + '/events');
+  const owner = randomUUID();
+  const run = (action, input = {}, user = owner) =>
+    eventCommand.run({ action, ...input }, { auth: { uid: user } });
+  await db.doc('users/' + owner).set({ planType: 'starter' });
+  const data = {
+    title: 'Rocznica',
+    date: Date.now() + 86400000,
+    location: 'Warszawa',
+    maxGuests: 50,
+    allowPlusOne: true,
+    isPrivate: true,
+    requireRSVP: false,
+    latitude: 52.23,
+    longitude: 21.01,
+    rsvpDeadline: Date.now() + 3600000,
+  };
+  const { id: eventId } = await run('create', data);
+  const event = db.doc('events/' + eventId);
+  const saved = (await event.get()).data();
+  assert.equal(saved.allowPlusOne, true);
+  assert.equal(saved.isPublic, false);
+  assert.equal(saved.requireRSVP, false);
+  assert.equal(saved.latitude, data.latitude);
+  assert.equal(saved.longitude, data.longitude);
+  assert.equal(saved.settings.sendReminders, false);
+  const contact = await call(
+    'create',
+    { data: { firstName: 'Ala', lastName: 'Test', email: 'ala@example.org' } },
+    owner
+  );
+  const { id: guestId } = await call(
+    'invite',
+    {
+      eventId,
+      contactId: contact.id,
+      data: { invitationKind: 'individual_with_companion' },
+    },
+    owner
+  );
+  await run('changeParty', {
+    eventId,
+    guestId,
+    kind: 'couple',
+    partner: { firstName: 'Jan', lastName: 'Test' },
+  });
+  const guest = db.doc('guests/' + guestId);
+  await guest.update({
+    status: 'accepted',
+    attendingCount: 2,
+    rsvpNotes: 'stare',
+    rsvpToken: 'stary',
+  });
+  const opts = {
+    eventId,
+    title: 'Kopia',
+    date: Date.now() + 172800000,
+    includeGuests: true,
+  };
+  await db.doc('users/' + other).set({ planType: 'starter' });
+  await assert.rejects(run('duplicate', opts, other), {
+    code: 'permission-denied',
+  });
+  const { id: copyId } = await run('duplicate', opts);
+  const copy = (await db.doc('events/' + copyId).get()).data();
+  assert.equal(copy.guestCount, 2);
+  assert.equal(copy.pendingCount, 2);
+  assert.equal(copy.rsvpDeadline, undefined);
+  assert.equal(copy.allowPlusOne, true);
+  const copied = await db
+    .collection('guests')
+    .where('eventId', '==', copyId)
+    .get();
+  assert.equal(copied.size, 1);
+  const row = copied.docs[0].data();
+  assert.equal(row.status, 'pending');
+  assert.equal(row.invitedSeatCount, 2);
+  assert.equal(row.contactId, contact.id);
+  assert.equal(row.partyMembers[1].firstName, 'Jan');
+  assert.equal(row.invitationKind, 'couple');
+  assert.equal(row.rsvpNotes, undefined);
+  assert.equal(row.rsvpToken, undefined);
+  const old = await db.collection('guests').add({
+    eventId,
+    userId: owner,
+    firstName: 'Ewa',
+    email: 'ewa@example.org',
+    invitedAt: (await guest.get()).get('invitedAt'),
+    status: 'pending',
+  });
+  const withLegacy = await run('duplicate', opts);
+  assert.equal(withLegacy.seats, 3);
+  const oldCopies = await db
+    .collection('guests')
+    .where('eventId', '==', withLegacy.id)
+    .get();
+  assert.ok(oldCopies.docs.some(d => d.get('email') === 'ewa@example.org'));
+  await run('delete', { eventId: withLegacy.id });
+  await old.delete();
+  const legacy = await run('addGuest', {
+    eventId,
+    guest: { firstName: 'Ewa', email: 'ewa@example.org' },
+  });
+  const token = db.collection('rsvpTokens').doc();
+  await token.set({ eventId, eventGuestId: legacy.id, token: randomUUID() });
+  await run('removeGuest', { eventId, guestId: legacy.id });
+  assert.equal((await token.get()).exists, false);
+  assert.equal((await event.get()).get('guestCount'), 2);
+  await db
+    .collection('events')
+    .add({ userId: owner, status: 'completed', guestCount: 44 });
+  await db
+    .collection('events')
+    .add({ userId: owner, status: 'cancelled', guestCount: 1 });
+  await assert.rejects(run('duplicate', opts), { code: 'resource-exhausted' });
+  const all = db.collection('events').where('userId', '==', owner);
+  assert.equal((await all.get()).size, 4);
+  const { id: last } = await run('addGuest', {
+    eventId,
+    guest: { firstName: 'Ewa' },
+  });
+  await assert.rejects(
+    run('changeParty', { eventId, guestId: last, kind: 'couple' }),
+    { code: 'resource-exhausted' }
+  );
+  await assert.rejects(
+    run('addGuest', { eventId, guest: { firstName: 'Jan' } }),
+    { code: 'resource-exhausted' }
+  );
+  await token.set({ eventId, eventGuestId: guestId, token: randomUUID() });
+  await run('delete', { eventId });
+  assert.equal((await event.get()).exists, false);
+  assert.equal((await token.get()).exists, false);
+  assert.equal((await guest.get()).exists, false);
+  assert.ok((await copied.docs[0].ref.get()).exists);
+  assert.ok((await db.doc('contacts/' + contact.id).get()).exists);
+});
+
+test('tworzenie i kopiowanie współdzielą ostatnie miejsce w planie', async () => {
+  const { eventCommand } = require(built + '/events');
+  const owner = randomUUID();
+  await db.doc('users/' + owner).set({ planType: 'starter' });
+  const run = (action, data) =>
+    eventCommand.run({ action, ...data }, { auth: { uid: owner } });
+  const data = {
+    title: 'Test',
+    location: 'Test',
+    maxGuests: 5,
+    date: Date.now() + 86400000,
+  };
+  const { id } = await run('create', data);
+  for (let i = 0; i < 8; i++)
+    await db.collection('events').add({ userId: owner, guestCount: 0 });
+  const results = await Promise.allSettled([
+    run('create', data),
+    run('duplicate', { ...data, eventId: id }),
+  ]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(
+    results.find(r => r.status === 'rejected').reason.code,
+    'resource-exhausted'
+  );
+  assert.equal(
+    (await db.collection('events').where('userId', '==', owner).get()).size,
+    10
+  );
+});
+
+for (const [planType, events, seats, contacts] of [
+  ['starter', 10, 50, 50],
+  ['pro', 50, 500, 1000],
+]) {
+  test(
+    planType +
+      ': granice kontaktów, miejsc i wydarzeń oraz przejście na Enterprise',
+    async () => {
+      const { eventCommand } = require(built + '/events');
+      const owner = randomUUID();
+      const profile = db.doc('users/' + owner);
+      await profile.set({ planType });
+      const run = (action, input) =>
+        eventCommand.run({ action, ...input }, { auth: { uid: owner } });
+      const options = {
+        title: 'Test',
+        date: Date.now() + 86400000,
+        location: 'Test',
+        maxGuests: 10,
+      };
+      const { id: eventId } = await run('create', options);
+      const seed = db.batch();
+      for (let i = 0; i < events - 2; i++) {
+        seed.create(db.collection('events').doc(), {
+          userId: owner,
+          status: 'completed',
+          guestCount: i === 0 ? seats - 1 : 0,
+        });
+      }
+      await seed.commit();
+      for (let offset = 0; offset < contacts - 1; offset += 400) {
+        const batch = db.batch();
+        for (let i = offset; i < Math.min(offset + 400, contacts - 1); i++) {
+          batch.create(db.collection('contacts').doc(), {
+            userId: owner,
+            email: i + '@example.test',
+          });
+        }
+        await batch.commit();
+      }
+      const addContact = email =>
+        call('create', { data: { ...data, email } }, owner);
+      const { id: contactId } = await addContact('last@example.test');
+      const invite = () =>
+        call('invite', { eventId, contactId, data: {} }, owner);
+      await invite();
+      const extraContact = () => addContact('another@example.test');
+      const addGuest = () =>
+        run('addGuest', { eventId, guest: { firstName: 'Jan' } });
+      const copy = includeGuests =>
+        run('duplicate', { ...options, eventId, includeGuests });
+      const full = { code: 'resource-exhausted' };
+      await assert.rejects(extraContact(), full);
+      await assert.rejects(addGuest(), full);
+      await assert.rejects(copy(true), full);
+      const { id } = await copy(false);
+      assert.equal((await db.doc('events/' + id).get()).get('guestCount'), 0);
+      await assert.rejects(run('create', options), full);
+      await assert.rejects(copy(false), full);
+      await profile.update({ planType: 'enterprise' });
+      await extraContact();
+      await addGuest();
+      assert.equal((await copy(true)).seats, 2);
+    }
+  );
+}
+
+test('RSVP z osobą towarzyszącą rezerwuje drugie miejsce dokładnie raz', async () => {
+  const { eventCommand } = require(built + '/events');
+  const owner = randomUUID();
+  await db.doc('users/' + owner).set({ planType: 'starter' });
+  await db
+    .doc('userSettings/' + owner)
+    .set({ notifications: { email: { enabled: false } } });
+  const run = (action, input) =>
+    eventCommand.run({ action, ...input }, { auth: { uid: owner } });
+  const { id: eventId } = await run('create', {
+    title: 'Test',
+    location: 'Test',
+    maxGuests: 1,
+    date: Date.now() + 86400000,
+    allowPlusOne: true,
+  });
+  const event = db.doc('events/' + eventId);
+  const contact = await call('create', { data }, owner);
+  const guest = await call(
+    'invite',
+    { eventId, contactId: contact.id, data: {} },
+    owner
+  );
+  const token = randomUUID();
+  await db.doc('rsvpTokens/' + token).set({
+    eventId,
+    eventGuestId: guest.id,
+    token,
+    isUsed: false,
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 3600000),
+  });
+  const respond = () =>
+    processRSVPResponse.run(
+      {
+        token,
+        response: {
+          status: 'accepted',
+          plusOne: true,
+          plusOneType: 'withDetails',
+          plusOneDetails: { firstName: 'Jan', lastName: 'Test' },
+        },
+      },
+      {}
+    );
+  await assert.rejects(respond(), { code: 'failed-precondition' });
+  await event.update({ maxGuests: 2 });
+  const full = await db
+    .collection('events')
+    .add({ userId: owner, guestCount: 49, status: 'completed' });
+  await assert.rejects(respond(), { code: 'resource-exhausted' });
+  assert.equal((await event.get()).get('pendingCount'), 1);
+  await full.update({ guestCount: 48 });
+  await respond();
+  await respond();
+  const saved = (await event.get()).data();
+  assert.equal(saved.guestCount, 2);
+  assert.equal(saved.acceptedCount, 2);
+  assert.equal(saved.pendingCount, 0);
+  const preview = await readInvitation.run({ token }, {});
+  assert.equal(preview.guest.invitedSeatCount, 2);
+  assert.equal(preview.guest.partyMembers[1].firstName, 'Jan');
+  assert.deepEqual(
+    preview.guest.attendingMemberIds,
+    preview.guest.partyMembers.map(member => member.id)
+  );
+  await processRSVPResponse.run(
+    {
+      token,
+      response: {
+        status: 'accepted',
+        attendingMemberIds: [preview.guest.partyMembers[0].id],
+      },
+    },
+    {}
+  );
+  assert.equal((await event.get()).get('acceptedCount'), 1);
+  assert.equal((await event.get()).get('declinedCount'), 1);
+  await run('removeGuest', { eventId, guestId: guest.id });
+  assert.equal((await event.get()).get('guestCount'), 0);
+  assert.equal((await event.get()).get('acceptedCount'), 0);
+  assert.equal(await readInvitation.run({ token }, {}), null);
 });

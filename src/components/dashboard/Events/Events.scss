@@ -3,23 +3,11 @@
 
 .events {
   min-height: 100vh;
-  width: 100%;
-  margin: 0 auto;
-  max-width: 1600px;
-  padding: var(--space-3xl) var(--space-4xl);
   background: var(--bg-secondary);
   color: var(--text-primary);
   display: flex;
   flex-direction: column;
   gap: clamp(24px, 3vw, 40px);
-
-  @media (max-width: 768px) {
-    padding: var(--space-2xl) var(--space-xl);
-  }
-
-  @media (max-width: 480px) {
-    padding: var(--space-xl) var(--space-lg);
-  }
 }
 
 // Odstępy między sekcjami w treści (summary, toolbar, siatka)
@@ -767,7 +755,6 @@
 
 @media (max-width: 768px) {
   .events {
-    padding: clamp(24px, 6vw, 40px);
     gap: var(--space-xl);
   }
 

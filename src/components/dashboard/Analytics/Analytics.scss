@@ -5,9 +5,6 @@
   --line: color-mix(in srgb, var(--text-primary) 16%, transparent);
   --accent: color-mix(in srgb, #846cff 58%, var(--text-primary));
   --tint: color-mix(in srgb, #846cff 9%, var(--bg-primary));
-  width: 100%;
-  min-width: 0;
-  padding: clamp(16px, 2vw, 32px);
   color: var(--text-primary);
 
   .page-header {

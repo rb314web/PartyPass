@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { EventService } from '../../../../services/firebase/eventService';
-import { canCreateEvent, getEventLimitErrorMessage, PlanType } from '../../../../services/firebase/planLimitsService';
+import { getPlanLimits, canCreateEvent, getEventLimitErrorMessage, PlanType } from '../../../../services/firebase/planLimitsService';
 import LazyLocationPicker from '../shared/LazyLocationPicker';
 import Modal from '../../../common/Modal/Modal';
 import PageHeader from '../../../common/PageHeader/PageHeader';
@@ -38,7 +38,6 @@ interface EventFormData {
   isPrivate: boolean;
   requireRSVP: boolean;
   allowPlusOne: boolean;
-  sendReminders: boolean;
   dresscode: string;
   additionalInfo: string;
 }
@@ -61,10 +60,9 @@ const CreateEvent: React.FC = () => {
     longitude: undefined,
     maxGuests: 50,
     tags: [],
-    isPrivate: false,
+    isPrivate: true,
     requireRSVP: true,
     allowPlusOne: false,
-    sendReminders: true,
     dresscode: '',
     additionalInfo: '',
   });
@@ -85,44 +83,32 @@ const CreateEvent: React.FC = () => {
     {
       id: 1,
       title: 'Podstawowe informacje',
+      shortTitle: 'Podstawy',
       icon: FileText,
       description: 'Nazwij wydarzenie i opowiedz, co planujesz.',
     },
     {
       id: 2,
       title: 'Data i miejsce',
+      shortTitle: 'Termin',
       icon: Calendar,
       description: 'Ustal termin oraz lokalizację spotkania.',
     },
     {
       id: 3,
       title: 'Goście i ustawienia',
+      shortTitle: 'Goście',
       icon: Users,
       description: 'Określ limit miejsc i dodatkowe preferencje.',
     },
   ];
 
-  const planLimits = {
-    starter: { maxGuests: 50 },
-    pro: { maxGuests: 200 },
-    enterprise: { maxGuests: 9999 },
-  } as const;
-
-  const planNames: Record<keyof typeof planLimits, string> = {
-    starter: 'Starter',
-    pro: 'Pro',
-    enterprise: 'Enterprise',
+  const planNames: Record<PlanType, string> = {
+    starter: 'Starter', pro: 'Pro', enterprise: 'Enterprise',
   };
-
-  const resolvePlan = (plan?: string): keyof typeof planLimits => {
-    if (plan && plan in planLimits) {
-      return plan as keyof typeof planLimits;
-    }
-    return 'starter';
-  };
-
-  const userPlan = resolvePlan(user?.planType);
-  const maxAllowed = planLimits[userPlan].maxGuests;
+  const userPlan = user?.planType ?? 'starter';
+  const maxAllowed = getPlanLimits(userPlan).guests;
+  const limitLabel = Number.isFinite(maxAllowed) ? `limit ${maxAllowed} gości łącznie` : 'bez limitu gości';
   const planDisplayName = planNames[userPlan];
   const totalSteps = steps.length;
 
@@ -225,7 +211,7 @@ const CreateEvent: React.FC = () => {
             </div>
           )}
           <div className="create-event__summary-footnote">
-            Plan {planDisplayName} • limit {maxAllowed} gości
+            Plan {planDisplayName} • {limitLabel}
           </div>
         </div>
 
@@ -298,10 +284,9 @@ const CreateEvent: React.FC = () => {
               longitude: event.longitude,
               maxGuests: event.maxGuests,
               tags: event.tags || [],
-              isPrivate: event.isPrivate || false,
-              requireRSVP: event.requireRSVP || false,
+              isPrivate: event.isPrivate ?? true,
+              requireRSVP: event.requireRSVP ?? true,
               allowPlusOne: event.allowPlusOne || false,
-              sendReminders: event.sendReminders || false,
               dresscode: event.dresscode || '',
               additionalInfo: event.additionalInfo || '',
             });
@@ -615,7 +600,6 @@ const CreateEvent: React.FC = () => {
         isPrivate: formData.isPrivate,
         requireRSVP: formData.requireRSVP,
         allowPlusOne: formData.allowPlusOne,
-        sendReminders: formData.sendReminders,
         dresscode: formData.dresscode || '',
         additionalInfo: formData.additionalInfo || '',
         guestCount: 0,
@@ -852,14 +836,13 @@ const CreateEvent: React.FC = () => {
                 onChange={handleNumberChange}
                 className={`pp-input ${errors.maxGuests ? 'pp-input--error' : ''}`}
                 min="1"
-                max={maxAllowed}
+                max={Number.isFinite(maxAllowed) ? maxAllowed : undefined}
               />
               {errors.maxGuests && (
                 <span className="pp-field-error create-event__error">{errors.maxGuests}</span>
               )}
               <div className="create-event__field-help">
-                Twój plan {planDisplayName} pozwala na maksymalnie {maxAllowed}{' '}
-                gości
+                Plan {planDisplayName} • {limitLabel}
               </div>
             </div>
 
@@ -924,7 +907,7 @@ const CreateEvent: React.FC = () => {
                       Wymagaj potwierdzenia obecności
                     </span>
                     <span className="create-event__option-description">
-                      Goście będą musieli potwierdzić lub odrzucić zaproszenie
+                      Na zaproszeniu pojawi się prośba o obowiązkową odpowiedź
                     </span>
                   </div>
                 </label>
@@ -942,46 +925,15 @@ const CreateEvent: React.FC = () => {
                       Pozwól na towarzysza (+1)
                     </span>
                     <span className="create-event__option-description">
-                      Goście będą mogli przywieść jedną dodatkową osobę
+                      Goście będą mogli przyprowadzić jedną dodatkową osobę
                     </span>
                   </div>
                 </label>
 
-                <label className="create-event__option">
-                  <input
-                    type="checkbox"
-                    name="sendReminders"
-                    checked={formData.sendReminders}
-                    onChange={handleInputChange}
-                  />
-                  <span className="create-event__option-custom"></span>
-                  <div className="create-event__option-content">
-                    <span className="create-event__option-title">
-                      Wysyłaj przypomnienia
-                    </span>
-                    <span className="create-event__option-description">
-                      Automatyczne przypomnienia 24h i 1h przed wydarzeniem
-                    </span>
-                  </div>
-                </label>
-
-                <label className="create-event__option">
-                  <input
-                    type="checkbox"
-                    name="isPrivate"
-                    checked={formData.isPrivate}
-                    onChange={handleInputChange}
-                  />
-                  <span className="create-event__option-custom"></span>
-                  <div className="create-event__option-content">
-                    <span className="create-event__option-title">
-                      Wydarzenie prywatne
-                    </span>
-                    <span className="create-event__option-description">
-                      Tylko zaproszeni goście będą mogli zobaczyć szczegóły
-                    </span>
-                  </div>
-                </label>
+                <p className="create-event__field-help">
+                  Wydarzenie prywatne. Szczegóły widzą goście z aktywnym linkiem zaproszenia.
+                  Przypomnienia możesz wysłać ręcznie.
+                </p>
               </div>
             </div>
 
@@ -1063,7 +1015,7 @@ const CreateEvent: React.FC = () => {
                 Plan {planDisplayName}
               </span>
               <span className="create-event__hero-badge">
-                Limit {maxAllowed} gości
+                {limitLabel}
               </span>
               <span className="create-event__hero-badge">
                 RSVP i przypomnienia w pakiecie
@@ -1091,6 +1043,7 @@ const CreateEvent: React.FC = () => {
               <div className="create-event__progress-icon">
                 <step.icon size={20} />
               </div>
+              <span className="create-event__progress-short">{step.shortTitle}</span>
               <div className="create-event__progress-content">
                 <span className="create-event__progress-index">
                   {String(step.id).padStart(2, '0')}

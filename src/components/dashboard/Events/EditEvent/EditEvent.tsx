@@ -39,6 +39,10 @@ interface EventFormData {
   rsvpDeadlineDate: string;
   rsvpDeadlineTime: string;
   location: string;
+  latitude?: number;
+  longitude?: number;
+  allowPlusOne: boolean;
+  requireRSVP: boolean;
   maxGuests: number;
   dresscode: string;
   additionalInfo: string;
@@ -62,6 +66,8 @@ const EditEvent: React.FC = () => {
     rsvpDeadlineDate: '',
     rsvpDeadlineTime: '',
     location: '',
+    allowPlusOne: false,
+    requireRSVP: true,
     maxGuests: 50,
     dresscode: '',
     additionalInfo: '',
@@ -228,6 +234,8 @@ const EditEvent: React.FC = () => {
             rsvpDeadlineDate: deadline ? format(deadline, 'yyyy-MM-dd') : '',
             rsvpDeadlineTime: deadline ? format(deadline, 'HH:mm') : '',
             location: eventData.location,
+            latitude: eventData.latitude, longitude: eventData.longitude,
+            allowPlusOne: eventData.allowPlusOne ?? false, requireRSVP: eventData.requireRSVP ?? true,
             maxGuests: eventData.maxGuests,
             dresscode: eventData.dresscode || '',
             additionalInfo: eventData.additionalInfo || '',
@@ -358,6 +366,8 @@ const EditEvent: React.FC = () => {
         date: eventDateTime,
         rsvpDeadline,
         location: formData.location,
+        latitude: formData.latitude, longitude: formData.longitude,
+        allowPlusOne: formData.allowPlusOne ?? false, requireRSVP: formData.requireRSVP ?? true,
         maxGuests: formData.maxGuests,
         dresscode: formData.dresscode,
         additionalInfo: formData.additionalInfo,
@@ -393,6 +403,10 @@ const EditEvent: React.FC = () => {
         formData.rsvpDeadlineDate !== initialFormData.rsvpDeadlineDate ||
         formData.rsvpDeadlineTime !== initialFormData.rsvpDeadlineTime ||
         formData.location !== initialFormData.location ||
+        formData.latitude !== initialFormData.latitude ||
+        formData.longitude !== initialFormData.longitude ||
+        formData.allowPlusOne !== initialFormData.allowPlusOne ||
+        formData.requireRSVP !== initialFormData.requireRSVP ||
         formData.maxGuests !== initialFormData.maxGuests ||
         formData.dresscode !== initialFormData.dresscode ||
         formData.additionalInfo !== initialFormData.additionalInfo ||
@@ -676,12 +690,24 @@ const EditEvent: React.FC = () => {
               </label>
               <LazyLocationPicker
                 value={formData.location}
-                onChange={(location: string) =>
-                  setFormData(prev => ({ ...prev, location }))
+                onChange={(location: string, latitude?: number, longitude?: number) =>
+                  setFormData(prev => ({ ...prev, location, latitude, longitude }))
                 }
                 error={errors.location}
                 placeholder="Gdzie odbędzie się wydarzenie?"
               />
+            </div>
+            <div className="pp-field edit-event__field">
+              <label>
+                <input type="checkbox" checked={formData.requireRSVP}
+                  onChange={e => setFormData({ ...formData, requireRSVP: e.target.checked })} />
+                {' '}Wymagaj potwierdzenia obecności
+              </label>
+              <label>
+                <input type="checkbox" checked={formData.allowPlusOne}
+                  onChange={e => setFormData({ ...formData, allowPlusOne: e.target.checked })} />
+                {' '}Pozwól na osobę towarzyszącą (+1)
+              </label>
             </div>
           </section>
 

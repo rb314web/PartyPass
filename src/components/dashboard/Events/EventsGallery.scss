@@ -1,8 +1,6 @@
 .events.events-gallery {
   --line: color-mix(in srgb, var(--text-primary) 12%, transparent);
   --accent: color-mix(in srgb, #846cff 68%, var(--text-primary));
-  max-width: none;
-  padding: clamp(16px, 2vw, 32px);
   gap: clamp(20px, 2vw, 30px);
   background: transparent;
   .page-header {

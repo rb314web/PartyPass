@@ -384,17 +384,22 @@ export function isLegacyCompanionDocument(
   guest: Partial<EventGuest>,
   allGuests: Partial<EventGuest>[]
 ): boolean {
-  if (guest.contactId) return false;
-  if (guest.partyMembers && guest.partyMembers.length > 0) return false;
+  if (guest.contactId || guest.partyMembers?.length || guest.invitedSeatCount) return false;
+  if (guest.email?.trim() || guest.phone?.trim() || !guest.invitedAt) return false;
 
-  return allGuests.some(
-    other =>
-      other.id !== guest.id &&
+  const invitedAt = guest.invitedAt.getTime();
+  return allGuests.some(other => {
+    const partner = other.partyMembers?.[1] ?? other.plusOneDetails;
+    return Boolean(
       other.contactId &&
       other.invitedAt &&
-      guest.invitedAt &&
-      Math.abs(other.invitedAt.getTime() - guest.invitedAt.getTime()) < 5000
-  );
+      partner &&
+      getInvitedSeatCount(other) === 2 &&
+      (guest.firstName || '').trim() === (partner.firstName || '').trim() &&
+      (guest.lastName || '').trim() === (partner.lastName || '').trim() &&
+      Math.abs(other.invitedAt.getTime() - invitedAt) < 5000
+    );
+  });
 }
 
 export function formatAttendanceSummary(guest: Partial<EventGuest>): string | null {

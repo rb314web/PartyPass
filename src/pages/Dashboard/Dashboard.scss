@@ -38,14 +38,21 @@
   }
 
   &__content {
+    --dashboard-page-padding: clamp(16px, 2vw, 32px);
     flex: 1;
     padding: 0;
     overflow-y: auto;
     background: var(--dashboard-canvas-bg);
     width: 100%;
 
+    .dashboard-view {
+      width: 100%;
+      min-width: 0;
+      padding: var(--dashboard-page-padding);
+    }
+
     @media (max-width: 768px) {
-      padding-bottom: 80px;
+      padding-bottom: var(--dashboard-bottom-offset);
     }
   }
 

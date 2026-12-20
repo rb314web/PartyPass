@@ -9,6 +9,7 @@ import {
 } from './invitationManagerUtils';
 
 interface GuestListPanelProps {
+  sending: boolean;
   visible: GuestInvitation[];
   selectedIds: string[];
   totalCount: number;
@@ -24,6 +25,7 @@ interface GuestListPanelProps {
 }
 
 const GuestListPanel: React.FC<GuestListPanelProps> = ({
+  sending,
   visible,
   selectedIds,
   totalCount,
@@ -46,7 +48,12 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
           {selectedIds.length}/{totalCount}
         </span>
       </h3>
-      <button type="button" className="inv-modal__link-btn" onClick={onToggleAllVisible}>
+      <button
+        type="button"
+        className="inv-modal__link-btn"
+        disabled={sending}
+        onClick={onToggleAllVisible}
+      >
         {allVisibleSelected ? 'Odznacz widocznych' : 'Zaznacz widocznych'}
       </button>
     </div>
@@ -82,6 +89,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
               <input
                 type="checkbox"
                 className="inv-modal__check"
+                disabled={sending}
                 checked={checked}
                 onChange={() => onToggleGuest(guest.eventGuestId)}
                 aria-label={`Zaznacz ${guest.firstName} ${guest.lastName}`}

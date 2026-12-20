@@ -152,9 +152,13 @@ export interface Plan {
 
 export interface Activity {
   id: string;
+  guestName?: string;
+  eventTitle?: string;
+  metadata?: { eventTitle?: string; newEventTitle?: string };
   type:
     | 'guest_response'
     | 'event_created'
+    | 'event_duplicated'
     | 'guest_declined'
     | 'event_updated'
     | 'guest_accepted'
@@ -286,6 +290,7 @@ export interface InvitationDelivery {
 }
 
 export interface InvitationSendResultItem {
+  retryable?: boolean;
   eventGuestId: string;
   status: 'sent' | 'failed' | 'skipped';
   error?: string;

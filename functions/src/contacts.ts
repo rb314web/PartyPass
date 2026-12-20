@@ -1,14 +1,43 @@
 import * as admin from 'firebase-admin';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
 import { randomUUID } from 'crypto';
 
 const { HttpsError } = functions.https;
 type Data = FirebaseFirestore.DocumentData;
 export const limits = {
-  starter: { contacts: 50, guests: 50 },
-  pro: { contacts: 1000, guests: 500 },
-  enterprise: { contacts: Infinity, guests: Infinity },
+  starter: { events: 10, contacts: 50, guests: 50 },
+  pro: { events: 50, contacts: 1000, guests: 500 },
+  enterprise: { events: Infinity, contacts: Infinity, guests: Infinity },
 };
+export function planLimitsFor(plan: unknown) {
+  return plan === 'enterprise'
+    ? limits.enterprise
+    : plan === 'pro'
+      ? limits.pro
+      : limits.starter;
+}
+
+// Plany obejmują wszystkie zapisane wydarzenia, także zakończone i anulowane.
+export async function accountUsage(
+  tx: FirebaseFirestore.Transaction,
+  uid: string
+) {
+  const events = await tx.get(
+    admin
+      .firestore()
+      .collection('events')
+      .where('userId', '==', uid)
+      .select('guestCount')
+  );
+  return {
+    events: events.size,
+    guests: events.docs.reduce(
+      (sum, event) => sum + (event.get('guestCount') || 0),
+      0
+    ),
+  };
+}
 function id(value: unknown) {
   if (typeof value !== 'string' || !value || value.includes('/'))
     throw new HttpsError('invalid-argument', 'Nieprawidłowy identyfikator.');
@@ -107,18 +136,12 @@ export const contactCommand = functions.https.onCall(
       // Serializuj zapisy na koncie także wtedy, gdy lista jest jeszcze pusta.
       const state = await tx.get(lock);
       const profile = await tx.get(db.collection('users').doc(uid));
-      const plan = profile.data()?.planType;
-      const quota =
-        plan === 'enterprise'
-          ? limits.enterprise
-          : plan === 'pro'
-            ? limits.pro
-            : limits.starter;
+      const quota = planLimitsFor(profile.get('planType'));
       const previous =
         action === 'create'
           ? undefined
           : owned((await tx.get(ref)).data(), uid);
-      const now = admin.firestore.Timestamp.now();
+      const now = Timestamp.now();
       if (
         previous &&
         version != null &&
@@ -159,7 +182,7 @@ export const contactCommand = functions.https.onCall(
                   ],
                 }
               : {}),
-            contactId: admin.firestore.FieldValue.delete(),
+            contactId: FieldValue.delete(),
             updatedAt: now,
           });
         }
@@ -182,16 +205,7 @@ export const contactCommand = functions.https.onCall(
             'already-exists',
             'Kontakt już jest na liście gości.'
           );
-        const totals = await tx.get(
-          db
-            .collection('events')
-            .where('userId', '==', uid)
-            .select('guestCount')
-        );
-        const used = totals.docs.reduce(
-          (sum, d) => sum + (d.get('guestCount') || 0),
-          0
-        );
+        const { guests: used } = await accountUsage(tx, uid);
         const kind =
           data.invitationKind ??
           (data.plusOneType && data.plusOneType !== 'none'
@@ -238,8 +252,8 @@ export const contactCommand = functions.https.onCall(
         const guestRef = guests.doc();
         tx.create(guestRef, { ...guest, invitedAt: now, createdAt: now });
         tx.update(eventRef, {
-          pendingCount: admin.firestore.FieldValue.increment(seats),
-          guestCount: admin.firestore.FieldValue.increment(seats),
+          pendingCount: FieldValue.increment(seats),
+          guestCount: FieldValue.increment(seats),
           updatedAt: now,
         });
         tx.set(lock, { updatedAt: now }, { merge: true });

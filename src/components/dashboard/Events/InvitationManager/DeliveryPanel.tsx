@@ -1,14 +1,17 @@
 import React from 'react';
 import {
-  AlertCircle,
-  CheckCircle,
+  RefreshCw,
   Loader2,
   Mail,
   Printer,
   Send,
   Smartphone,
 } from 'lucide-react';
-import { InvitationSendResult } from '../../../../types';
+import {
+  GuestInvitation,
+  InvitationSendResult,
+  InvitationSendResultItem,
+} from '../../../../types';
 import { DeliveryMethod, SendPhase } from './invitationManagerUtils';
 
 interface DeliveryPanelProps {
@@ -23,8 +26,10 @@ interface DeliveryPanelProps {
   phase: SendPhase;
   sendResult: InvitationSendResult | null;
   sendError: string | null;
+  issues: { guest: GuestInvitation; item: InvitationSendResultItem }[];
+  retryCount: number;
+  onRetry: () => void;
   emailConfigured: boolean;
-  emailSetupMessage: string;
   canSend: boolean;
   isReminder: boolean;
   selectedCount: number;
@@ -55,8 +60,10 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
   phase,
   sendResult,
   sendError,
+  issues,
+  retryCount,
+  onRetry,
   emailConfigured,
-  emailSetupMessage,
   canSend,
   isReminder,
   selectedCount,
@@ -74,19 +81,21 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
   const sendLabel =
     phase === 'sending'
       ? 'Wysyłanie…'
-      : phase === 'success'
-        ? 'Gotowe'
-        : phase === 'error'
-          ? 'Błąd wysyłki'
-          : isReminder
-            ? 'Wyślij przypomnienia'
-            : 'Wyślij zaproszenia';
+      : method === 'print'
+        ? 'Drukuj'
+        : isReminder
+          ? 'Wyślij przypomnienia'
+          : 'Wyślij zaproszenia';
 
   return (
     <aside className="inv-modal__panel inv-modal__panel--delivery">
       <h3 className="inv-modal__aside-title">Wysyłka</h3>
 
-      <div className="inv-modal__methods" role="radiogroup" aria-label="Metoda wysyłki">
+      <div
+        className="inv-modal__methods"
+        role="radiogroup"
+        aria-label="Metoda wysyłki"
+      >
         {METHODS.map(item => (
           <button
             key={item.id}
@@ -104,10 +113,8 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
       </div>
 
       {method === 'email' && !emailConfigured && (
-        <p className="inv-modal__warn-box">
-          EmailJS nie jest skonfigurowany lokalnie ({emailSetupMessage}). Wysyłka
-          spróbuje funkcji Firebase sendInvitations — jeśli nie jest wdrożona,
-          e-maile nie dojdą. Ustaw REACT_APP_EMAILJS_* w .env.local.
+        <p className="inv-modal__hint">
+          Serwer PartyPass może wysłać do 100 e-maili naraz.
         </p>
       )}
 
@@ -117,6 +124,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
             <span>Temat</span>
             <input
               type="text"
+              disabled={phase === 'sending'}
               value={subject}
               onChange={e => onSubjectChange(e.target.value)}
             />
@@ -125,6 +133,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
             <span>Treść (opcjonalnie)</span>
             <textarea
               rows={3}
+              disabled={phase === 'sending'}
               value={message}
               onChange={e => onMessageChange(e.target.value)}
               placeholder="Wiadomość dla gości…"
@@ -133,6 +142,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
           <label className="inv-modal__toggle">
             <input
               type="checkbox"
+              disabled={phase === 'sending'}
               checked={includeQr}
               onChange={e => onIncludeQrChange(e.target.checked)}
             />
@@ -144,8 +154,8 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
       {method === 'sms' && (
         <p className="inv-modal__hint">
           Twilio wyśle płatny SMS z osobistym linkiem RSVP. Wybierz maksymalnie
-          50 gości. Limit konta to 100 prób dziennie. Pomijamy brak numeru
-          i ponowne próby tego samego rodzaju dla gościa w tym samym dniu UTC.
+          50 gości. Limit konta to 100 prób dziennie. Pomijamy brak numeru i
+          ponowne próby tego samego rodzaju dla gościa w tym samym dniu UTC.
         </p>
       )}
 
@@ -156,39 +166,82 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
       )}
 
       {sendError && (
-        <div className="inv-modal__feedback inv-modal__feedback--error">
-          <p>{sendError}</p>
-        </div>
-      )}
-
-      {sendResult && !sendError && (
         <div
-          className={`inv-modal__feedback${
-            sendResult.failed > 0 ? ' inv-modal__feedback--error' : ''
-          }`}
+          className="inv-modal__feedback inv-modal__feedback--error"
+          role="alert"
         >
+          <p>{sendError}</p>
           <p>
-            {method === 'sms' ? 'Przyjęte przez Twilio' : 'Wysłano'} {sendResult.sent}
-            {sendResult.failed > 0 && ` · błędy ${sendResult.failed}`}
-            {sendResult.skipped > 0 && ` · pominięto ${sendResult.skipped}`}
+            Brak wyników dla poszczególnych osób. Przed kolejną próbą sprawdź
+            historię wysyłek.
           </p>
         </div>
       )}
 
+      {sendResult && (
+        <div className="inv-modal__feedback" role="status">
+          <p>
+            {method === 'sms' ? 'Przyjęte przez Twilio' : 'Wysłano'}{' '}
+            {sendResult.sent}
+            {sendResult.failed > 0 && ` · błędy ${sendResult.failed}`}
+            {sendResult.skipped > 0 && ` · pominięto ${sendResult.skipped}`}
+          </p>
+          {issues.length > 0 && (
+            <ul className="inv-modal__issues">
+              {issues.map(({ guest, item }) => (
+                <li key={item.eventGuestId}>
+                  <strong>
+                    {guest.firstName} {guest.lastName}
+                  </strong>
+                  <span>{method === 'sms' ? guest.phone : guest.email}</span>
+                  <span
+                    className={
+                      item.status === 'failed'
+                        ? 'inv-modal__failure'
+                        : undefined
+                    }
+                  >
+                    {item.status === 'failed' ? 'Błąd wysyłki' : 'Pominięto'}
+                    {item.error && ` · ${item.error}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {retryCount > 0 && (
+            <button
+              type="button"
+              className="inv-modal__retry"
+              onClick={onRetry}
+              disabled={phase === 'sending'}
+            >
+              <RefreshCw size={16} aria-hidden /> Ponów tylko nieudane (
+              {retryCount})
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="inv-modal__aside-foot">
-        <p className="inv-modal__summary">{summary}</p>
-        <button
-          type="button"
-          className={`inv-modal__submit inv-modal__submit--${phase}`}
-          disabled={!canSend}
-          onClick={onSend}
-        >
-          {phase === 'sending' && <Loader2 size={18} className="inv-modal__spin" />}
-          {phase === 'success' && <CheckCircle size={18} />}
-          {phase === 'error' && <AlertCircle size={18} />}
-          {phase === 'idle' && <Send size={18} />}
-          {sendLabel}
-        </button>
+        <p className="inv-modal__summary">
+          {!selectedCount && (sendResult || sendError)
+            ? 'Zaznacz gości, aby rozpocząć nową wysyłkę.'
+            : summary}
+        </p>
+        {(selectedCount > 0 || phase === 'sending') && (
+          <button
+            type="button"
+            className={`inv-modal__submit inv-modal__submit--${phase === 'sending' ? 'sending' : 'idle'}`}
+            disabled={!canSend}
+            onClick={onSend}
+          >
+            {phase === 'sending' && (
+              <Loader2 size={18} className="inv-modal__spin" />
+            )}
+            {phase !== 'sending' && <Send size={18} />}
+            {sendLabel}
+          </button>
+        )}
       </div>
     </aside>
   );

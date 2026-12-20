@@ -4,6 +4,11 @@ import axios from 'axios';
 import { createHash } from 'crypto';
 
 type Recipient = { eventGuestId: string; rsvpToken: string };
+type SmsOutcome = {
+  status: 'failed' | 'sent' | 'skipped';
+  retryable?: boolean;
+  error?: string;
+};
 type Request = {
   eventId: string;
   kind: 'invitation' | 'reminder';
@@ -56,22 +61,35 @@ export async function sendSms(
   if (event?.userId !== uid)
     throw new ErrorType('permission-denied', 'Brak dostępu do wydarzenia');
 
-  async function deliver({ eventGuestId, rsvpToken }: Recipient) {
+  const failed = (error: string, retryable = false): SmsOutcome => ({
+    status: 'failed',
+    error,
+    retryable,
+  });
+  async function deliver({
+    eventGuestId,
+    rsvpToken,
+  }: Recipient): Promise<SmsOutcome> {
     const guest = (
       await db.collection('guests').doc(eventGuestId).get()
     ).data();
-    if (!guest || guest.eventId !== eventId) return 'failed';
+    if (!guest || guest.eventId !== eventId)
+      return failed('Gość nie należy do wydarzenia.');
     let phone = guest.phone;
     if (guest.contactId) {
-      if (!validId(guest.contactId)) return 'failed';
+      if (!validId(guest.contactId)) return failed('Nieprawidłowy kontakt.');
       const contact = (
         await db.collection('contacts').doc(guest.contactId).get()
       ).data();
-      if (!contact || contact.userId !== uid) return 'failed';
+      if (!contact || contact.userId !== uid)
+        return failed('Kontakt jest niedostępny.');
       phone = contact.phone ?? phone;
     }
     const to = normalizePhone(phone);
-    if (!to) return phone ? 'failed' : 'skipped';
+    if (!to)
+      return phone
+        ? failed('Popraw numer telefonu w kontaktach.', true)
+        : { status: 'skipped', error: 'Brak numeru telefonu.' };
     const match = await db
       .collection('rsvpTokens')
       .where('token', '==', rsvpToken)
@@ -85,7 +103,7 @@ export async function sendSms(
       link.isUsed ||
       (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
     )
-      return 'failed';
+      return failed('Link RSVP jest nieaktywny. Przygotuj nowe zaproszenie.');
 
     // Reserve before POST. A timeout can mean Twilio already accepted the SMS.
     const day = new Date().toISOString().slice(0, 10);
@@ -95,43 +113,59 @@ export async function sendSms(
     const lock = db.collection('smsDispatches').doc(key);
     const quota = db.collection('smsUsage').doc(day + '-' + uid);
     const reserved = await db.runTransaction(async tx => {
-      if ((await tx.get(lock)).exists) return false;
+      if ((await tx.get(lock)).exists) return 'duplicate';
       const count = (await tx.get(quota)).data()?.count || 0;
-      if (count >= 100) throw new Error('SMS limit');
+      if (count >= 100) return 'limit';
       tx.set(quota, { userId: uid, count: count + 1 });
       tx.create(lock, { userId: uid, status: 'pending', day });
-      return true;
+      return 'reserved';
     });
-    if (!reserved) return 'skipped';
+    if (reserved === 'duplicate')
+      return {
+        status: 'skipped',
+        error: 'Dziś podjęto już próbę wysyłki tego SMS-a.',
+      };
+    if (reserved === 'limit')
+      return failed('Osiągnięto dzienny limit 100 prób wysyłki SMS.');
     const label = kind === 'reminder' ? 'Przypomnienie' : 'Zaproszenie';
     const body = new URLSearchParams({
       From: from,
       To: to,
       Body: 'PartyPass: ' + label + '. RSVP: ' + origin + '/rsvp/' + rsvpToken,
     });
-    const response = await axios.post(
-      'https://api.twilio.com/2010-04-01/Accounts/' + sid + '/Messages.json',
-      body.toString(),
-      {
-        auth: { username: sid, password: token },
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        timeout: 8000,
-        maxRedirects: 0,
-      }
-    );
+    const response = await axios
+      .post(
+        'https://api.twilio.com/2010-04-01/Accounts/' + sid + '/Messages.json',
+        body.toString(),
+        {
+          auth: { username: sid, password: token },
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          timeout: 8000,
+          maxRedirects: 0,
+        }
+      )
+      .catch(() => null);
     if (
-      !response.data?.sid ||
+      !response?.data?.sid ||
       ['failed', 'undelivered'].includes(response.data.status)
     )
-      return 'failed';
-    await lock.update({ status: 'accepted', sid: response.data.sid });
-    return 'sent';
+      return failed(
+        'Brak potwierdzenia z Twilio. Kolejna próba jest zablokowana do końca dnia UTC.'
+      );
+    try {
+      await lock.update({ status: 'accepted', sid: response.data.sid });
+    } catch {
+      functions.logger.warn('Nie zapisano statusu przyjętego SMS');
+    }
+    return { status: 'sent' };
   }
 
-  const results: { eventGuestId: string; status: string }[] = [];
+  const results: (SmsOutcome & { eventGuestId: string })[] = [];
   for (const recipient of recipients) {
-    const status = await deliver(recipient).catch(() => 'failed');
-    results.push({ eventGuestId: recipient.eventGuestId, status });
+    const outcome = await deliver(recipient).catch(() =>
+      failed('Nie udało się przygotować wysyłki SMS.', true)
+    );
+    results.push({ eventGuestId: recipient.eventGuestId, ...outcome });
   }
   const count = (status: string) =>
     results.filter(r => r.status === status).length;

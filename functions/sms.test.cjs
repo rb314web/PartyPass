@@ -77,9 +77,23 @@ test('owner only, individual links, partial failure and duplicate suppression', 
     result.results.map(r => r.status),
     ['sent', 'failed', 'failed', 'skipped']
   );
+  assert.equal(result.results[1].retryable, false);
+  assert.equal(result.results[2].retryable, false);
+  assert.match(result.results[3].error, /Brak numeru/);
   assert.equal(messages[0].get('To'), '+48501222333');
   assert.match(messages[0].get('Body'), /Przypomnienie.*\/rsvp\/a$/);
   assert.match(messages[1].get('Body'), /\/rsvp\/b$/);
-  await sendSms(request, owner);
+  const duplicate = await sendSms(request, owner);
+  assert.equal(duplicate.results[0].status, 'skipped');
+  assert.match(duplicate.results[0].error, /już próbę/);
+  docs['guests/d'].phone = 'incorrect';
+  const corrected = { ...request, recipients: [request.recipients[3]] };
+  assert.equal((await sendSms(corrected, owner)).results[0].retryable, true);
+  docs['guests/d'].phone = '501222336';
+  const usage = Object.keys(docs).find(key => key.startsWith('smsUsage/'));
+  docs[usage].count = 100;
+  const limit = await sendSms(corrected, owner);
+  assert.equal(limit.results[0].retryable, false);
+  assert.match(limit.results[0].error, /limit/);
   assert.equal(messages.length, 2);
 });

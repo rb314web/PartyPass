@@ -1,101 +1,121 @@
-// components/common/BottomNavigation/BottomNavigation.tsx
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Home, Calendar, Settings, Users, Search, Activity, BarChart3 } from 'lucide-react';
-import { useAuth } from '../../../hooks/useAuth';
+import React, { useEffect, useRef, useState } from 'react';
+import { matchPath, NavLink, useLocation } from 'react-router-dom';
+import {
+  Activity,
+  BarChart3,
+  Calendar,
+  Crown,
+  Ellipsis,
+  Home,
+  Search,
+  Settings,
+  Users,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { preloadDashboardRoute } from '../../../utils/preloadDashboardRoute';
 import './BottomNavigation.scss';
 
-interface NavItem {
-  path: string;
-  label: string;
-  icon: React.ReactNode;
-  exact?: boolean;
-}
+const primary = [
+  { path: '/dashboard', label: 'nav.start', icon: Home },
+  { path: '/dashboard/search', label: 'nav.search', icon: Search },
+  { path: '/dashboard/events', label: 'nav.events', icon: Calendar },
+  { path: '/dashboard/contacts', label: 'nav.contacts', icon: Users },
+];
 
-const BottomNavigation: React.FC = () => {
-  const location = useLocation();
+const secondary = [
+  { path: '/dashboard/activities', label: 'nav.activities', icon: Activity },
+  { path: '/dashboard/analytics', label: 'nav.analytics', icon: BarChart3 },
+  { path: '/dashboard/plan', label: 'nav.plan', icon: Crown },
+  { path: '/dashboard/settings', label: 'nav.settings', icon: Settings },
+];
+
+export default function BottomNavigation() {
+  const { pathname } = useLocation();
   const { t } = useTranslation();
-  useAuth();
+  const [expanded, setExpanded] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
 
-  const navItems: NavItem[] = [
-    {
-      path: '/dashboard',
-      label: t('nav.dashboard'),
-      icon: <Home size={20} />,
-      exact: true,
-    },
-    {
-      path: '/dashboard/search',
-      label: t('nav.search'),
-      icon: <Search size={20} />,
-    },
-    {
-      path: '/dashboard/events',
-      label: t('nav.events'),
-      icon: <Calendar size={20} />,
-    },
-    {
-      path: '/dashboard/contacts',
-      label: t('nav.contacts'),
-      icon: <Users size={20} />,
-    },
-    {
-      path: '/dashboard/activities',
-      label: t('nav.activities'),
-      icon: <Activity size={20} />,
-    },
-    {
-      path: '/dashboard/analytics',
-      label: t('nav.analytics'),
-      icon: <BarChart3 size={20} />,
-    },
-    {
-      path: '/dashboard/settings',
-      label: t('nav.settings'),
-      icon: <Settings size={20} />,
-    },
-  ];
+  useEffect(() => {
+    setExpanded(false);
+  }, [pathname]);
 
-  const isActive = (item: NavItem) => {
-    if (item.exact) {
-      return location.pathname === item.path;
-    }
-    return location.pathname.startsWith(item.path);
-  };
+  useEffect(() => {
+    if (!expanded) return;
+    const wide = window.matchMedia('(min-width: 600px)');
+    const close = () => setExpanded(false);
+    const dismissOutside = (event: Event) => {
+      if (!nav.current?.contains(event.target as Node)) close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        close();
+        more.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('keydown', escape);
+    wide.addEventListener('change', close);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+      document.removeEventListener('keydown', escape);
+      wide.removeEventListener('change', close);
+    };
+  }, [expanded]);
 
-  // Sprawdź czy jesteśmy w dashboard
-  const isInDashboard = location.pathname.startsWith('/dashboard');
+  if (!matchPath('/dashboard/*', pathname)) return null;
 
-  if (!isInDashboard) {
-    return null;
+  const moreActive = secondary.some(({ path }) =>
+    matchPath({ path, end: false }, pathname)
+  );
+  const MoreIcon = expanded ? X : Ellipsis;
+
+  function renderLink({ path, label, icon: Icon }: (typeof primary)[number]) {
+    const preload = () => preloadDashboardRoute(path);
+    return (
+      <NavLink
+        key={path}
+        to={path}
+        end={path === '/dashboard'}
+        className="bottom-nav__item"
+        aria-label={t(label)}
+        onClick={() => setExpanded(false)}
+        onMouseEnter={preload}
+        onFocus={preload}
+        onTouchStart={preload}
+      >
+        <span className="bottom-nav__icon">
+          <Icon size={21} aria-hidden />
+        </span>
+        <span className="bottom-nav__label">{t(label)}</span>
+      </NavLink>
+    );
   }
 
   return (
-    <nav
-      className="bottom-nav"
-      role="navigation"
-      aria-label="Nawigacja mobilna"
-    >
-      <div className="bottom-nav__container">
-        {navItems.map(item => (
-          <Link
-            key={item.path}
-            to={item.path}
-            className={`bottom-nav__item ${isActive(item) ? 'bottom-nav__item--active' : ''}`}
-            aria-label={item.label}
-            onMouseEnter={() => preloadDashboardRoute(item.path)}
-            onFocus={() => preloadDashboardRoute(item.path)}
-            onTouchStart={() => preloadDashboardRoute(item.path)}
-          >
-            <div className="bottom-nav__icon">{item.icon}</div>
-            <span className="bottom-nav__label">{item.label}</span>
-          </Link>
-        ))}
+    <nav ref={nav} className="bottom-nav" aria-label={t('nav.mobile')}>
+      {primary.map(renderLink)}
+      <button
+        type="button"
+        ref={more}
+        className="bottom-nav__item bottom-nav__more"
+        aria-label={t('nav.more')}
+        aria-expanded={expanded}
+        aria-controls="bottom-nav-extra"
+        data-active={(!expanded && moreActive) || undefined}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <span className="bottom-nav__icon">
+          <MoreIcon size={22} aria-hidden />
+        </span>
+        <span className="bottom-nav__label">{t('nav.more')}</span>
+      </button>
+      <div id="bottom-nav-extra" className="bottom-nav__extra">
+        {secondary.map(renderLink)}
       </div>
     </nav>
   );
-};
-
-export default BottomNavigation;
+}

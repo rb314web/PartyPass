@@ -8,7 +8,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import EmailService from '../emailService';
-import { getFirebaseFunctions } from '../../config/firebase';
+import { auth, getFirebaseFunctions } from '../../config/firebase';
 import { db } from '../../config/firestore';
 import {
   Event,
@@ -68,18 +68,6 @@ function extractCallableError(error: unknown): string {
   }
 }
 
-function shouldFallbackToClient(error: unknown): boolean {
-  const code = (error as { code?: string })?.code;
-  return (
-    !code ||
-    code === 'functions/not-found' ||
-    code === 'functions/unavailable' ||
-    code === 'functions/deadline-exceeded' ||
-    code === 'functions/failed-precondition' ||
-    code === 'functions/internal'
-  );
-}
-
 function buildSkippedResults(
   invitations: GuestInvitation[]
 ): InvitationSendResult['results'] {
@@ -99,10 +87,11 @@ async function sendViaCloud(
   delivery: InvitationDelivery
 ): Promise<InvitationSendResult> {
   const functions = await getFirebaseFunctions();
-  const callable = httpsCallable<
-    SendInvitationsPayload,
-    InvitationSendResult
-  >(functions, 'sendInvitations');
+  const callable = httpsCallable<SendInvitationsPayload, InvitationSendResult>(
+    functions,
+    'sendInvitations',
+    { timeout: 310000 }
+  );
 
   const result = await callable({
     eventId: event.id,
@@ -137,76 +126,6 @@ async function sendViaCloud(
   };
 }
 
-async function sendViaClient(
-  withEmail: GuestInvitation[],
-  invitations: GuestInvitation[],
-  event: Event,
-  delivery: InvitationDelivery
-): Promise<InvitationSendResult> {
-  const status = EmailService.getConfigurationStatus();
-  if (!status.configured) {
-    throw new Error(
-      `Wysyłka e-mail wymaga EmailJS w .env.local (${status.missing.join(', ')}) ` +
-        'lub wdrożonej funkcji sendInvitations z konfiguracją emailjs na Firebase.'
-    );
-  }
-
-  const bulk = await EmailService.sendBulkInvitationEmails(
-    withEmail,
-    event,
-    delivery,
-    1200
-  );
-
-  const skippedNoEmail = invitations.length - withEmail.length;
-  const results: InvitationSendResult['results'] = invitations.map(inv => {
-    if (!inv.email?.trim()) {
-      return {
-        eventGuestId: inv.eventGuestId,
-        status: 'skipped' as const,
-        error: 'Brak adresu e-mail',
-      };
-    }
-    const errLine = bulk.errors.find(e => e.startsWith(inv.email));
-    if (errLine) {
-      return {
-        eventGuestId: inv.eventGuestId,
-        status: 'failed' as const,
-        error: errLine,
-      };
-    }
-    return { eventGuestId: inv.eventGuestId, status: 'sent' as const };
-  });
-
-  const sendResult: InvitationSendResult = {
-    sent: bulk.sent,
-    failed: bulk.failed,
-    skipped: skippedNoEmail,
-    results,
-  };
-
-  if (bulk.sent === 0) {
-    throw Object.assign(
-      new Error(
-        bulk.errors[0] ||
-          'Nie udało się wysłać żadnego e-maila. Sprawdź szablon EmailJS (pole to_email).'
-      ),
-      { sendResult }
-    );
-  }
-
-  if (bulk.failed > 0) {
-    throw Object.assign(
-      new Error(
-        `Wysłano ${bulk.sent} z ${withEmail.length}. ${bulk.failed} nie powiodło się.`
-      ),
-      { sendResult }
-    );
-  }
-
-  return sendResult;
-}
-
 export class InvitationService {
   static getEmailSetupStatus() {
     return EmailService.getConfigurationStatus();
@@ -233,60 +152,26 @@ export class InvitationService {
       };
     }
 
-    let cloudError: unknown;
-    let cloudResult: InvitationSendResult | null = null;
-
-    // Lokalny EmailJS (najszybsza ścieżka w dev / bez deployu funkcji)
+    // Once delivery starts, never resubmit the batch through a second channel.
     if (EmailService.isConfigured()) {
-      try {
-        return await sendViaClient(withEmail, invitations, event, delivery);
-      } catch (clientError) {
-        const partial = (clientError as { sendResult?: InvitationSendResult })
-          .sendResult;
-        if (partial && partial.sent > 0) {
-          throw clientError;
-        }
-        // Klient nie zadziałał — spróbuj Cloud Function
-        console.warn('EmailJS z klienta nie powiódł się, próbuję Cloud Function:', clientError);
-      }
+      const results = await EmailService.sendBulkInvitationEmails(
+        withEmail,
+        event,
+        delivery,
+        1200
+      );
+      return {
+        sent: results.filter(item => item.status === 'sent').length,
+        failed: results.filter(item => item.status === 'failed').length,
+        skipped: skippedNoEmail,
+        results: [...results, ...buildSkippedResults(invitations)],
+      };
     }
 
     try {
-      cloudResult = await sendViaCloud(withEmail, invitations, event, delivery);
-      if (cloudResult.sent > 0) {
-        return cloudResult;
-      }
+      return await sendViaCloud(withEmail, invitations, event, delivery);
     } catch (error) {
-      cloudError = error;
-      if (!shouldFallbackToClient(error)) {
-        throw new Error(extractCallableError(error));
-      }
-    }
-
-    try {
-      return await sendViaClient(withEmail, invitations, event, delivery);
-    } catch (clientError) {
-      const clientMessage =
-        clientError instanceof Error
-          ? clientError.message
-          : 'Błąd wysyłki przez EmailJS';
-
-      if (cloudResult && cloudResult.failed > 0) {
-        throw Object.assign(
-          new Error(
-            `${extractCallableError(cloudError)} Fallback EmailJS: ${clientMessage}`
-          ),
-          { sendResult: cloudResult }
-        );
-      }
-
-      if (cloudError) {
-        throw new Error(
-          `${extractCallableError(cloudError)} ${clientMessage}`
-        );
-      }
-
-      throw clientError;
+      throw new Error(extractCallableError(error));
     }
   }
 
@@ -294,8 +179,11 @@ export class InvitationService {
     eventId: string,
     maxEntries = 50
   ): Promise<InvitationLogEntry[]> {
+    const userId = auth.currentUser?.uid;
+    if (!userId) throw new Error('Zaloguj się, aby zobaczyć historię wysyłek.');
     const logsQuery = query(
       collection(db, COLLECTIONS.INVITATION_LOGS),
+      where('userId', '==', userId),
       where('eventId', '==', eventId),
       orderBy('sentAt', 'desc'),
       limit(maxEntries)
@@ -320,9 +208,7 @@ export class InvitationService {
     });
   }
 
-  static getLastSentByGuest(
-    logs: InvitationLogEntry[]
-  ): Map<string, Date> {
+  static getLastSentByGuest(logs: InvitationLogEntry[]): Map<string, Date> {
     const map = new Map<string, Date>();
     for (const log of logs) {
       if (log.status !== 'sent') continue;

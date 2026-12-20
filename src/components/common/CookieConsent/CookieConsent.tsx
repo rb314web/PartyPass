@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   getCookieConsent,
   setCookieConsent,
@@ -12,6 +12,7 @@ import './CookieConsent.scss';
 
 const CookieConsent: React.FC = () => {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const [visible, setVisible] = useState(() => getCookieConsent() === null);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ const CookieConsent: React.FC = () => {
       }
       setVisible(false);
     });
-  }, []);
+  }, [pathname]);
 
   const handleChoice = (choice: CookieConsentChoice) => {
     setCookieConsent(choice);
