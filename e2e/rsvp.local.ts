@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test('a guest can answer and reload an invitation through local Firebase', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.route('**/*', route => {
     const { hostname } = new URL(route.request().url());
     return hostname === '127.0.0.1' ? route.continue() : route.abort();
@@ -14,6 +15,13 @@ test('a guest can answer and reload an invitation through local Firebase', async
   await expect(
     page.getByRole('heading', { name: 'Przyjęcie testowe' })
   ).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#invite-title')).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(360);
+  await expect(
+    page.locator('.invite-pass__map .event-location-map__actions')
+  ).toBeVisible();
   await page.locator('.rsvp-option--accepted').click();
   await page.getByText('Przyjdę z osobą towarzyszącą (+1)').click();
   await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();

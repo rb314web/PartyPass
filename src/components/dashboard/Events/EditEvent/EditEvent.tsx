@@ -1,3 +1,4 @@
+import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 // components/dashboard/Events/EditEvent/EditEvent.tsx
 import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -426,14 +427,7 @@ const EditEvent: React.FC = () => {
     navigate(`/dashboard/events/${id}`);
   };
 
-  if (loading) {
-    return (
-      <div className="edit-event__loading">
-        <div className="loading-spinner" />
-        <p>Ładowanie danych wydarzenia...</p>
-      </div>
-    );
-  }
+  if (loading) return <DelayedSkeleton variant="form" />;
 
   if (!event) {
     return (

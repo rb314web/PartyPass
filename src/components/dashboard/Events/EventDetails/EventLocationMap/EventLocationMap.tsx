@@ -22,6 +22,8 @@ const locationPin = divIcon({
 
 interface EventLocationMapProps {
   location: string;
+  latitude?: number;
+  longitude?: number;
   className?: string;
   /**
    * Skąd brać motyw mapy:
@@ -41,6 +43,8 @@ const DEFAULT_ZOOM = 15;
 
 const EventLocationMap: React.FC<EventLocationMapProps> = ({
   location,
+  latitude,
+  longitude,
   className = '',
   themeMode = 'class',
 }) => {
@@ -111,6 +115,16 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
   useEffect(() => {
     let isActive = true;
     const target = location?.trim();
+
+    if (
+      typeof latitude === 'number' && Math.abs(latitude) <= 90 &&
+      typeof longitude === 'number' && Math.abs(longitude) <= 180
+    ) {
+      setCoordinates({ lat: latitude, lng: longitude, display_name: target });
+      setError(false);
+      setLoading(false);
+      return;
+    }
 
     const fetchCoordinates = async () => {
       if (!target) {
@@ -183,7 +197,7 @@ const EventLocationMap: React.FC<EventLocationMapProps> = ({
     return () => {
       isActive = false;
     };
-  }, [location]);
+  }, [location, latitude, longitude]);
 
   useEffect(() => {
     setCopied(false);

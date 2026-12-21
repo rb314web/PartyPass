@@ -1,7 +1,8 @@
+import { Feedback } from '../../common/Toast/Toast';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { ArrowRight, CheckCircle, KeyRound, Mail } from 'lucide-react';
+import { ArrowRight, KeyRound, Mail } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import ErrorBoundary from '../../common/ErrorBoundary/ErrorBoundary';
 import AuthSheet from '../ui/AuthSheet';
@@ -40,15 +41,12 @@ const ForgotPassword: React.FC = () => {
         }
       >
         {error && !sent && (
-          <div className="gate__alert gate__alert--error" role="alert">
-            {error}
-          </div>
+          <Feedback type="error">{error}</Feedback>
         )}
 
         {sent ? (
           <div className="gate__form">
-            <div className="gate__alert gate__alert--success" role="status">
-              <CheckCircle size={18} aria-hidden="true" />
+            <Feedback type="success">
               <span>
                 <Trans
                   i18nKey="auth.forgotSentMessage"
@@ -56,7 +54,7 @@ const ForgotPassword: React.FC = () => {
                   components={{ strong: <strong /> }}
                 />
               </span>
-            </div>
+            </Feedback>
             <Link to="/login" className="gate__btn gate__btn--block">
               <span>{t('auth.backToLogin')}</span>
               <ArrowRight size={18} aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { Feedback } from '../../common/Toast/Toast';
 // components/dashboard/ContactUs/ContactUs.tsx
 import React, { useEffect, useState } from 'react';
 import {
@@ -10,7 +11,6 @@ import {
   Clock,
   User,
   HelpCircle,
-  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import PageHeader from '../../common/PageHeader/PageHeader';
@@ -334,10 +334,7 @@ const ContactUs: React.FC = () => {
             </div>
 
             {submitError && (
-              <div className="pp-form-alert pp-form-alert--error contact-us__submit-error">
-                <AlertCircle size={18} />
-                <span>{submitError}</span>
-              </div>
+              <Feedback type="error">{submitError}</Feedback>
             )}
 
             <button

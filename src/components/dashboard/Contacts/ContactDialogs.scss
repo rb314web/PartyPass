@@ -146,8 +146,7 @@
     appearance: auto;
     cursor: pointer;
   }
-  .pp-form-alert,
-  [role='alert'] {
+  [role='alert']:not(.pp-feedback) {
     display: flex;
     align-items: center;
     gap: 8px;

@@ -59,6 +59,7 @@ for (const scenario of ['active', 'expired', 'retry']) {
                     ? null
                     : {
                         title: 'Testowe przyjęcie',
+                        coverPattern: 'occasion-wedding',
                         location: '',
                         description: '',
                         date,
@@ -133,10 +134,16 @@ for (const scenario of ['active', 'expired', 'retry']) {
         await expect(
           page.getByText('Odpowiedź jest opcjonalna.')
         ).toBeVisible();
+        const artwork = page.locator('.invite-pass__art');
+        await expect(artwork).toHaveAttribute('data-pattern', 'occasion-wedding');
+        await expect(artwork).toHaveCSS('background-image', /occasions\/wedding\.svg/);
         await page.locator('.rsvp-option--accepted').click();
         await page.getByText('Przyjdę z osobą towarzyszącą (+1)').click();
         await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
         await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
+        await expect(page.locator('.invite-confirmation')).toHaveAttribute(
+          'data-pattern', 'occasion-wedding'
+        );
         expect(response).toMatchObject({ status: 'accepted', plusOne: true });
         await page.getByRole('button', { name: 'Zmień odpowiedź' }).click();
         const partner = page.getByRole('checkbox', { name: 'Jan Test' });

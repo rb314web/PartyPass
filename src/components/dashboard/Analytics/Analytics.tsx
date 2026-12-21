@@ -1,3 +1,4 @@
+import { Feedback } from '../../common/Toast/Toast';
 // components/dashboard/Analytics/Analytics.tsx
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -627,12 +628,10 @@ const Analytics: React.FC = () => {
             `Wydarzenia: ${analyticsData.totalEvents}, zaproszeni: ${analyticsData.totalGuests}`}
         </span>
         {invalid && (
-          <p role="alert" className="analytics__range-empty">
-            {invalid}
-          </p>
+          <Feedback type="error">{invalid}</Feedback>
         )}
         {error && (
-          <p role="alert">{error} Wyświetlam ostatnie dostępne dane.</p>
+          <Feedback type="warning">{error} Wyświetlam ostatnie dostępne dane.</Feedback>
         )}
         <DashboardViewBody
           showLoader={showLoader}

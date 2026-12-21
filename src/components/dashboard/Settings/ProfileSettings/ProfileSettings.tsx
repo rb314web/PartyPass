@@ -1,6 +1,7 @@
+import Toast, { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/ProfileSettings/ProfileSettings.tsx
 import React, { useEffect, useState } from 'react';
-import { Save, Check, AlertCircle, User } from 'lucide-react';
+import { Save, User } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import PageHeader from '../../../common/PageHeader/PageHeader';
 import './ProfileSettings.scss';
@@ -52,12 +53,6 @@ const ProfileSettings: React.FC = () => {
       language: (user.language as ProfileFormData['language']) || 'pl',
     });
   }, [user]);
-
-  useEffect(() => {
-    if (saveStatus !== 'saved') return;
-    const timer = setTimeout(() => setSaveStatus('idle'), 4000);
-    return () => clearTimeout(timer);
-  }, [saveStatus]);
 
   const handleInputChange = (
     e: React.ChangeEvent<
@@ -272,17 +267,11 @@ const ProfileSettings: React.FC = () => {
         <div className="profile-settings__actions">
           <div className="profile-settings__save-status">
             {saveStatus === 'saved' && (
-              <span className="profile-settings__save-message profile-settings__save-message--success">
-                <Check size={16} />
-                Profil został zapisany
-              </span>
-            )}
-            {saveStatus === 'error' && (
-              <span className="profile-settings__save-message profile-settings__save-message--error">
-                <AlertCircle size={16} />
-                {saveError || 'Wystąpił błąd podczas zapisywania'}
-              </span>
-            )}
+            <Toast type="success" message="Zapisano profil." onClose={() => setSaveStatus('idle')} />
+          )}
+          {saveStatus === 'error' && (
+            <Feedback type="error">{saveError || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}</Feedback>
+          )}
           </div>
 
           <button

@@ -1,3 +1,4 @@
+import Toast, { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/NotificationSettings/NotificationSettings.tsx
 import React, { useState, useEffect } from 'react';
 import {
@@ -6,9 +7,7 @@ import {
   Smartphone,
   Globe,
   Save,
-  Check,
   AlertCircle,
-  CheckCircle,
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { UserSettingsService, UserNotificationSettings } from '../../../../services/firebase/userSettingsService';
@@ -108,7 +107,6 @@ const NotificationSettings: React.FC = () => {
     try {
       await UserSettingsService.saveUserSettings(user.id, settings);
       setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 4000);
     } catch (error) {
       console.error('Error saving settings:', error);
       setSaveError(
@@ -117,7 +115,6 @@ const NotificationSettings: React.FC = () => {
           : 'Nie udało się zapisać ustawień powiadomień.'
       );
       setSaveStatus('error');
-      setTimeout(() => setSaveStatus('idle'), 5000);
     } finally {
       setIsLoading(false);
     }
@@ -130,7 +127,6 @@ const NotificationSettings: React.FC = () => {
         status: 'error',
         message: 'Brak adresu email użytkownika',
       });
-      setTimeout(() => setTestStatus(null), 5000);
       return;
     }
 
@@ -147,7 +143,6 @@ const NotificationSettings: React.FC = () => {
         status: 'success',
         message: `Test email wysłany na ${user.email}. Sprawdź swoją skrzynkę!`,
       });
-      setTimeout(() => setTestStatus(null), 5000);
     } catch (error) {
       console.error('Error sending test email:', error);
       setTestStatus({
@@ -155,7 +150,6 @@ const NotificationSettings: React.FC = () => {
         status: 'error',
         message: 'Nie udało się wysłać. Sprawdź konfigurację EmailJS.',
       });
-      setTimeout(() => setTestStatus(null), 5000);
     } finally {
       setTestingEmail(false);
     }
@@ -178,7 +172,6 @@ const NotificationSettings: React.FC = () => {
             status: 'success',
             message: 'Powiadomienie push wysłane! Sprawdź swoją przeglądarkę.',
           });
-          setTimeout(() => setTestStatus(null), 5000);
         } else if (Notification.permission === 'default') {
           const permission = await Notification.requestPermission();
           if (permission === 'granted') {
@@ -191,14 +184,12 @@ const NotificationSettings: React.FC = () => {
               status: 'success',
               message: 'Powiadomienie push wysłane!',
             });
-            setTimeout(() => setTestStatus(null), 5000);
           } else {
             setTestStatus({
               type: 'push',
               status: 'error',
               message: 'Musisz zezwolić na powiadomienia w przeglądarce.',
             });
-            setTimeout(() => setTestStatus(null), 5000);
           }
         } else {
           setTestStatus({
@@ -206,7 +197,6 @@ const NotificationSettings: React.FC = () => {
             status: 'error',
             message: 'Powiadomienia są zablokowane w przeglądarce.',
           });
-          setTimeout(() => setTestStatus(null), 5000);
         }
       } else {
         setTestStatus({
@@ -214,7 +204,6 @@ const NotificationSettings: React.FC = () => {
           status: 'error',
           message: 'Twoja przeglądarka nie obsługuje powiadomień push.',
         });
-        setTimeout(() => setTestStatus(null), 5000);
       }
     } finally {
       setTestingPush(false);
@@ -578,14 +567,9 @@ const NotificationSettings: React.FC = () => {
         </div>
 
         {testStatus && (
-          <div className={`notification-settings__test-status notification-settings__test-status--${testStatus.status}`}>
-            {testStatus.status === 'success' ? (
-              <CheckCircle size={18} />
-            ) : (
-              <AlertCircle size={18} />
-            )}
-            <span>{testStatus.message}</span>
-          </div>
+          <Feedback type={testStatus.status} onClose={() => setTestStatus(null)}>
+            {testStatus.message}
+          </Feedback>
         )}
       </div>
 
@@ -593,16 +577,10 @@ const NotificationSettings: React.FC = () => {
       <div className="notification-settings__actions">
         <div className="notification-settings__save-status">
           {saveStatus === 'saved' && (
-            <span className="notification-settings__save-message notification-settings__save-message--success">
-              <Check size={16} />
-              Ustawienia zostały zapisane
-            </span>
+            <Toast type="success" message="Zapisano ustawienia powiadomień." onClose={() => setSaveStatus('idle')} />
           )}
           {saveStatus === 'error' && (
-            <span className="notification-settings__save-message notification-settings__save-message--error">
-              <AlertCircle size={16} />
-              {saveError || 'Wystąpił błąd podczas zapisywania'}
-            </span>
+            <Feedback type="error">{saveError || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}</Feedback>
           )}
         </div>
 

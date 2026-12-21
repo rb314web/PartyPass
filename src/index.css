@@ -257,8 +257,16 @@ code {
   color-scheme: dark;
 }
 
-/* Remove dark mode styles - light theme only */
-/* All dark mode styles have been removed */
+html.dark :is(input, textarea):-webkit-autofill {
+  -webkit-text-fill-color: var(--night-ink);
+  caret-color: var(--night-ink);
+  box-shadow: inset 0 0 0 1000px var(--night-raised);
+}
+
+html.dark ::selection {
+  color: var(--night-ink);
+  background: #514495;
+}
 
 /* Smooth transitions for better UX - unified theme transitions */
 * {

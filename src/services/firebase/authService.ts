@@ -37,6 +37,7 @@ export interface RegisterData {
 }
 
 export interface UpdateProfileData {
+  showOnboarding?: boolean;
   firstName?: string;
   lastName?: string;
   phoneNumber?: string;
@@ -82,6 +83,7 @@ export class AuthService {
         firstName: userData.firstName,
         lastName: userData.lastName,
         planType: 'starter',
+        showOnboarding: true,
         requestedPlan: userData.planType,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
@@ -186,6 +188,7 @@ export class AuthService {
           lastName:
             firebaseUser.displayName?.split(' ').slice(1).join(' ') || '',
           planType: 'starter',
+          showOnboarding: true,
           requestedPlan: options?.planType ?? 'starter',
           createdAt: Timestamp.now(),
           updatedAt: Timestamp.now(),
@@ -262,6 +265,7 @@ export class AuthService {
         updatedAt: Timestamp.now(),
       };
 
+      if (data.showOnboarding !== undefined) updateData.showOnboarding = data.showOnboarding;
       if (data.firstName !== undefined) updateData.firstName = data.firstName.trim();
       if (data.lastName !== undefined) updateData.lastName = data.lastName.trim();
       if (data.phoneNumber !== undefined) {
@@ -415,6 +419,7 @@ export class AuthService {
       planType: firebaseUser.planType,
       paidUntil: firebaseUser.paidUntil?.toDate(),
       requestedPlan: firebaseUser.requestedPlan,
+      showOnboarding: firebaseUser.showOnboarding,
       createdAt: firebaseUser.createdAt.toDate(),
       avatar: firebaseUser.avatar,
       phoneNumber: firebaseUser.phoneNumber,
@@ -431,6 +436,21 @@ export class AuthService {
     let message = 'Wystąpił nieoczekiwany błąd';
 
     switch (error.code) {
+      case 'auth/internal-error':
+        message = 'Nie udało się połączyć z usługą logowania. Spróbuj ponownie za chwilę.';
+        break;
+      case 'auth/auth-domain-config-required':
+      case 'auth/unauthorized-domain':
+      case 'auth/operation-not-allowed':
+        message = 'Ta metoda logowania jest niedostępna. Spróbuj zalogować się przez e-mail.';
+        break;
+      case 'auth/popup-blocked':
+        message = 'Zezwól na wyskakujące okna dla tej strony i spróbuj ponownie.';
+        break;
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        message = 'Logowanie przez Google zostało anulowane.';
+        break;
       case 'auth/user-not-found':
         message = 'Użytkownik z tym adresem email nie istnieje';
         break;

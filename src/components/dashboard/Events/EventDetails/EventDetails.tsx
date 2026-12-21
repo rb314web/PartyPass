@@ -1,5 +1,6 @@
+import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Calendar,
   MapPin,
@@ -21,7 +22,7 @@ import {
   HelpCircle,
   ChevronDown,
   Loader2,
-  Link as LinkIcon
+  QrCode, ScanLine
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
@@ -38,7 +39,7 @@ import EventGuestPartyDisplay from './EventGuestPartyDisplay';
 import { useAuth } from '../../../../hooks/useAuth';
 import type { DuplicateEventData } from '../DuplicateEventModal/DuplicateEventModal';
 import LazyEventLocationMap from './EventLocationMap/LazyEventLocationMap';
-import LoadingSpinner from '../../../common/LoadingSpinner/LoadingSpinner';
+
 import Toast, { ToastType } from '../../../common/Toast/Toast';
 import Modal from '../../../common/Modal/Modal';
 import EventStatsPanel from './EventStatsPanel';
@@ -59,6 +60,7 @@ const DeleteEventModal = lazy(
 );
 const DeleteGuestModal = lazy(() => import('./DeleteGuestModal'));
 const RSVPLinkModal = lazy(() => import('./RSVPLinkModal'));
+const GuestCheckIn = lazy(() => import('./GuestCheckIn'));
 const InvitationManager = lazy(
   () => import('../InvitationManager/InvitationManager')
 );
@@ -73,6 +75,7 @@ const EventDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();  const [event, setEvent] = useState<Event | null>(null);
+  const [entryOpen, setEntryOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [eventGuests, setEventGuests] = useState<Array<EventGuest & { contact: Contact }>>([]);
@@ -162,6 +165,16 @@ const EventDetails: React.FC = () => {
 
     loadEvent();
   }, [id, user, syncGuestsAndCounts]);
+
+  const location = useLocation();
+  useEffect(() => {
+    const action = location.state?.firstSteps;
+    if (loading || !event || event.id !== id || !action) return;
+    if (action === 'invite') setShowInvitationManager(true);
+    if (action === 'guest') setIsAddContactOpen(true);
+    if (action === 'contacts') setIsAddContactsOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [event, id, loading, location, navigate]);
 
   // Licznik czasu do wydarzenia
   useEffect(() => {
@@ -477,41 +490,38 @@ const EventDetails: React.FC = () => {
     }
   };
 
-  const downloadGuestList = () => {
+  const downloadGuestList = async () => {
     if (!event || eventGuests.length === 0) return;
 
-    // Przygotuj dane
+    let rows;
+    try {
+      rows = await EventGuestService.getEventGuests(event.id);
+    } catch {
+      showToast('Nie udało się pobrać aktualnej listy gości.', 'error');
+      return;
+    }
+    const field = (value: string | number) => {
+      const text = String(value ?? '');
+      const prefix = /^\s*[=+@-]/.test(text) ? "'" : '';
+      return '"' + prefix + text.replace(/"/g, '""') + '"';
+    };
     const csvData = [
-      ['Imię', 'Nazwisko', 'Email', 'Status', 'Data zaproszenia'].join(','),
-      ...eventGuests.map(eventGuest => [
-        eventGuest.contact.firstName,
-        eventGuest.contact.lastName,
-        eventGuest.contact.email,
-        eventGuest.status,
-        format(eventGuest.invitedAt, 'dd.MM.yyyy HH:mm')
-      ].join(','))
-    ].join('\\n');
-
-    // Utwórz i pobierz plik
-    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+      ['Imię', 'Nazwisko', 'Email', 'Status RSVP', 'Data zaproszenia', 'Na miejscu'],
+      ...rows.map(guest => [
+        guest.contact.firstName, guest.contact.lastName, guest.contact.email,
+        getGuestStatusLabel(guest.status), format(guest.invitedAt, 'dd.MM.yyyy HH:mm'),
+        guest.checkedInCount ?? 0,
+      ]),
+    ].map(row => row.map(field).join(';')).join('\r\n');
+    const blob = new Blob(['\uFEFF', csvData], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = `goście_${event.title}_${format(new Date(), 'dd-MM-yyyy')}.csv`;
     link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 
-  if (loading) {
-    return (
-      <div className="event-details event-details--loading">
-        <LoadingSpinner
-          variant="full"
-          icon={<Calendar />}
-          title="Ładowanie szczegółów"
-          subtitle="Proszę czekać..."
-        />
-      </div>
-    );
-  }
+  if (loading) return <DelayedSkeleton variant="details" />;
 
   if (!event) {
     return (
@@ -616,6 +626,13 @@ const EventDetails: React.FC = () => {
           <div className="event-details__guest-actions">
             <button
               type="button"
+              onClick={() => setEntryOpen(true)}
+              disabled={!eventGuests.length || event.status === 'cancelled'}
+              className="pp-btn pp-btn--outline"
+            >
+              <ScanLine size={18} /> Wejście i QR
+            </button>
+            <button type="button"
               onClick={downloadGuestList}
               disabled={eventGuests.length === 0}
               className="pp-btn pp-btn--outline"
@@ -760,7 +777,7 @@ const EventDetails: React.FC = () => {
                     className="event-details__guest-rsvp"
                     title="Generuj link RSVP i kod QR"
                   >
-                    <LinkIcon size={18} />
+                    <QrCode size={18} />
                   </button>
                   
                   {/* Przycisk edycji - tylko dla głównych gości z contactId */}
@@ -897,6 +914,11 @@ const EventDetails: React.FC = () => {
         </Suspense>
       )}
 
+      {entryOpen && (
+        <Suspense fallback={<p role="status">Ładowanie listy wejść…</p>}>
+          <GuestCheckIn key={event.id} event={event} guests={eventGuests} onClose={() => setEntryOpen(false)} />
+        </Suspense>
+      )}
       {event && showInvitationManager && (
         <Suspense fallback={null}>
           <InvitationManager

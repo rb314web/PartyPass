@@ -703,6 +703,9 @@ export const readInvitation = functions.https.onCall(async input => {
   const details = event.data()!;
   const preview = {
     title: details.title || '',
+    ...(typeof details.coverPattern === 'string'
+      ? { coverPattern: details.coverPattern }
+      : {}),
     description: details.description || '',
     date: date.getTime(),
     rsvpDeadline: deadline < date.getTime() ? deadline : null,

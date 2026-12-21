@@ -1,3 +1,4 @@
+import { dashboardMotionStyle } from '../../../constants/dashboardMotion';
 import React, { useDeferredValue, useLayoutEffect, useRef } from 'react';
 import { useLocation, Location } from 'react-router-dom';
 import './PageTransition.scss';
@@ -26,6 +27,7 @@ const PageTransition: React.FC<PageTransitionProps> = ({
   return (
     <div
       ref={rootRef}
+      style={dashboardMotionStyle}
       className="page-transition"
       aria-busy={pending}
       inert={pending}

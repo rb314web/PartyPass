@@ -4,7 +4,7 @@
   width: 100%;
   min-height: var(--input-height-md);
   padding: 0.625rem 0.875rem;
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-md);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
@@ -20,12 +20,12 @@
   }
 
   &:hover:not(:disabled):not(:read-only) {
-    border-color: var(--border-secondary);
+    border-color: var(--field-hover);
   }
 
   &:focus {
     outline: none;
-    border-color: var(--color-primary);
+    border-color: var(--border-focus);
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
   }
 
@@ -125,26 +125,6 @@
   font-size: 0.8125rem;
   color: var(--color-error);
   line-height: 1.4;
-}
-
-.pp-form-alert {
-  padding: 0.875rem 1rem;
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  margin-bottom: 1.25rem;
-
-  &--error {
-    background: var(--color-error-light);
-    color: var(--color-error);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-  }
-
-  &--success {
-    background: var(--color-success-light);
-    color: var(--color-success-hover);
-    border: 1px solid rgba(16, 185, 129, 0.35);
-  }
 }
 
 // Kompatybilność wsteczna

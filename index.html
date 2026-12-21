@@ -13,6 +13,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <meta name="theme-color" content="#1d4ed8" />
+    <style>html.dark { color-scheme: dark; background-color: #0d101b; }</style>
+    <script>
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem('partypass_theme');
+        } catch { /* Przy zablokowanym zapisie użyj ustawień systemu. */ }
+        const dark = theme === 'dark' ||
+          (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.add(dark ? 'dark' : 'light');
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#0d101b';
+      })();
+    </script>
 
     <meta
 

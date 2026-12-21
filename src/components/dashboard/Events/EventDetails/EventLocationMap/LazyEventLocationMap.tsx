@@ -3,6 +3,8 @@ import '../../shared/LazyMapFallback.scss';
 
 export interface EventLocationMapProps {
   location: string;
+  latitude?: number;
+  longitude?: number;
   className?: string;
   themeMode?: 'class' | 'system';
 }

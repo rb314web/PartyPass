@@ -1,5 +1,6 @@
+import { Feedback } from '../../../common/Toast/Toast';
 import React, { useState, useEffect } from 'react';
-import { CalendarPlus, X, AlertCircle } from 'lucide-react';
+import { CalendarPlus } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { availableSeats, planInvitations } from '../invitationPlan';
 import { getPlanLimits } from '../../../../services/firebase/planLimitsService';
@@ -249,21 +250,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
       <form id="add-contact-to-event-form" onSubmit={handleSubmit}>
         <div className="add-contact-event__content">
           {error && (
-            <div
-              role="alert"
-              className="pp-form-alert pp-form-alert--error add-contact-event__error"
-            >
-              <AlertCircle size={18} />
-              <span>{error}</span>
-              <button
-                type="button"
-                className="add-contact-event__error-close"
-                onClick={() => setError(null)}
-                aria-label="Zamknij błąd"
-              >
-                <X size={16} />
-              </button>
-            </div>
+            <Feedback type="error" onClose={() => setError(null)}>{error}</Feedback>
           )}
 
           {remaining ? (

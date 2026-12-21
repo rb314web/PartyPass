@@ -1,3 +1,4 @@
+import { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/PlanSettings/PlanSettings.tsx
 import React, { useState, useMemo } from 'react';
 import {
@@ -6,9 +7,7 @@ import {
   Zap,
   Star,
   CreditCard,
-  AlertCircle,
   Loader,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { usePayments } from '../../../../hooks/usePayments';
@@ -126,19 +125,12 @@ const PlanSettings: React.FC = () => {
 
       {/* ── Alerts ── */}
       {paymentError && (
-        <div className="plan-settings__alert plan-settings__alert--error">
-          <AlertCircle size={18} />
-          <span>Błąd płatności: {paymentError}</span>
-          <button className="plan-settings__alert-close" onClick={resetState}>
-            <X size={16} />
-          </button>
-        </div>
+        <Feedback type="error" onClose={resetState}>
+          Błąd płatności: {paymentError}
+        </Feedback>
       )}
       {!isConfigured && (
-        <div className="plan-settings__alert plan-settings__alert--warning">
-          <AlertCircle size={18} />
-          <span>Zakup planów jest obecnie niedostępny.</span>
-        </div>
+        <Feedback type="warning">Zakup planów jest obecnie niedostępny.</Feedback>
       )}
       {paymentLoading && (
         <div className="plan-settings__loading-bar">

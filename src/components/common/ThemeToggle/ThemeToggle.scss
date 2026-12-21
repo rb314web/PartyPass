@@ -21,7 +21,7 @@
   transition: all var(--transition-fast);
 
   &:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--border-focus);
     outline-offset: 4px;
     border-radius: var(--radius-md);
   }
@@ -119,8 +119,8 @@
 
   &--dark {
     transform: translateX(24px);
-    background: var(--color-primary);
-    border-color: var(--color-primary);
+    background: var(--border-focus);
+    border-color: var(--border-focus);
     color: var(--text-inverse);
     box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
   }
@@ -155,7 +155,7 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--color-primary);
+      outline: 2px solid var(--border-focus);
       outline-offset: 2px;
       border-radius: 12px;
     }

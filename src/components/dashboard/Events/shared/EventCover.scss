@@ -1,3 +1,5 @@
+@use "sass:list";
+
 .event-cover {
   background:
     repeating-radial-gradient(
@@ -142,4 +144,38 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+// Motywy okazjonalne mają osobną warstwę ilustracji, aby można było
+// przesunąć ją obok tekstu i biletu w publicznym zaproszeniu.
+$occasions: (
+  wedding: (#773547, #d77f79),
+  birthday: (#852660, #f25471),
+  eighteen: (#211143, #8138bc),
+  communion: (#21585f, #68aa93),
+  baby: (#6254bc, #ba98ec),
+  graduation: (#132462, #466cc4),
+  garden-party: (#064842, #199977),
+  music: (#231266, #c23898),
+  business: (#072b58, #187dbc),
+  halloween: (#1c123c, #763497),
+  christmas: (#55152e, #bb293d),
+  newyear: (#100f29, #4a2d68),
+);
+
+.event-cover {
+  @each $name, $colors in $occasions {
+    &[data-pattern='occasion-#{$name}'] {
+      --art: url('/images/occasions/#{$name}.svg');
+      --art-base: #{list.nth($colors, 1)};
+      --art-light: #{list.nth($colors, 2)};
+    }
+  }
+
+  &[data-pattern^='occasion-'] {
+    background:
+      var(--art) var(--art-position, center) / auto var(--art-height, 96%) no-repeat,
+      radial-gradient(ellipse at 65% 120%, #fff2, transparent 58%),
+      linear-gradient(120deg, var(--art-base), var(--art-light));
+  }
 }

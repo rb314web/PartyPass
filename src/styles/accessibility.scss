@@ -106,10 +106,8 @@ body {
 }
 
 // Dark mode focus indicators
-@media (prefers-color-scheme: dark) {
-  *:focus-visible {
-    outline-color: #818cf8; // Lighter shade for dark mode
-  }
+html.dark :focus-visible {
+  outline-color: var(--border-focus);
 }
 
 // Touch target minimum size (44x44px for accessibility)
@@ -138,7 +136,7 @@ button {
 a {
   &[aria-current="page"] {
     font-weight: 600;
-    color: var(--color-primary);
+    color: var(--current-link, var(--color-primary));
   }
 }
 

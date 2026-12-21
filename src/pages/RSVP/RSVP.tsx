@@ -48,6 +48,10 @@ import { formatAppDate } from '../../utils/locale';
 import '../../components/common/LanguageSwitcher/LanguageSwitcher.scss';
 import './RSVPEventCountdown.scss';
 import './RSVP.scss';
+import '../../components/dashboard/Events/shared/EventCover.scss';
+import { resolveEventCover } from '../../constants/eventCovers';
+import CookieConsent from '../../components/common/CookieConsent/CookieConsent';
+import './Invitation.scss';
 
 type RsvpSubmittedStatus = 'accepted' | 'maybe' | 'declined';
 
@@ -79,7 +83,12 @@ const getSubmittedStatusIcon = (status: RsvpSubmittedStatus): React.ReactNode =>
 
 const RSVP: React.FC = () => {
   const { token } = useParams<{ token: string }>();
-  return <InvitationPage key={token} />;
+  return (
+    <div className="invitation-page">
+      <InvitationPage key={token} />
+      <CookieConsent inline />
+    </div>
+  );
 };
 
 const InvitationPage: React.FC = () => {
@@ -409,6 +418,13 @@ const InvitationPage: React.FC = () => {
     return (
       <div className="rsvp rsvp--state">
         <div className="rsvp-state-card">
+          {event && (
+            <div
+              aria-hidden="true"
+              className="invite-confirmation event-cover"
+              data-pattern={resolveEventCover(guest?.eventId || '', event.coverPattern)}
+            />
+          )}
           {renderStateCardHead(
             getSubmittedStatusIcon(submittedStatus),
             submittedCopy.iconModifier,
@@ -534,6 +550,7 @@ const InvitationPage: React.FC = () => {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
+      year: 'numeric',
     });
     return `${day} · ${formatTime(date)}`;
   };
@@ -578,7 +595,67 @@ const InvitationPage: React.FC = () => {
 
   return (
     <div className="rsvp">
-      <div className="rsvp__shell">
+      <main className="rsvp__shell" id="main-content">
+        <header className="invite-bar">
+          <div><img src="/favicon.svg" height="32" width="32" alt="" />Party<span>Pass</span></div>
+          <LanguageSwitcher compact />
+        </header>
+        <section
+          className="invite-pass__art event-cover"
+          data-pattern={resolveEventCover(guest.eventId || '', event.coverPattern)}
+          aria-labelledby="invite-title"
+        >
+          <div className="invite-pass__heading">
+            <div className="invite-pass__badges">
+              <span className="invite-pass__label">
+                <PartyPopper size={16} aria-hidden="true" />
+                {t('rsvp.common.invitation')}
+              </span>
+              <RSVPEventCountdown eventDate={event.date} compact announce={false} />
+            </div>
+            <h1 id="invite-title">{event.title}</h1>
+            <time dateTime={event.date.toISOString()}>
+              <Calendar size={18} aria-hidden="true" />
+              {formatHeroWhen(event.date)}
+            </time>
+          </div>
+          <div className="invite-pass__ticket" aria-hidden="true">
+            <div>
+              <span>{formatAppDate(event.date, { month: 'long' })}</span>
+              <strong>{formatAppDate(event.date, { day: '2-digit' })}</strong>
+              <span>{formatTime(event.date)}</span>
+            </div>
+            <i />
+          </div>
+        </section>
+        {(heroLocation || event.description) && (
+          <section className="invite-pass">
+            {heroLocation && (
+              <div className="invite-pass__venue">
+                <div className="invite-pass__place">
+                  <MapPin size={21} aria-hidden="true" />
+                  <div>
+                    <h2>{t('rsvp.eventDetails.location')}</h2>
+                    <p>{heroLocation.full}</p>
+                  </div>
+                </div>
+                <div
+                  className="rsvp-location__map invite-pass__map"
+                  role="region"
+                  aria-label={t('rsvp.eventDetails.location')}
+                >
+                  <LazyEventLocationMap
+                    location={event.location}
+                    latitude={event.latitude}
+                    longitude={event.longitude}
+                    themeMode="system"
+                  />
+                </div>
+              </div>
+            )}
+            {!heroLocation && event.description && <p className="invite-pass__description">{event.description}</p>}
+          </section>
+        )}
         <aside className="rsvp__aside">
           <form className="rsvp-form-card" onSubmit={handleSubmit}>
             <div className="rsvp-form-card__guest">
@@ -623,11 +700,6 @@ const InvitationPage: React.FC = () => {
               )}
             </div>
 
-            {!alreadyResponded && (
-              <p className="rsvp-form-card__note">
-                {t(event.requireRSVP ? 'rsvp.form.responseRequired' : 'rsvp.form.responseOptional')}
-              </p>
-            )}
             {alreadyResponded && (
               <div className="rsvp-form-card__note">
                 <Info size={16} />
@@ -638,7 +710,14 @@ const InvitationPage: React.FC = () => {
             )}
 
             <div className="rsvp-form-card__body">
-              <h2 className="rsvp-form-card__title">{t('rsvp.form.willYouAttend')}</h2>
+              <div>
+                <h2 className="rsvp-form-card__title">{t('rsvp.form.willYouAttend')}</h2>
+                {!alreadyResponded && (
+                  <p className="rsvp-form-card__note">
+                    {t(event.requireRSVP ? 'rsvp.form.responseRequired' : 'rsvp.form.responseOptional')}
+                  </p>
+                )}
+              </div>
 
               <RSVPStatusOptions
                 options={statusOptions}
@@ -729,13 +808,14 @@ const InvitationPage: React.FC = () => {
                   )}
 
                   <div className="rsvp-field">
-                    <label className="rsvp-label">
+                    <label className="rsvp-label" htmlFor="invite-diet">
                       {t('rsvp.form.labels.dietaryRestrictions')}
                     </label>
                     <input
                       type="text"
                       className="rsvp-input"
                       placeholder={t('rsvp.form.placeholders.dietaryRestrictions')}
+                      id="invite-diet"
                       value={dietaryRestrictions}
                       onChange={e => setDietaryRestrictions(e.target.value)}
                     />
@@ -744,10 +824,11 @@ const InvitationPage: React.FC = () => {
               )}
 
               <div className="rsvp-field">
-                <label className="rsvp-label">{t('rsvp.form.labels.notes')}</label>
+                <label className="rsvp-label" htmlFor="invite-notes">{t('rsvp.form.labels.notes')}</label>
                 <textarea
                   className="rsvp-input rsvp-input--textarea"
                   placeholder={t('rsvp.form.placeholders.notes')}
+                  id="invite-notes"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   rows={3}
@@ -757,7 +838,7 @@ const InvitationPage: React.FC = () => {
 
             <div className="rsvp-form-card__footer">
               {error && (
-                <div className="rsvp-alert">
+                <div className="rsvp-alert" role="alert">
                   <AlertCircle size={16} />
                   <span>{error}</span>
                 </div>
@@ -791,38 +872,7 @@ const InvitationPage: React.FC = () => {
           </form>
         </aside>
 
-        <main className="rsvp__main">
-          <section className="rsvp-hero">
-            <div className="rsvp-hero__top">
-              <span className="rsvp-hero__eyebrow">{t('rsvp.common.invitation')}</span>
-              <div className="rsvp-hero__top-actions">
-                <LanguageSwitcher compact variant="hero" />
-                <RSVPEventCountdown eventDate={event.date} compact />
-              </div>
-            </div>
-
-            <div className="rsvp-hero__content">
-              <h1 className="rsvp-hero__title">{event.title}</h1>
-
-              <ul className="rsvp-hero__meta">
-                <li className="rsvp-hero__meta-item">
-                  <Calendar size={16} aria-hidden="true" />
-                  <span>{formatHeroWhen(event.date)}</span>
-                </li>
-                {heroLocation && (
-                  <li className="rsvp-hero__meta-item rsvp-hero__meta-item--location">
-                    <MapPin size={16} aria-hidden="true" />
-                    <span title={heroLocation.full}>{heroLocation.primary}</span>
-                  </li>
-                )}
-              </ul>
-
-              {event.description && (
-                <p className="rsvp-hero__lead">{event.description}</p>
-              )}
-            </div>
-          </section>
-
+        <div className="rsvp__main">
           <section className="rsvp-card rsvp-card--plan">
             <h2 className="rsvp-card__title">{t('rsvp.eventDetails.getReady')}</h2>
             <RSVPCalendarActions event={calendarEvent} embedded />
@@ -842,18 +892,6 @@ const InvitationPage: React.FC = () => {
               </>
             )}
           </section>
-
-          {event.location && (
-            <section className="rsvp-card rsvp-card--location">
-              <h2 className="rsvp-card__title">{t('rsvp.eventDetails.location')}</h2>
-              <div className="rsvp-location__map">
-                <LazyEventLocationMap
-                  location={event.location}
-                  themeMode="system"
-                />
-              </div>
-            </section>
-          )}
 
           {hasExtraDetails && (
             <section className="rsvp-card">
@@ -902,8 +940,8 @@ const InvitationPage: React.FC = () => {
               />
             </section>
           )}
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { DASHBOARD_LOADER_DELAY_MS } from '../../../constants/dashboardMotion';
 import React from 'react';
 import './DashboardViewSkeleton.scss';
 
@@ -5,6 +6,8 @@ export type DashboardViewSkeletonVariant =
   | 'dashboard'
   | 'grid'
   | 'list'
+  | 'details'
+  | 'form'
   | 'analytics';
 
 export interface DashboardViewSkeletonProps {
@@ -113,6 +116,22 @@ const DashboardViewSkeleton: React.FC<DashboardViewSkeletonProps> = ({
         </>
       )}
 
+      {variant === 'details' && (
+        <>
+          <Box className="dashboard-skeleton__block" />
+          <StatCards />
+          <ListRows count={3} />
+        </>
+      )}
+      {variant === 'form' && (
+        <div className="dashboard-skeleton__form">
+          <Box className="dashboard-skeleton__line dashboard-skeleton__line--md" />
+          {Array.from({ length: count ?? 4 }, (_, i) => (
+            <Box key={i} className="dashboard-skeleton__field" />
+          ))}
+          <Box className="dashboard-skeleton__btn" />
+        </div>
+      )}
       {variant === 'grid' && (
         <>
           <StatCards count={4} />
@@ -143,3 +162,13 @@ const DashboardViewSkeleton: React.FC<DashboardViewSkeletonProps> = ({
 };
 
 export default DashboardViewSkeleton;
+
+// Dla widoków poza DashboardViewBody, które nie korzystają z useDashboardViewMotion.
+export function DelayedSkeleton(props: DashboardViewSkeletonProps) {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), DASHBOARD_LOADER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return visible ? <DashboardViewSkeleton {...props} /> : null;
+}

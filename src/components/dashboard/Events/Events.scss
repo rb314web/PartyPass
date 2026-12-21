@@ -793,7 +793,7 @@
 }
 
 // Dark mode
-@media (prefers-color-scheme: dark) {
+html.dark {
   .events__summary-item {
     background: var(--bg-primary);
   }

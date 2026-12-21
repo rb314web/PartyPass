@@ -46,7 +46,7 @@
     "loginTitle": "Welcome back",
     "loginSubtitle": "Sign in and pick up where you left off",
     "registerTitle": "Create your account",
-    "registerSubtitle": "Launch your first event in minutes — Starter is free",
+    "registerSubtitle": "Starter is free. No card required.",
     "forgotTitle": "Reset your password",
     "forgotSubtitle": "Enter the email linked to your account and we'll send a reset link",
     "forgotSubtitleSent": "Check your inbox and follow the instructions in the email",
@@ -101,9 +101,9 @@
       "previewGoing": "24 going",
       "previewMaybe": "6 maybe",
       "login": {
-        "eyebrow": "Welcome back",
-        "title": "Your events, one dashboard away",
-        "subtitle": "Pick up where you left off — guests, RSVPs, and updates in one place.",
+        "eyebrow": "Organizer dashboard",
+        "title": "All your events in one place",
+        "subtitle": "See who’s coming and plan your next gathering.",
         "feature1": "Instant access to all your events",
         "feature2": "Live RSVP tracking and guest lists",
         "feature3": "Secure sign-in with Google or email",
@@ -113,9 +113,9 @@
         "statRsvpValue": "94%"
       },
       "register": {
-        "eyebrow": "Get started free",
-        "title": "Launch your first event today",
-        "subtitle": "Join organizers who skip spreadsheets and messy group chats.",
+        "eyebrow": "Start for free",
+        "title": "From idea to invitation",
+        "subtitle": "Create an event, share a link and track replies.",
         "feature1": "Beautiful RSVP page in under 5 minutes",
         "feature2": "Starter plan free — no credit card",
         "feature3": "Grow from birthdays to corporate events",
@@ -781,6 +781,37 @@
     "copyAria": "Copy address",
     "copiedAria": "Address copied",
     "navigateAria": "Open in Google Maps"
+  },
+  "firstSteps": {
+    "label": "Getting started",
+    "skip": "Skip",
+    "finish": "Finish",
+    "resume": "Show getting started guide",
+    "progress": "{{count}} of 3 steps complete",
+    "completed": "Completed",
+    "checking": "Checking invitations…",
+    "saveError": "Could not save your preference. Try again.",
+    "checkError": "Could not verify delivery. Check the history before resending.",
+    "create": {
+      "title": "Welcome to PartyPass!",
+      "hint": "Start with a name, date and location. You can also choose a cover for your invitation.",
+      "action": "Create an event"
+    },
+    "guests": {
+      "title": "Who’s coming?",
+      "hint": "Add your first guest to “{{name}}”. You’ll send invitations in the next step.",
+      "action": "Add a guest"
+    },
+    "invite": {
+      "title": "Time to invite your guests",
+      "hint": "Choose who to invite to “{{name}}” and review your message before sending.",
+      "action": "Send invitations"
+    },
+    "done": {
+      "title": "You’re all set!",
+      "hint": "Open “{{name}}” to track replies and manage your guest list.",
+      "action": "View event"
+    }
   },
   "dashboardHome": {
     "loadError": "Could not load the dashboard.",

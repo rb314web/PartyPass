@@ -10,15 +10,16 @@ import {
 import type { Analytics } from 'firebase/analytics';
 import type { FirebaseStorage } from 'firebase/storage';
 import type { Functions } from 'firebase/functions';
-import { readEnv } from './env';
+import { firebaseAuthDomain, readEnv } from './env';
 import { isSensitivePath } from '../utils/analyticsPath';
 
 export const isRsvpDemo = import.meta.env.DEV && import.meta.env.MODE === 'rsvp-demo';
 
+const projectId = readEnv('FIREBASE_PROJECT_ID')?.trim();
 const firebaseConfig = {
   apiKey: readEnv('FIREBASE_API_KEY'),
-  authDomain: readEnv('FIREBASE_AUTH_DOMAIN'),
-  projectId: readEnv('FIREBASE_PROJECT_ID'),
+  authDomain: firebaseAuthDomain(projectId),
+  projectId,
   storageBucket: readEnv('FIREBASE_STORAGE_BUCKET'),
   messagingSenderId: readEnv('FIREBASE_MESSAGING_SENDER_ID'),
   appId: readEnv('FIREBASE_APP_ID'),

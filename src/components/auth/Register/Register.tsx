@@ -4,7 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import ErrorBoundary from '../../common/ErrorBoundary/ErrorBoundary';
-import Toast from '../../common/Toast/Toast';
+import Toast, { Feedback } from '../../common/Toast/Toast';
 import { useToast } from '../../../hooks/useToast';
 import { getRegisterPlanOptions } from '../../../constants/plans';
 import AuthSheet from '../ui/AuthSheet';
@@ -29,7 +29,9 @@ const Register: React.FC = () => {
   const [searchParams] = useSearchParams();
   const planFromUrl = searchParams.get('plan');
   const initialPlanType =
-    planFromUrl === 'pro' || planFromUrl === 'enterprise' ? planFromUrl : 'starter';
+    planFromUrl === 'pro' || planFromUrl === 'enterprise'
+      ? planFromUrl
+      : 'starter';
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -162,19 +164,19 @@ const Register: React.FC = () => {
           : 'strong';
 
   const stepsHeader = (
-    <div className="register-flow__progress" aria-label={t('auth.registrationProgress')}>
-      <div className="register-flow__progress-meta">
-        <span>
-          {step === 1 ? t('auth.stepPersonal') : t('auth.stepAccount')}
-        </span>
-        <span>
-          {step}/2
-        </span>
-      </div>
-      <div className="register-flow__progress-bar" aria-hidden="true">
-        <span style={{ width: step === 1 ? '50%' : '100%' }} />
-      </div>
-    </div>
+    <ol
+      className="register-flow__progress"
+      aria-label={t('auth.registrationProgress')}
+    >
+      {[t('auth.stepPersonal'), t('auth.stepAccount')].map((label, index) => (
+        <li key={label} aria-current={step === index + 1 ? 'step' : undefined}>
+          <span aria-hidden="true">
+            {step > index + 1 ? <Check size={15} /> : index + 1}
+          </span>
+          {label}
+        </li>
+      ))}
+    </ol>
   );
 
   return (
@@ -193,9 +195,7 @@ const Register: React.FC = () => {
         }
       >
         {error && (
-          <div className="gate__alert gate__alert--error" role="alert">
-            {error}
-          </div>
+          <Feedback type="error">{error}</Feedback>
         )}
 
         {step === 1 && (
@@ -216,7 +216,11 @@ const Register: React.FC = () => {
           </>
         )}
 
-        <form className="gate__form register-flow" onSubmit={handleSubmit} noValidate>
+        <form
+          className="gate__form register-flow"
+          onSubmit={handleSubmit}
+          noValidate
+        >
           {step === 1 && (
             <>
               <div className="register-flow__grid">
@@ -229,7 +233,11 @@ const Register: React.FC = () => {
                     {t('auth.firstName')}
                   </label>
                   <div className="gate__input-wrap gate__input-wrap--icon">
-                    <User size={17} className="gate__field-icon" aria-hidden="true" />
+                    <User
+                      size={17}
+                      className="gate__field-icon"
+                      aria-hidden="true"
+                    />
                     <input
                       id="register-firstName"
                       type="text"
@@ -255,7 +263,11 @@ const Register: React.FC = () => {
                     {t('auth.lastName')}
                   </label>
                   <div className="gate__input-wrap gate__input-wrap--icon">
-                    <User size={17} className="gate__field-icon" aria-hidden="true" />
+                    <User
+                      size={17}
+                      className="gate__field-icon"
+                      aria-hidden="true"
+                    />
                     <input
                       id="register-lastName"
                       type="text"
@@ -280,7 +292,11 @@ const Register: React.FC = () => {
                   {t('common.email')}
                 </label>
                 <div className="gate__input-wrap gate__input-wrap--icon">
-                  <Mail size={17} className="gate__field-icon" aria-hidden="true" />
+                  <Mail
+                    size={17}
+                    className="gate__field-icon"
+                    aria-hidden="true"
+                  />
                   <input
                     id="register-email"
                     type="email"
@@ -297,11 +313,7 @@ const Register: React.FC = () => {
                 <GateFieldError message={fieldErrors.email} />
               </div>
 
-              <button
-                type="button"
-                className="gate__btn gate__btn--block"
-                onClick={goToStep2}
-              >
+              <button type="submit" className="gate__btn gate__btn--block">
                 <span>{t('auth.next')}</span>
                 <ArrowRight size={18} aria-hidden="true" />
               </button>
@@ -319,7 +331,11 @@ const Register: React.FC = () => {
                   {t('common.password')}
                 </label>
                 <div className="gate__input-wrap gate__input-wrap--icon">
-                  <Lock size={17} className="gate__field-icon" aria-hidden="true" />
+                  <Lock
+                    size={17}
+                    className="gate__field-icon"
+                    aria-hidden="true"
+                  />
                   <input
                     ref={passwordRef}
                     id="register-password"
@@ -332,7 +348,9 @@ const Register: React.FC = () => {
                     aria-required="true"
                     aria-invalid={Boolean(fieldErrors.password)}
                     aria-describedby={
-                      fieldErrors.password ? 'register-password-error' : undefined
+                      fieldErrors.password
+                        ? 'register-password-error'
+                        : undefined
                     }
                     autoComplete="new-password"
                   />
@@ -341,7 +359,9 @@ const Register: React.FC = () => {
                     className="gate__icon-btn"
                     onClick={() => setShowPassword(value => !value)}
                     aria-label={
-                      showPassword ? t('auth.hidePassword') : t('auth.showPassword')
+                      showPassword
+                        ? t('auth.hidePassword')
+                        : t('auth.showPassword')
                     }
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -389,11 +409,18 @@ const Register: React.FC = () => {
                   fieldErrors.confirmPassword ? ' gate__field--error' : ''
                 }`}
               >
-                <label className="gate__label" htmlFor="register-confirmPassword">
+                <label
+                  className="gate__label"
+                  htmlFor="register-confirmPassword"
+                >
                   {t('auth.confirmPassword')}
                 </label>
                 <div className="gate__input-wrap gate__input-wrap--icon">
-                  <Lock size={17} className="gate__field-icon" aria-hidden="true" />
+                  <Lock
+                    size={17}
+                    className="gate__field-icon"
+                    aria-hidden="true"
+                  />
                   <input
                     id="register-confirmPassword"
                     type={showConfirmPassword ? 'text' : 'password'}
@@ -421,7 +448,11 @@ const Register: React.FC = () => {
                         : t('auth.showPassword')
                     }
                   >
-                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showConfirmPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
                 <GateFieldError
@@ -432,7 +463,9 @@ const Register: React.FC = () => {
 
               <div className="gate__field">
                 <span className="gate__label">{t('auth.choosePlan')}</span>
-                {formData.planType !== 'starter' && <small>{t('auth.planActivation')}</small>}
+                {formData.planType !== 'starter' && (
+                  <small>{t('auth.planActivation')}</small>
+                )}
                 <div className="register-flow__plans">
                   {plans.map(plan => (
                     <label key={plan.id} className="register-flow__plan">
@@ -450,8 +483,12 @@ const Register: React.FC = () => {
                           </span>
                         )}
                         <span className="register-flow__plan-top">
-                          <span className="register-flow__plan-name">{plan.name}</span>
-                          <span className="register-flow__plan-price">{plan.price}</span>
+                          <span className="register-flow__plan-name">
+                            {plan.name}
+                          </span>
+                          <span className="register-flow__plan-price">
+                            {plan.price}
+                          </span>
                         </span>
                         <span className="register-flow__plan-desc">
                           {plan.description}
@@ -516,7 +553,9 @@ const Register: React.FC = () => {
         </form>
       </AuthSheet>
 
-      {toast && <Toast message={toast.message} type={toast.type} onClose={dismiss} />}
+      {toast && (
+        <Toast message={toast.message} type={toast.type} onClose={dismiss} />
+      )}
     </ErrorBoundary>
   );
 };

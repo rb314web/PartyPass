@@ -43,7 +43,7 @@ export const useTheme = (): UseThemeReturn => {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === 'undefined') return 'system';
     const saved = safeStorage.getItem('partypass_theme') as Theme | null;
-    return saved || 'system';
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
   });
 
   const [isDark, setIsDark] = useState(() => resolveIsDark(theme));
@@ -59,6 +59,8 @@ export const useTheme = (): UseThemeReturn => {
       setIsDark(shouldBeDark);
       root.classList.toggle('dark', shouldBeDark);
       root.classList.toggle('light', !shouldBeDark);
+      const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (bar) bar.content = shouldBeDark ? '#0d101b' : '#1d4ed8';
     };
 
     const shouldAnimate =

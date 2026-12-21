@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 0 480 200">
+<defs>
+<linearGradient id="gold" x2="0.9" y2="0.6">
+<stop stop-color="#ffbb42"/>
+<stop offset=".45" stop-color="#fff5bb"/>
+<stop offset="1" stop-color="#f8a22f"/>
+</linearGradient>
+</defs>
+<g opacity=".8">
+<g transform="translate(-63 70) rotate(0) scale(1.3)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(-16 128) rotate(0) scale(0.7)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(7 32) rotate(0) scale(0.65)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(188 55) rotate(0) scale(0.8)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(247 125) rotate(0) scale(1.3)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(216 155) rotate(0) scale(0.53)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(285 50) rotate(0) scale(0.6)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<g transform="translate(-106 143) rotate(0) scale(0.55)">
+<path fill="#fff5dc" d="M0-12Q1 0 11 0Q1 1 0 12Q-1 1-11 0Q-1 0 0-12"/>
+</g>
+<circle cx="-78" cy="125" r="3" fill="#fff5dc"/>
+<circle cx="-36" cy="38" r="5" fill="#fff5dc"/>
+<circle cx="12" cy="163" r="4" fill="#fff5dc"/>
+<circle cx="178" cy="23" r="3" fill="#fff5dc"/>
+<circle cx="225" cy="76" r="5" fill="#fff5dc"/>
+<circle cx="285" cy="153" r="4" fill="#fff5dc"/>
+</g>
+<path fill="#9cc468" d="M98 71Q97 30 134 24L118 11Q82 28 83 67"/>
+<g transform="translate(54 112) rotate(13) scale(1)">
+<ellipse rx="39" ry="62" fill="#ec5319"/>
+</g>
+<g transform="translate(146 112) rotate(-13) scale(1)">
+<ellipse rx="39" ry="62" fill="#ec5319"/>
+</g>
+<g transform="translate(78 112) rotate(6) scale(1)">
+<ellipse rx="39" ry="62" fill="#ff841f"/>
+</g>
+<g transform="translate(122 112) rotate(-6) scale(1)">
+<ellipse rx="39" ry="62" fill="#ff841f"/>
+</g>
+<g transform="translate(100 112) rotate(0) scale(1)">
+<ellipse rx="39" ry="62" fill="#ffad29"/>
+</g>
+<path fill="#321334" d="M42 102L58 76L85 105ZM158 102L142 76L115 105ZM44 120L67 129L70 121L83 126L80 135H115L112 126L129 121L133 130L156 120Q106 188 44 120"/>
+</svg>

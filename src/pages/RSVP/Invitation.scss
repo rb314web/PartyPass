@@ -1,0 +1,528 @@
+// Public invitation only. The landing page shares the RSVP components.
+.invitation-page {
+  .cookie-consent--inline {
+    position: static;
+    background: var(--bg-secondary);
+  }
+  .rsvp:not(.rsvp--state) {
+    padding: clamp(0.85rem, 2.4vw, 2rem) clamp(0.8rem, 3vw, 3rem) 3rem;
+  }
+  .rsvp__shell {
+    margin: 0 auto;
+    grid-template-areas: 'bar bar' 'hero hero' 'pass response' 'details response';
+    grid-template-rows: auto auto auto 1fr;
+    gap: clamp(1rem, 2vw, 1.65rem);
+    grid-template-columns: minmax(0, 1.23fr) minmax(390px, 1fr);
+    @media (max-width: 940px) {
+      grid-template-areas: 'bar' 'hero' 'pass' 'response' 'details';
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(5, auto);
+      align-content: start;
+    }
+  }
+  .rsvp__main {
+    grid-area: details;
+    gap: inherit;
+  }
+  .rsvp__aside {
+    grid-area: response;
+    position: static;
+  }
+  .invite-bar {
+    grid-area: bar;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    > div:first-child {
+      display: flex;
+      align-items: center;
+      font-size: 1.28rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+    img {
+      margin-right: 0.45rem;
+    }
+    > div:first-child span {
+      color: var(--rsvp-accent-strong);
+    }
+  }
+  .rsvp {
+    --rsvp-radius: 24px;
+    --rsvp-shadow: 0 2px 4px #18254c04, 0 16px 42px -26px #1f285338;
+    --rsvp-bg: #f5f6fb;
+    --rsvp-bg-accent-1: #dde3ff94;
+    --rsvp-bg-accent-2: #ece5ff80;
+    --rsvp-text-muted: #54617a;
+    --rsvp-accent: #5646d7;
+    --rsvp-accent-strong: #4837c4;
+    @media (prefers-color-scheme: dark) {
+      --rsvp-bg: #0d1020;
+      --rsvp-bg-accent-1: #33257e5e;
+      --rsvp-bg-accent-2: #22355259;
+      --rsvp-text-muted: #abb7ce;
+      --rsvp-accent: #b2a7ff;
+      --rsvp-accent-strong: #c9c1ff;
+      --rsvp-shadow: 0 12px 32px #0002;
+    }
+  }
+  .invite-pass {
+    grid-area: pass;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    &__art {
+      grid-area: hero;
+      isolation: isolate;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      border-radius: var(--rsvp-radius);
+      padding: clamp(1.25rem, 3.2vw, 2.7rem);
+      gap: 2rem;
+      color: white;
+      box-shadow: 0 14px 36px -22px #38259599;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(
+          102deg,
+          #110d3bd9,
+          #19104080 60%,
+          transparent
+        );
+      }
+    }
+    &__heading {
+      min-width: 0;
+      h1 {
+        color: white;
+        font-size: clamp(2rem, 4vw, 3.6rem);
+        letter-spacing: -0.05em;
+        font-weight: 800;
+        line-height: 1.04;
+        margin: 1.35rem 0 1rem;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+      time {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-weight: 550;
+        line-height: 1.45;
+        svg {
+          flex: none;
+        }
+      }
+    }
+    &__badges,
+    &__label {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    &__label {
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      font-size: 0.73rem;
+      font-weight: 700;
+      gap: 0.5rem;
+    }
+
+    &__ticket {
+      flex: none;
+      display: flex;
+      position: relative;
+      transform: rotate(8deg);
+      margin: 0 3% 0 0;
+      border-radius: 17px;
+      background: linear-gradient(125deg, #fff, #eeeaff);
+      box-shadow: 0 15px 25px -8px #15055577;
+      color: #211948;
+      div {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 4px;
+        padding: 1rem 1.35rem;
+        min-width: 8rem;
+      }
+      span {
+        font-size: 0.76rem;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #5642c4;
+      }
+      strong {
+        font-size: 3.75rem;
+        line-height: 1;
+        letter-spacing: -0.07em;
+      }
+      i {
+        width: 3.5rem;
+        border-left: 2px dashed #c5bfe9;
+        display: grid;
+        place-items: center;
+        &::after {
+          content: '';
+          width: 42%;
+          height: 72%;
+          background: repeating-linear-gradient(
+            #362969 0 2px,
+            transparent 2px 4px,
+            #362969 4px 5px,
+            transparent 5px 8px,
+            #362969 8px 11px,
+            transparent 11px 14px
+          );
+        }
+      }
+    }
+    &__venue {
+      position: relative;
+      isolation: isolate;
+      border-radius: var(--rsvp-radius);
+      overflow: hidden;
+      box-shadow: var(--rsvp-shadow);
+    }
+    &__place {
+      position: absolute;
+      z-index: 1;
+      inset: 14px 14px auto auto;
+      max-width: calc(100% - 78px);
+      padding: 0.6rem 0.9rem 0.6rem 0.6rem;
+      border: 1px solid var(--rsvp-border);
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--rsvp-surface) 94%, transparent);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 3px 16px #0e142737;
+      > div {
+        max-height: 4rem;
+        overflow: auto;
+      }
+
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      svg {
+        flex: none;
+        background: var(--rsvp-accent-soft);
+        color: var(--rsvp-accent-strong);
+        padding: 0.7rem;
+        box-sizing: content-box;
+        border-radius: 15px;
+      }
+      h2 {
+        color: var(--rsvp-text-muted);
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin: 0 0 0.2rem;
+      }
+      p {
+        font-size: 1.12rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        margin: 0;
+        line-height: 1.35;
+      }
+    }
+    &__description {
+      white-space: pre-wrap;
+      line-height: 1.65;
+      color: var(--rsvp-text-strong);
+      margin: 0;
+    }
+  }
+  .invite-pass__art .rsvp-countdown {
+    background: #18123755;
+    white-space: normal;
+  }
+  @media (max-width: 700px) {
+    .invite-pass__art::before {
+      background: linear-gradient(105deg, #110d3bd9, #19104080);
+    }
+    .invite-pass__heading h1 {
+      font-size: clamp(1.65rem, 7vw, 2.4rem);
+      margin: 1rem 0 0.65rem;
+    }
+    .invite-pass__heading time {
+      font-size: 0.84rem;
+    }
+    .invite-pass__ticket {
+      display: none;
+    }
+    .invite-pass__badges {
+      justify-content: space-between;
+      gap: 0.45rem;
+    }
+    .invite-pass__heading {
+      width: 100%;
+    }
+  }
+  .rsvp-form-card {
+    --pad: clamp(1rem, 2vw, 1.65rem);
+    &__guest {
+      padding: var(--pad);
+      flex-wrap: wrap;
+      background: var(--rsvp-surface-muted);
+      border-bottom: 1px dashed var(--rsvp-border-strong);
+    }
+    &__guest-text {
+      min-width: min(100%, 8rem);
+      overflow-wrap: anywhere;
+    }
+    &__note {
+      margin: var(--pad) var(--pad) 0;
+      line-height: 1.45;
+    }
+    p.rsvp-form-card__note {
+      padding: 0;
+      margin: 0.4rem 0 0;
+      background: none;
+      color: var(--rsvp-text-muted);
+    }
+    &__body {
+      padding: var(--pad);
+      gap: 1rem;
+    }
+    &__title {
+      font-size: 1.55rem;
+      letter-spacing: -0.035em;
+    }
+    &__footer {
+      padding: 0 var(--pad) var(--pad);
+      background: none;
+      border: none;
+    }
+    &__hint {
+      line-height: 1.5;
+    }
+  }
+  .rsvp-card__title {
+    font-size: 1.25rem;
+    letter-spacing: -0.03em;
+  }
+  .rsvp-card__subtitle {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+  }
+  .rsvp-actions__row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .rsvp-actions__btn {
+    background: var(--rsvp-surface-muted);
+    border-color: var(--rsvp-border);
+    flex-direction: column;
+    text-align: center;
+    padding: 0.75rem 0.2rem;
+    overflow-wrap: anywhere;
+    &:hover {
+      background: var(--rsvp-accent-soft);
+    }
+  }
+  .rsvp-details__value {
+    white-space: pre-wrap;
+  }
+  .rsvp-option.is-selected .rsvp-option__icon {
+    color: var(--rsvp-surface);
+  }
+  .rsvp-avatar {
+    border-radius: 50%;
+    background: linear-gradient(135deg, #7458ea, #4449cb);
+    box-shadow: 0 0 0 5px var(--rsvp-accent-soft);
+    color: white;
+  }
+  .rsvp-input {
+    border-radius: 14px;
+    background: var(--rsvp-surface-muted);
+  }
+  .rsvp-btn--primary {
+    background: linear-gradient(115deg, #5149d6, #763edc);
+    color: white;
+    &:disabled {
+      opacity: 1;
+      background: var(--rsvp-accent-soft);
+      color: var(--rsvp-accent-strong);
+    }
+    &:hover:not(:disabled) {
+      background: #4934c4;
+    }
+  }
+  .rsvp-form-card__hint {
+    font-size: 0.8rem;
+  }
+  .rsvp-state-card {
+    overflow: hidden;
+    --inset: clamp(1.5rem, 4vw, 2rem);
+    .invite-confirmation {
+      height: 6.25rem;
+      margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0;
+    }
+    &__head {
+      align-items: center;
+      flex-direction: column;
+      text-align: center;
+    }
+    .invite-confirmation + .rsvp-state-card__head {
+      margin-top: -1.75rem;
+    }
+    &__icon {
+      border-radius: 50%;
+      box-shadow: 0 0 0 6px var(--rsvp-surface);
+      background: var(--rsvp-surface-muted);
+    }
+    &__intro h2 {
+      font-size: 1.65rem;
+      letter-spacing: -0.04em;
+    }
+    &__event {
+      overflow-wrap: anywhere;
+    }
+  }
+  .rsvp-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .rsvp-option {
+    padding: 1rem 0.25rem;
+    flex-direction: column;
+    text-align: center;
+    gap: 0.45rem;
+    &__icon {
+      background: var(--opt-soft);
+      border-radius: 50%;
+      height: 36px;
+      width: 36px;
+    }
+    &__label {
+      font-size: 0.92rem;
+    }
+    &__hint {
+      display: none;
+    }
+    &.is-selected {
+      box-shadow: inset 0 0 0 1px var(--opt-accent);
+    }
+    &:has(input:focus-visible) {
+      outline: 3px solid var(--rsvp-accent);
+      outline-offset: 3px;
+    }
+  }
+  .rsvp-input--textarea {
+    min-height: 5rem;
+  }
+  .rsvp-details__value,
+  .rsvp-party__check {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 600px) {
+    .rsvp-input {
+      font-size: 1rem;
+    }
+    .rsvp-option {
+      padding: 0.75rem 0.125rem;
+    }
+    .rsvp-option__label {
+      font-size: 0.82rem;
+    }
+    .invite-pass__label {
+      font-size: 0.66rem;
+    }
+    .rsvp-countdown {
+      font-size: 0.7rem;
+      padding: 0.38rem 0.55rem;
+    }
+  }
+}
+
+.invitation-page .invite-pass__map {
+  margin: 0;
+  height: clamp(350px, 44vh, 440px);
+  border-radius: inherit;
+  isolation: isolate;
+  background: var(--rsvp-surface-muted);
+  .event-location-map__info {
+    position: absolute;
+    inset: auto 0 32px;
+    margin: auto;
+    width: min(92%, 350px);
+    padding: 6px;
+    border: 1px solid var(--rsvp-border);
+    border-radius: 18px;
+    backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--rsvp-surface) 91%, transparent);
+    box-shadow: 0 5px 24px #12173740;
+  }
+  .street-map-fallback {
+    padding: 5.75rem 0.5rem 5.25rem;
+  }
+  .event-location-map__placeholder .event-location-map__state {
+    padding-top: 5.75rem;
+  }
+  .event-location-map__info-header {
+    display: none;
+  }
+  .event-location-map__btn {
+    padding: 0.5rem 0.3rem;
+    min-width: 0;
+    min-height: 40px;
+    box-shadow: none;
+    font-size: 0.82rem;
+    gap: 0.35rem;
+  }
+  .event-location-map__state {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+  .event-location-map__map {
+    min-height: 0;
+    height: auto;
+  }
+  .lazy-map-fallback {
+    height: 100%;
+    min-height: 0;
+  }
+  @media (max-width: 600px) {
+    height: 310px;
+  }
+}
+
+.invitation-page .invite-pass__art[data-pattern^='occasion-'] {
+  --art-height: 195px;
+  --art-position: right 118px center;
+  --fade-end: 350px;
+  min-height: 234px;
+  .invite-pass__heading { max-width: calc(100% - 435px); }
+  &::before {
+    background: linear-gradient(
+      90deg,
+      #0d092ca8,
+      #0d092c85 calc(100% - var(--fade-end) - 145px),
+      transparent calc(100% - var(--fade-end))
+    );
+  }
+
+  @media (max-width: 960px) {
+    --art-position: right -110px center;
+    --fade-end: 120px;
+    .invite-pass__ticket { display: none; }
+    .invite-pass__heading { max-width: calc(100% - 205px); }
+  }
+
+  @media (max-width: 700px) {
+    --art-height: 136px;
+    --art-position: center top 6px;
+    padding-top: 154px;
+    .invite-pass__heading { max-width: 100%; }
+    &::before { background: linear-gradient(transparent 65px, #0d092c99 155px, #0d092cc9); }
+  }
+}

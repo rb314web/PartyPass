@@ -1,3 +1,4 @@
+import { Feedback } from '../../common/Toast/Toast';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -89,9 +90,7 @@ const Login: React.FC = () => {
         }
       >
         {error && (
-          <div className="gate__alert gate__alert--error" role="alert">
-            {error}
-          </div>
+          <Feedback type="error">{error}</Feedback>
         )}
 
         <button

@@ -1,3 +1,4 @@
+import DashboardRouteFallback from '../DashboardRouteFallback/DashboardRouteFallback';
 // components/dashboard/Events/Events.tsx
 import React, { useState, useMemo, useEffect, useCallback, Suspense, lazy } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
@@ -23,7 +24,7 @@ import AddEvent from './AddEvent/AddEvent';
 import type { DuplicateEventData } from './DuplicateEventModal/DuplicateEventModal';
 import DeleteEventModal from './DeleteEventModal/DeleteEventModal';
 import ErrorBoundary from '../../common/ErrorBoundary/ErrorBoundary';
-import Toast, { ToastType } from '../../common/Toast/Toast';
+import Toast, { Feedback, ToastType } from '../../common/Toast/Toast';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
 import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleton';
 import DashboardViewBody from '../DashboardViewBody/DashboardViewBody';
@@ -38,10 +39,6 @@ const EventDetails = lazy(() => import('./EventDetails/EventDetails'));
 const EditEvent = lazy(() => import('./EditEvent/EditEvent'));
 const DuplicateEventModal = lazy(
   () => import('./DuplicateEventModal/DuplicateEventModal')
-);
-
-const EventsRouteFallback = () => (
-  <DashboardViewSkeleton variant="grid" />
 );
 
 type ViewMode = 'grid' | 'list';
@@ -251,12 +248,12 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
       <DashboardViewBody
         showLoader={showLoader}
         showContent={showContent}
-        loader={<DashboardViewSkeleton variant="grid" />}
+        loader={<DashboardViewSkeleton variant={viewMode} />}
       >
-      {loadFailed && <div role="alert" className="pp-form-alert pp-form-alert--error">
+      {loadFailed && <Feedback type="error">
         Nie udało się odświeżyć wydarzeń. {events.length > 0 && 'Wyświetlam ostatnie dostępne dane.'}
         <button type="button" className="pp-btn pp-btn--outline" onClick={retry}>Spróbuj ponownie</button>
-      </div>}
+      </Feedback>}
       <section className="events__summary" aria-label="Podsumowanie wydarzeń">
         <div className="events__summary-item">
           <div className="events__summary-label">
@@ -609,6 +606,10 @@ const Events: React.FC = () => {
   const handleDuplicateEvent = async (eventId: string) => {
     if (!user) return;
 
+    if (!canAddEvent) {
+      handleCreateEvent();
+      return;
+    }
     const event = events.find(e => e.id === eventId);
     if (event) {
       setEventToDuplicate(event);
@@ -620,7 +621,7 @@ const Events: React.FC = () => {
     if (!user || !eventToDuplicate) return;
 
     const result = await EventService.duplicateEvent(eventToDuplicate.id, user.id, duplicateData);
-    showToast(result.warning ?? 'Utworzono kopię wydarzenia.', result.warning ? 'error' : 'success');
+    showToast(result.warning ?? 'Utworzono kopię wydarzenia.', result.warning ? 'warning' : 'success');
   };
 
   const handleDeleteEvent = async (eventId: string) => {
@@ -647,7 +648,7 @@ const Events: React.FC = () => {
   return (
     <>
       <ErrorBoundary>
-        <Suspense fallback={<EventsRouteFallback />}>
+        <Suspense fallback={<DashboardRouteFallback />}>
           <Routes>
             <Route
               index
@@ -683,7 +684,16 @@ const Events: React.FC = () => {
                 />
               }
             />
-            <Route path="create" element={<CreateEvent />} />
+            <Route
+              path="create"
+              element={
+                <CreateEvent
+                  eventCount={isLoading ? null : events.length}
+                  countFailed={loadFailed}
+                  retryCount={() => setAttempt(n => n + 1)}
+                />
+              }
+            />
             <Route path="edit/:id" element={<EditEvent />} />
             <Route path=":id" element={<EventDetails />} />
           </Routes>

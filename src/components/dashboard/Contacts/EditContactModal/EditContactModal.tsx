@@ -1,7 +1,8 @@
+import { Feedback } from '../../../common/Toast/Toast';
 import { validateContact } from '../contactValidation';
 // components/dashboard/Contacts/EditContactModal/EditContactModal.tsx
 import React, { useState, useEffect } from 'react';
-import { User, Tag, X, AlertCircle } from 'lucide-react';
+import { User, Tag, X } from 'lucide-react';
 import { ContactService } from '../../../../services/firebase/contactService';
 import { Contact, UpdateContactData } from '../../../../types';
 import Modal from '../../../common/Modal/Modal';
@@ -190,10 +191,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
       >
         <div className="contact-form__content">
           {error && (
-            <div className="pp-form-alert pp-form-alert--error contact-form__error">
-              <AlertCircle size={16} />
-              {error}
-            </div>
+            <Feedback type="error">{error}</Feedback>
           )}
 
           <div className="contact-form__contact-preview">

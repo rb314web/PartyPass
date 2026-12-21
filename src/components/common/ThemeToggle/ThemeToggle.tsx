@@ -1,7 +1,7 @@
 // components/common/ThemeToggle/ThemeToggle.tsx
 import React from 'react';
 import { Sun, Moon } from 'lucide-react';
-import { useTheme } from '../../../hooks/useTheme';
+import { useThemeContext } from '../ThemeProvider/ThemeProvider';
 import './ThemeToggle.scss';
 
 interface ThemeToggleProps {
@@ -15,7 +15,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   showLabel = false,
   size = 'default' 
 }) => {
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme } = useThemeContext();
 
   const sizeClass = size === 'large' ? 'theme-toggle--large' : '';
 

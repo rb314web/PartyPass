@@ -1,41 +1,53 @@
 .register-flow {
   &__progress {
     display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    margin-top: 1rem;
-  }
-
-  &__progress-meta {
-    display: flex;
     align-items: center;
-    justify-content: space-between;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--gate-muted);
-  }
-
-  &__progress-bar {
-    height: 3px;
-    border-radius: 999px;
-    background: #e2e8f0;
-    overflow: hidden;
-
+    margin: 1.15rem 0 0;
+    padding: 0;
+    gap: 0.7rem;
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--gate-muted);
+    }
+    li:first-child {
+      flex: 1;
+      &::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--gate-line);
+      }
+    }
     span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background: var(--gate-ink);
-      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      display: grid;
+      place-items: center;
+      width: 1.6rem;
+      height: 1.6rem;
+      border-radius: 50%;
+      background: var(--gate-line);
+    }
+    [aria-current] {
+      color: var(--gate-accent);
+      span {
+        background: var(--l-btn-to);
+        color: white;
+      }
     }
   }
-
+  &__plan input:focus-visible + &__plan-card {
+    outline: 2px solid var(--gate-accent);
+    outline-offset: 3px;
+  }
   &__grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
 
-    @media (max-width: 520px) {
+    @media (max-width: 370px) {
       grid-template-columns: 1fr;
     }
   }
@@ -55,9 +67,9 @@
     }
 
     input:checked + .register-flow__plan-card {
-      border-color: var(--gate-ink);
-      background: #f8fafc;
-      box-shadow: inset 0 0 0 1px var(--gate-ink);
+      border-color: var(--gate-accent);
+      background: var(--l-accent-soft);
+      box-shadow: inset 0 0 0 1px var(--gate-accent);
 
       &::after {
         opacity: 1;
@@ -100,7 +112,7 @@
   }
 
   .register-flow__plan input:checked + .register-flow__plan-card::after {
-    border-color: var(--gate-ink);
+    border-color: var(--gate-accent);
     background: var(--gate-ink);
     box-shadow: inset 0 0 0 2px #ffffff;
   }
@@ -168,14 +180,6 @@
 }
 
 .dark .register-flow {
-  &__progress-bar {
-    background: rgba(148, 163, 184, 0.2);
-
-    span {
-      background: #e2e8f0;
-    }
-  }
-
   &__plan-card {
     background: transparent;
   }
@@ -193,7 +197,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .register-flow__progress-bar span,
   .register-flow__plan-card {
     transition: none;
   }

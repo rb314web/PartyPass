@@ -1,3 +1,4 @@
+import { Feedback } from '../../common/Toast/Toast';
 // components/dashboard/DashboardHome/DashboardHome.tsx
 import React, { Suspense, lazy } from 'react';
 import { differenceInCalendarDays } from 'date-fns';
@@ -11,6 +12,7 @@ import './DashboardHome.scss';
 import KeyMetrics from './KeyMetrics';
 import DashboardAttention from './DashboardAttention';
 import EventReadinessPanel from './EventReadinessPanel';
+import FirstSteps from './FirstSteps';
 import QuickActions from '../QuickActions/QuickActions';
 import LoadingSpinner from '../../common/LoadingSpinner/LoadingSpinner';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
@@ -153,9 +155,11 @@ const DashboardHome: React.FC = () => {
 
   if (isError) {
     return (
-      <div role="alert" className="dashboard-home">
+      <div className="dashboard-home">
+        <Feedback type="error">
         <p>{t('dashboardHome.loadError')}</p>
         <button className="pp-btn pp-btn--outline" onClick={retry}>{t('dashboardHome.retry')}</button>
+        </Feedback>
       </div>
     );
   }
@@ -182,6 +186,16 @@ const DashboardHome: React.FC = () => {
           </nav>
         </header>
 
+        {user && user.showOnboarding !== undefined && !isInitialLoading && (
+          <FirstSteps
+            key={user.id}
+            user={user}
+            event={nextEvent}
+            hasContacts={totalContacts > 0}
+          />
+        )}
+
+        {(!user?.showOnboarding || nextEvent) && (
         <div className="dashboard-home__hero">
           {nextEvent ? (
             <Link
@@ -275,6 +289,7 @@ const DashboardHome: React.FC = () => {
             totalContacts={totalContacts}
           />
         </div>
+        )}
 
         <section
           className="dashboard-home__metrics"

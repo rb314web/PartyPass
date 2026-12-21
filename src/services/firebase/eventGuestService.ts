@@ -73,6 +73,7 @@ export class EventGuestService {
     const invitedAt = (eventGuestData.invitedAt as Timestamp).toDate();
     const baseFields = {
       id: eventGuestDoc.id,
+      checkedInCount: Number(eventGuestData.checkedInCount ?? 0),
       eventId: eventGuestData.eventId as string,
       contactId: eventGuestData.contactId as string | undefined,
       status: eventGuestData.status as GuestStatus,

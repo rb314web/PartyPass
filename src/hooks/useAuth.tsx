@@ -7,7 +7,7 @@ import React, {
   ReactNode,
 } from 'react';
 import { User } from '../types';
-import { AuthService, AuthError } from '../services/firebase/authService';
+import { AuthService, AuthError, type UpdateProfileData } from '../services/firebase/authService';
 
 interface AuthContextType {
   user: User | null;
@@ -40,18 +40,6 @@ interface RegisterData {
   firstName: string;
   lastName: string;
   planType: 'starter' | 'pro' | 'enterprise';
-}
-
-interface UpdateProfileData {
-  firstName?: string;
-  lastName?: string;
-  phoneNumber?: string;
-  company?: string;
-  website?: string;
-  bio?: string;
-  timezone?: string;
-  language?: 'pl' | 'en' | 'de' | 'fr';
-  avatar?: File;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);

@@ -52,10 +52,10 @@
   // ============================================
 
   --text-primary: #1f2937;
-  --text-secondary: #6b7280;
-  --text-tertiary: #9ca3af;
+  --text-secondary: #505c73;
+  --text-tertiary: #606c83;
   --text-inverse: #ffffff;
-  --text-muted: #d1d5db;
+  --text-muted: #606c83;
 
   // ============================================
   // KOLORY TŁA
@@ -74,7 +74,7 @@
   --border-primary: #e5e7eb;
   --border-secondary: #d1d5db;
   --border-tertiary: #9ca3af;
-  --border-focus: var(--color-primary);
+  --border-focus: #5840c9;
 
   // ============================================
   // SPACING (4px increments)
@@ -182,15 +182,6 @@
   --transition-slow: 0.3s ease;
   --transition-bounce: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
-  // Dashboard: fade treści po loaderze / shell statyczny (zsynchronizuj z dashboardMotion.ts)
-  --dashboard-view-fade-duration: 0.25s;
-  // Cross-fade obszaru treści przy zmianie trasy (PageTransition)
-  --dashboard-route-crossfade: 0.25s;
-  // Zmiana karty: wyjście / wejście (zsynchronizuj z DASHBOARD_ROUTE_EXIT_MS / _ENTER_MS)
-  --dashboard-route-exit: 0.14s;
-  --dashboard-route-enter: 0.36s;
-  --dashboard-route-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-
   // ============================================
   // ROZMIARY KOMPONENTÓW
   // ============================================
@@ -253,35 +244,38 @@
   --sidebar-width-collapsed: 5rem; // 80px
 
   // Dashboard Studio — powłoka + strona główna
-  --dashboard-canvas: #f3f1eb;
+  --dashboard-canvas: #f5f6fb;
+  --field-border: #b6bfd4;
+  --field-hover: #828ead;
+  --current-link: #4932af;
   --dashboard-canvas-grid:
     linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
   --dashboard-canvas-grid-size: 28px 28px;
   --dashboard-surface: #ffffff;
-  --dashboard-surface-muted: #faf8f5;
+  --dashboard-surface-muted: #f8f9fd;
   --dashboard-ink: #0f172a;
-  --dashboard-muted: #64748b;
-  --dashboard-line: rgba(15, 23, 42, 0.08);
-  --dashboard-line-strong: rgba(15, 23, 42, 0.14);
+  --dashboard-muted: #526079;
+  --dashboard-line: #dfe3ef;
+  --dashboard-line-strong: #c3cadc;
   --dashboard-radius: 1.25rem;
   --dashboard-radius-md: 0.875rem;
   --dashboard-radius-sm: 0.625rem;
   --dashboard-elevation:
     0 1px 2px rgba(15, 23, 42, 0.04),
-    0 0 0 1px rgba(15, 23, 42, 0.06);
+    0 5px 16px rgba(40, 45, 93, 0.035);
   --dashboard-elevation-hover:
-    0 8px 28px rgba(29, 78, 216, 0.1),
-    0 0 0 1px rgba(29, 78, 216, 0.14);
-  --dashboard-accent: #1d4ed8;
-  --dashboard-accent-soft: #dbeafe;
+    0 8px 28px rgba(70, 53, 147, 0.1),
+    0 0 0 1px rgba(70, 53, 147, 0.14);
+  --dashboard-accent: #543bc1;
+  --dashboard-accent-soft: #edeaff;
   --dashboard-spotlight: linear-gradient(135deg, #0f2744 0%, #1d4ed8 52%, #3b82f6 100%);
-  --dashboard-sidebar-bg: #0c1222;
-  --dashboard-sidebar-ink: #e2e8f0;
-  --dashboard-sidebar-muted: #94a3b8;
-  --dashboard-sidebar-line: rgba(255, 255, 255, 0.07);
-  --dashboard-sidebar-active: rgba(59, 130, 246, 0.2);
-  --dashboard-sidebar-active-ink: #f8fafc;
+  --dashboard-sidebar-bg: #fff;
+  --dashboard-sidebar-ink: #182038;
+  --dashboard-sidebar-muted: #48546d;
+  --dashboard-sidebar-line: var(--dashboard-line);
+  --dashboard-sidebar-active: var(--dashboard-accent-soft);
+  --dashboard-sidebar-active-ink: #4932af;
   // aliasy kompatybilności
   --dashboard-card-radius: var(--dashboard-radius-sm);
   --dashboard-card-radius-lg: var(--dashboard-radius);
@@ -294,7 +288,7 @@
 
   // Wordmark logo — wysoki kontrast na jasnym tle
   --logo-wordmark-primary: #111827;
-  --dashboard-sidebar-icon: #93c5fd;
+  --dashboard-sidebar-icon: var(--dashboard-accent);
   --logo-wordmark-accent: var(--color-primary-dark, #1d4ed8);
 }
 
@@ -326,6 +320,9 @@
   --border-secondary: var(--night-strong);
   --border-tertiary: #526080;
   --border-focus: var(--night-accent);
+  --current-link: var(--night-ink);
+  --field-border: var(--border-primary);
+  --field-hover: var(--border-secondary);
 
   // Kolory statusu (dostosowane dla dark mode)
   --color-primary-light: #927aff20;
@@ -427,7 +424,23 @@
 // HIGH CONTRAST MODE
 // ============================================
 
-@media (prefers-contrast: high) {
+@media (prefers-contrast: more) {
+  :root.light {
+    --field-border: #55607a;
+    --field-hover: #202942;
+    --dashboard-line: #737e94;
+    --dashboard-line-strong: #48546d;
+  }
+
+  :root.dark {
+    --night-line: #7885a6;
+    --night-strong: #a7b3d2;
+    --night-muted: #e4e9fa;
+    --night-subtle: #cdd7f1;
+    --border-primary: var(--night-line);
+    --border-secondary: var(--night-strong);
+  }
+
   :root {
     --border-primary: #000000;
     --border-secondary: #000000;

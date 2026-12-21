@@ -7,6 +7,7 @@ export interface User {
   lastName: string;
   displayName?: string;
   paidUntil?: Date;
+  showOnboarding?: boolean;
   requestedPlan?: 'starter' | 'pro' | 'enterprise';
   planType: 'starter' | 'pro' | 'enterprise';
   createdAt: Date;
@@ -88,6 +89,7 @@ export interface PartyMember {
 }
 
 export interface EventGuest {
+  checkedInCount?: number;
   id: string;
   eventId: string;
   contactId?: string; // Made optional for backward compatibility

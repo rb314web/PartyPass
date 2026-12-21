@@ -105,6 +105,7 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     description: '',
     updatedAt: new Date(),
     title: 'Zaproszenie',
+    coverPattern: 'lagoon',
     location: 'Test',
     isPublic: false,
     privateMetadata: 'internal',
@@ -250,6 +251,7 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   const preview = await readInvitation.run({ token }, {});
   assert.equal(preview.guest.notes, '');
   assert.equal(preview.event.title, 'Zaproszenie');
+  assert.equal(preview.event.coverPattern, 'lagoon');
   assert.equal(preview.event.location, 'Test');
   assert.equal(preview.event.description, 'Po zmianie');
   assert.equal(preview.event.userId, undefined);

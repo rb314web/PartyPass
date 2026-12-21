@@ -175,6 +175,17 @@ export class InvitationService {
     }
   }
 
+  static async hasSentInvitation(userId: string, eventId: string) {
+    const result = await getDocs(query(
+      collection(db, COLLECTIONS.INVITATION_LOGS),
+      where('userId', '==', userId),
+      where('eventId', '==', eventId),
+      where('status', '==', 'sent'),
+      limit(1)
+    ));
+    return !result.empty;
+  }
+
   static async getInvitationLogsForEvent(
     eventId: string,
     maxEntries = 50

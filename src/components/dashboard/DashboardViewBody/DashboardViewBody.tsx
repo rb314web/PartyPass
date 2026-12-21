@@ -1,3 +1,4 @@
+import { dashboardMotionStyle } from '../../../constants/dashboardMotion';
 import React from 'react';
 
 export interface DashboardViewBodyProps {
@@ -7,30 +8,31 @@ export interface DashboardViewBodyProps {
   children: React.ReactNode;
 }
 
-/**
- * Obszar treści pod nagłówkiem: spinner z fade-out, potem treść z fade-in (jak Ustawienia).
- */
 const DashboardViewBody: React.FC<DashboardViewBodyProps> = ({
   showLoader,
   showContent,
   loader,
   children,
 }) => (
-  <div className="dashboard-view__body">
+  <div
+    className="dashboard-view__body"
+    style={dashboardMotionStyle}
+    aria-busy={!showContent}
+  >
     {showLoader && (
       <div
         className={`dashboard-view__content-loading${
           showContent ? ' dashboard-view__content-loading--exit' : ''
         }`}
-        role={showContent ? 'presentation' : 'status'}
-        aria-live={showContent ? 'off' : 'polite'}
         aria-hidden={showContent}
       >
         {loader}
       </div>
     )}
     {showContent && (
-      <div className="dashboard-view__content dashboard-view__content--enter">
+      <div
+        className={`dashboard-view__content${showLoader ? ' dashboard-view__content--enter' : ''}`}
+      >
         {children}
       </div>
     )}

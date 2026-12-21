@@ -39,6 +39,7 @@ import QRCode from 'qrcode';
 export type InvitationEvent = Pick<
   Event,
   | 'title'
+  | 'coverPattern'
   | 'description'
   | 'date'
   | 'rsvpDeadline'
@@ -321,8 +322,8 @@ export class NewRSVPService {
     try {
       const url = this.generateRSVPUrl(token);
       const qrCodeDataUrl = await QRCode.toDataURL(url, {
-        width: 300,
-        margin: 2,
+        width: 640,
+        margin: 4,
         color: {
           dark: '#000000',
           light: '#FFFFFF',

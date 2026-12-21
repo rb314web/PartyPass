@@ -15,3 +15,11 @@ export function requireEnv(key: string): string {
   }
   return value;
 }
+
+export function firebaseAuthDomain(projectId?: string): string | undefined {
+  return (
+    process.env.REACT_APP_FIREBASE_AUTH_DOMAIN?.trim() ||
+    process.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() ||
+    (projectId?.trim() ? `${projectId.trim()}.firebaseapp.com` : undefined)
+  );
+}

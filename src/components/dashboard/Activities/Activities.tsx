@@ -1,3 +1,4 @@
+import { Feedback } from '../../common/Toast/Toast';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -5,7 +6,7 @@ import { format, startOfMonth, addMonths, isSameMonth } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import {
   Activity as Pulse, Bell, ArrowLeft, Search, X, CalendarDays, ChevronDown, SlidersHorizontal, CalendarSearch,
-  CircleAlert, RotateCw, Inbox, ChevronRight
+  RotateCw, Inbox, ChevronRight
 } from 'lucide-react';
 import { queryKeys } from '../../../config/queryClient';
 import { EventService } from '../../../services/firebase/eventService';
@@ -13,7 +14,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useNotifications } from '../../../hooks/useNotifications';
 import { Activity } from '../../../types';
 import PageHeader from '../../common/PageHeader/PageHeader';
-import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleton';
+import { DelayedSkeleton } from '../DashboardViewSkeleton/DashboardViewSkeleton';
 import ActivitiesNotificationsPanel from './ActivitiesNotificationsPanel';
 import ActivityTimeline from './ActivityTimeline';
 import { ActivitySummary } from './ActivitySummary';
@@ -116,7 +117,7 @@ function ActivityCenter({userId}:{userId:string}) {
             <CalendarDays size={18}/><strong>{monthLabel}</strong>
             <span>{showSummary?'Zwiń':'Kalendarz i RSVP'}</span><ChevronDown size={16}/>
           </button>
-          <ActivitySummary month={month} changeMonth={changeMonth} day={day} selectDay={selectDay} selection={selection} selectType={selectType} stats={stats} loading={loading||failed&&!current}/>
+          <ActivitySummary month={month} changeMonth={changeMonth} day={day} selectDay={selectDay} selection={selection} selectType={selectType} stats={stats} loading={loading || (failed && !current)}/>
         </aside>
         <section className="activities__feed" aria-label="Historia aktywności">
           <div className="activities__controls">
@@ -155,9 +156,9 @@ function ActivityCenter({userId}:{userId:string}) {
             {hasFilters&&<button type="button" className="activities__reset" onClick={reset}>Wyczyść filtry</button>}
             {!todayMonth&&<button type="button" className="activities__reset" onClick={()=>changeMonth(new Date())}>Bieżący miesiąc</button>}
           </div>}
-          {failed&&<div role="alert" className="activities__error"><CircleAlert size={18}/>Nie udało się odświeżyć historii.
-            <button type="button" onClick={retry}><RotateCw size={15}/>Spróbuj ponownie</button></div>}
-          {loading ? <DashboardViewSkeleton variant="list"/> :
+          {failed&&<Feedback type="error">Nie udało się odświeżyć historii.
+            <button className="pp-btn pp-btn--outline" type="button" onClick={retry}><RotateCw size={15}/>Spróbuj ponownie</button></Feedback>}
+          {loading ? <DelayedSkeleton variant="list"/> :
           stats.matching.length ? <>
             <ActivityTimeline entries={stats.matching.slice(0,visible)}/>
             {stats.matching.length>visible&&<button className="activities__more" type="button" onClick={()=>setVisible(n=>n+PAGE_SIZE)}>Pokaż więcej <ChevronDown size={16}/></button>}

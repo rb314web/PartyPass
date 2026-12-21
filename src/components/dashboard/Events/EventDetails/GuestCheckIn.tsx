@@ -1,0 +1,347 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  ImagePlus,
+  ScanLine,
+  Search,
+  CheckCircle2,
+} from 'lucide-react';
+import jsQR from 'jsqr';
+import type { EventGuest, Contact, Event } from '../../../../types';
+import {
+  getInvitedSeatCount,
+  getPartyDisplayLabel,
+} from '../../../../utils/partyInvitationUtils';
+import Modal from '../../../common/Modal/Modal';
+import { getGuestStatusLabel } from './eventStatusHelpers';
+import { identifyInvitation, saveArrival, watchArrivals } from './arrivalService';
+import './GuestCheckIn.scss';
+
+type Guest = EventGuest & { contact: Contact };
+type Props = { event: Event; guests: Guest[]; onClose: () => void };
+const name = (g: Guest) =>
+  getPartyDisplayLabel(g) ||
+  [g.contact.firstName, g.contact.lastName].join(' ');
+function decode(source: CanvasImageSource, width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 1200 / Math.max(width, height));
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return jsQR(pixels.data, pixels.width, pixels.height)?.data;
+}
+
+function CameraReader({
+  onRead,
+  onError,
+}: {
+  onRead: (value: string) => void;
+  onError: () => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const callbacks = useRef({ onRead, onError });
+  callbacks.current = { onRead, onError };
+  useEffect(() => {
+    let active = true;
+    let stream: MediaStream | undefined;
+    let timer: number;
+    const stop = () => {
+      stream?.getTracks().forEach(track => track.stop());
+      window.clearTimeout(timer);
+    };
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (!active || !ref.current) {
+          stop();
+          return;
+        }
+        const video = ref.current;
+        video.srcObject = stream;
+        await video.play();
+        function read() {
+          if (!active) return;
+          try {
+            const value =
+              video.readyState >= 2 &&
+              decode(video, video.videoWidth, video.videoHeight);
+            if (value) {
+              stop();
+              callbacks.current.onRead(value);
+              return;
+            }
+            timer = window.setTimeout(read, 300);
+          } catch {
+            stop();
+            callbacks.current.onError();
+          }
+        }
+        read();
+      } catch {
+        stop();
+        if (active) callbacks.current.onError();
+      }
+    }
+    void start();
+    return () => {
+      active = false;
+      stop();
+    };
+  }, []);
+  return <video muted playsInline ref={ref} aria-label="Podgląd aparatu" />;
+}
+
+export default function GuestCheckIn({ event, guests, onClose }: Props) {
+  const [counts, setCounts] = useState<Map<string, number>>();
+  const [selected, setSelected] = useState('');
+  const [term, setTerm] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [camera, setCamera] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => watchArrivals(event.id, setCounts, () => setFailed(true)),
+    [event.id]
+  );
+  const roster = guests.filter(g => counts?.has(g.id));
+  const total = roster.reduce((n, g) => n + (counts?.get(g.id) ?? 0), 0);
+  const seats = roster.reduce((n, g) => n + getInvitedSeatCount(g), 0);
+  const visible = roster.filter(g => {
+    if (selected) return g.id === selected;
+    const n = counts?.get(g.id) ?? 0;
+    if (filter === 'in' && !n) return false;
+    if (filter === 'out' && n >= getInvitedSeatCount(g)) return false;
+    return [name(g), g.contact.email, g.contact.phone]
+      .join(' ')
+      .toLocaleLowerCase('pl')
+      .includes(term.trim().toLocaleLowerCase('pl'));
+  });
+
+  async function scan(source: string | File) {
+    setCamera(false);
+    setSelected('');
+    setBusy(true);
+    setMessage('Sprawdzam kod…');
+    try {
+      let value: string | undefined;
+      if (typeof source === 'string') value = source;
+      else {
+        const image = await createImageBitmap(source);
+        try {
+          value = decode(image, image.width, image.height);
+        } finally {
+          image.close();
+        }
+      }
+      if (!value) {
+        setMessage('Nie znaleziono kodu QR na zdjęciu.');
+        return;
+      }
+      const id = await identifyInvitation(event.id, value);
+      if (!id || !roster.some(g => g.id === id)) {
+        setMessage('Kod nie pasuje do listy gości tego wydarzenia.');
+        return;
+      }
+      setSelected(id);
+      setMessage(
+        (counts?.get(id) ?? 0) > 0
+          ? 'Wejście już odnotowane. Sprawdź liczbę osób.'
+          : 'Znaleziono zaproszenie. Potwierdź liczbę osób na miejscu.'
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof TypeError
+          ? 'Nieprawidłowy kod zaproszenia.'
+          : 'Nie udało się odczytać kodu. Spróbuj ponownie.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function change(g: Guest, old: number, n: number) {
+    setBusy(true);
+    try {
+      const ok = await saveArrival(event.id, g.id, old, n);
+      setMessage(
+        ok
+          ? `${name(g)} · na miejscu: ${n}`
+          : 'Lista się zmieniła. Sprawdź aktualne dane przed ponownym zapisem.'
+      );
+    } catch {
+      setMessage('Nie udało się zapisać obecności. Sprawdź połączenie.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Wejście na wydarzenie"
+      icon={<ScanLine />}
+      size="lg"
+    >
+      <div className="guest-entry">
+        <header>
+          <strong>{event.title}</strong>
+          <span>
+            Na miejscu{' '}
+            <b>
+              {total} / {seats}
+            </b>
+          </span>
+        </header>
+        <p>
+          Kod RSVP wyszukuje zaproszenie. Oznaczenie obecności nie zmienia
+          odpowiedzi gościa.
+        </p>
+        {failed ? (
+          <p role="alert">Nie można odświeżyć listy. Otwórz ją ponownie.</p>
+        ) : !counts ? (
+          <p role="status">Ładowanie listy…</p>
+        ) : (
+          <>
+            <div className="guest-entry__tools">
+              <button
+                type="button"
+                className="pp-btn pp-btn--primary"
+                disabled={busy}
+                onClick={() => {
+                  setCamera(!camera);
+                  setSelected('');
+                  setMessage('');
+                }}
+              >
+                <Camera size={17} />
+                {camera ? 'Wyłącz aparat' : 'Skanuj QR'}
+              </button>
+              <button
+                type="button"
+                className="pp-btn pp-btn--outline"
+                disabled={busy}
+                onClick={() => {
+                  setCamera(false);
+                  file.current?.click();
+                }}
+              >
+                <ImagePlus size={17} />
+                Wczytaj obraz
+              </button>
+              <input
+                ref={file}
+                type="file"
+                accept="image/*"
+                hidden
+                aria-label="Obraz z kodem QR"
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) void scan(f);
+                }}
+              />
+            </div>
+            {camera && (
+              <CameraReader
+                onRead={scan}
+                onError={() => {
+                  setCamera(false);
+                  setMessage(
+                    'Brak dostępu do aparatu. Wczytaj obraz lub wyszukaj gościa.'
+                  );
+                }}
+              />
+            )}
+            {selected ? (
+              <button
+                className="pp-btn pp-btn--outline"
+                onClick={() => {
+                  setSelected('');
+                  setMessage('');
+                  setFilter('all');
+                  setTerm('');
+                }}
+              >
+                Wróć do pełnej listy
+              </button>
+            ) : (
+              <div className="guest-entry__tools">
+                <label>
+                  <Search size={16} />
+                  <input
+                    aria-label="Szukaj na liście wejść"
+                    type="search"
+                    value={term}
+                    placeholder="Imię, e-mail lub telefon"
+                    onChange={e => setTerm(e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label="Obecność"
+                  value={filter}
+                  onChange={e => setFilter(e.target.value)}
+                >
+                  <option value="all">Wszyscy</option>
+                  <option value="in">Na miejscu</option>
+                  <option value="out">Jeszcze nie wszyscy</option>
+                </select>
+              </div>
+            )}
+            <div role="status">{message}</div>
+            {!visible.length && <p>Brak pasujących gości.</p>}
+            {visible.map(g => {
+              const n = counts.get(g.id) ?? 0;
+              const max = getInvitedSeatCount(g);
+              return (
+                <div key={g.id} className="guest-entry__row">
+                  <div>
+                    <strong>{name(g)}</strong>
+                    <small>{g.contact.email}</small>
+                    <small>
+                      RSVP · {getGuestStatusLabel(g.status)} · Na miejscu {n}/
+                      {max}
+                    </small>
+                  </div>
+                  <div className="guest-entry__tools">
+                    {Array.from({ length: max + 1 }, (_, i) => (
+                      <button
+                        type="button"
+                        key={i}
+                        className="pp-btn pp-btn--outline"
+                        aria-pressed={n === i}
+                        disabled={
+                          busy ||
+                          camera ||
+                          i === n ||
+                          event.status === 'cancelled'
+                        }
+                        onClick={() => change(g, n, i)}
+                      >
+                        {i === n && <CheckCircle2 size={15} />}
+                        {i === 0
+                          ? n
+                            ? 'Cofnij'
+                            : 'Nieobecny'
+                          : max === 1
+                            ? 'Na miejscu'
+                            : i === 1
+                              ? '1 osoba'
+                              : '2 osoby'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

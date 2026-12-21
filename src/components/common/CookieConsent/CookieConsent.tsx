@@ -10,7 +10,14 @@ import {
 import { enableAppAnalytics } from '../../../services/appAnalytics';
 import './CookieConsent.scss';
 
-const CookieConsent: React.FC = () => {
+const CookieConsent: React.FC<{ inline?: boolean }> = ({ inline = false }) => {
+  const { pathname } = useLocation();
+  const inlinePage = /^\/(login|register|forgot-password|rsvp\/[^/]+)\/?$/i.test(pathname);
+  if (inline !== inlinePage) return null;
+  return <ConsentBanner inline={inline} />;
+};
+
+const ConsentBanner: React.FC<{ inline: boolean }> = ({ inline }) => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [visible, setVisible] = useState(() => getCookieConsent() === null);
@@ -41,7 +48,7 @@ const CookieConsent: React.FC = () => {
     <div
       // Pasek informacyjny, nie okno modalne (nie blokuje strony ani nie przejmuje
       // fokusu) — więc region z nazwą, a nie role="dialog".
-      className="cookie-consent"
+      className={inline ? "cookie-consent cookie-consent--inline" : "cookie-consent"}
       role="region"
       aria-labelledby="cookie-consent-title"
       aria-describedby="cookie-consent-desc"

@@ -6,6 +6,7 @@ import { Timestamp } from 'firebase/firestore';
 export interface FirebaseUser {
   uid: string;
   paidUntil?: Timestamp;
+  showOnboarding?: boolean;
   requestedPlan?: 'starter' | 'pro' | 'enterprise';
   email: string;
   firstName: string;

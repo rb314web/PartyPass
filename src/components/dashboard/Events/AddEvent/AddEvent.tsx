@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { CalendarPlus } from 'lucide-react';
 import Modal from '../../../common/Modal/Modal';
-import Toast from '../../../common/Toast/Toast';
+import Toast, { Feedback } from '../../../common/Toast/Toast';
 import { useToast } from '../../../../hooks/useToast';
 import { EventService } from '../../../../services/firebase/eventService';
 import { useAuth } from '../../../../hooks/useAuth';
@@ -169,9 +169,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
         }
       >
         {limitMessage && (
-          <div className="pp-form-alert pp-form-alert--error add-event__limit">
-            {limitMessage}
-          </div>
+          <Feedback type="warning">{limitMessage}</Feedback>
         )}
 
         <form id="add-event-form" onSubmit={handleSubmit}>

@@ -29,6 +29,8 @@ async function seedInvitation() {
     description: 'Lokalny przykład RSVP',
     status: 'active',
     location: 'Warszawa',
+    latitude: 52.2297,
+    longitude: 21.0122,
     date,
     createdAt: now,
     updatedAt: now,

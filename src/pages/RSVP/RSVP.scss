@@ -4,6 +4,7 @@
 @use '../../styles/globals/index' as *;
 
 .rsvp {
+  color-scheme: light;
   // ---- Light (domyślny) ----
   --rsvp-bg: #f5f6fb;
   --rsvp-bg-accent-1: rgba(99, 102, 241, 0.12);
@@ -48,6 +49,7 @@
 // ---- Dark (wg systemu) ----
 @media (prefers-color-scheme: dark) {
   .rsvp {
+    color-scheme: dark;
     --rsvp-bg: var(--night-canvas);
     --rsvp-bg-accent-1: rgba(99, 102, 241, 0.16);
     --rsvp-bg-accent-2: rgba(168, 85, 247, 0.14);

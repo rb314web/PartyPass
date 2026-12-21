@@ -1,7 +1,8 @@
+import { Feedback } from '../../../common/Toast/Toast';
 import { validateContact } from '../contactValidation';
 // components/dashboard/Contacts/AddContact/AddContact.tsx
 import React, { useState } from 'react';
-import { Tag, X, AlertCircle, UserPlus } from 'lucide-react';
+import { Tag, X, UserPlus } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { ContactService } from '../../../../services/firebase/contactService';
 import { CreateContactData } from '../../../../types';
@@ -193,10 +194,7 @@ const AddContact: React.FC<AddContactProps> = ({
       >
         <div className="contact-form__content">
           {error && (
-            <div className="pp-form-alert pp-form-alert--error contact-form__error">
-              <AlertCircle size={16} />
-              {error}
-            </div>
+            <Feedback type="error">{error}</Feedback>
           )}
 
           <div className="contact-form__contact-preview">

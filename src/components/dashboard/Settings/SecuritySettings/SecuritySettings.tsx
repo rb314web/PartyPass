@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { auth } from '../../../../config/firebase';
 import { useAuth } from '../../../../hooks/useAuth';
-import Toast from '../../../common/Toast/Toast';
+import Toast, { Feedback } from '../../../common/Toast/Toast';
 import Modal from '../../../common/Modal/Modal';
 import PageHeader from '../../../common/PageHeader/PageHeader';
 import { useToast } from '../../../../hooks/useToast';
@@ -298,8 +298,7 @@ const SecuritySettings: React.FC = () => {
         </div>
 
         <div className="security-settings__danger-zone">
-          <div className="security-settings__warning">
-            <AlertTriangle size={20} />
+          <Feedback type="warning">
             <div>
               <strong>Uwaga! Ta operacja jest nieodwracalna.</strong>
               <p>Usunięcie konta spowoduje trwałe usunięcie:</p>
@@ -310,7 +309,7 @@ const SecuritySettings: React.FC = () => {
                 <li>Ustawień i preferencji</li>
               </ul>
             </div>
-          </div>
+          </Feedback>
 
           <button
             className="pp-btn pp-btn--danger security-settings__delete-trigger"
@@ -367,7 +366,7 @@ const SecuritySettings: React.FC = () => {
         </div>
 
         {error && (
-          <div className="pp-form-alert pp-form-alert--error">{error}</div>
+          <Feedback type="error">{error}</Feedback>
         )}
 
         {googleOnly ? (

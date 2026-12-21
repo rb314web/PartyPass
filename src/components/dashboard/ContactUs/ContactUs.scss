@@ -471,7 +471,7 @@
 }
 
 // Dark mode support
-@media (prefers-color-scheme: dark) {
+html.dark {
   .contact-us {
     &__header h1 {
       color: var(--text-primary, #ffffff);

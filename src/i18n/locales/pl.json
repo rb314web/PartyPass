@@ -46,7 +46,7 @@
     "loginTitle": "Witaj ponownie",
     "loginSubtitle": "Zaloguj się i wróć do swoich wydarzeń",
     "registerTitle": "Załóż konto",
-    "registerSubtitle": "Pierwsze wydarzenie w kilka minut — Starter za darmo",
+    "registerSubtitle": "Plan Starter jest bezpłatny. Bez karty.",
     "forgotTitle": "Reset hasła",
     "forgotSubtitle": "Podaj e-mail powiązany z kontem — wyślemy link do resetu",
     "forgotSubtitleSent": "Sprawdź skrzynkę i postępuj zgodnie z instrukcją",
@@ -101,9 +101,9 @@
       "previewGoing": "24 potwierdza",
       "previewMaybe": "6 może",
       "login": {
-        "eyebrow": "Witaj z powrotem",
-        "title": "Twoje wydarzenia na wyciągnięcie ręki",
-        "subtitle": "Kontynuuj tam, gdzie skończyłeś — goście, RSVP i aktualizacje w jednym miejscu.",
+        "eyebrow": "Panel organizatora",
+        "title": "Twoje wydarzenia w jednym miejscu",
+        "subtitle": "Sprawdź, kto potwierdził obecność, i zaplanuj kolejne spotkanie.",
         "feature1": "Natychmiastowy dostęp do wszystkich wydarzeń",
         "feature2": "RSVP na żywo i listy gości",
         "feature3": "Bezpieczne logowanie e-mailem lub Google",
@@ -114,8 +114,8 @@
       },
       "register": {
         "eyebrow": "Zacznij za darmo",
-        "title": "Uruchom pierwsze wydarzenie już dziś",
-        "subtitle": "Dołącz do organizatorów, którzy rezygnują z arkuszy i chaosu w czatach.",
+        "title": "Od pomysłu do zaproszenia",
+        "subtitle": "Utwórz wydarzenie, wyślij gościom link i zbieraj odpowiedzi.",
         "feature1": "Piękna strona RSVP w mniej niż 5 minut",
         "feature2": "Plan Starter gratis — bez karty",
         "feature3": "Od urodzin po eventy firmowe",
@@ -787,6 +787,37 @@
     "copyAria": "Kopiuj adres",
     "copiedAria": "Skopiowano adres",
     "navigateAria": "Otwórz w Google Maps"
+  },
+  "firstSteps": {
+    "label": "Pierwsze kroki",
+    "skip": "Pomiń",
+    "finish": "Zakończ",
+    "resume": "Pokaż pierwsze kroki",
+    "progress": "Ukończono {{count}} z 3 kroków",
+    "completed": "Ukończono",
+    "checking": "Sprawdzam wysyłkę…",
+    "saveError": "Nie udało się zapisać ustawienia. Spróbuj ponownie.",
+    "checkError": "Nie udało się sprawdzić wysyłki. Zobacz historię przed ponownym wysłaniem.",
+    "create": {
+      "title": "Witaj w PartyPass!",
+      "hint": "Zacznij od nazwy, daty i miejsca. W kreatorze wybierzesz też okładkę zaproszenia.",
+      "action": "Utwórz wydarzenie"
+    },
+    "guests": {
+      "title": "Kogo zaprosisz?",
+      "hint": "Dodaj pierwszą osobę do wydarzenia „{{name}}”. Zaproszenie wyślesz w kolejnym kroku.",
+      "action": "Dodaj gościa"
+    },
+    "invite": {
+      "title": "Czas na zaproszenia",
+      "hint": "Wybierz odbiorców zaproszenia na „{{name}}”. Przed wysyłką sprawdzisz treść wiadomości.",
+      "action": "Wyślij zaproszenia"
+    },
+    "done": {
+      "title": "Wszystko gotowe!",
+      "hint": "W szczegółach wydarzenia „{{name}}” możesz śledzić odpowiedzi i zarządzać listą gości.",
+      "action": "Zobacz wydarzenie"
+    }
   },
   "dashboardHome": {
     "loadError": "Nie udało się pobrać danych panelu.",

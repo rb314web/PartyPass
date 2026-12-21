@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { UserPlus } from 'lucide-react';
 import Modal from '../../../common/Modal/Modal';
-import Toast from '../../../common/Toast/Toast';
+import Toast, { Feedback } from '../../../common/Toast/Toast';
 import { useToast } from '../../../../hooks/useToast';
 import { GuestService } from '../../../../services/firebase/guestService';
 import { useAuth } from '../../../../hooks/useAuth';
@@ -198,9 +198,7 @@ export const AddGuest: React.FC<AddGuestProps> = ({
         }
       >
         {limitMessage && (
-          <div className="pp-form-alert pp-form-alert--error add-guest__limit">
-            {limitMessage}
-          </div>
+          <Feedback type="warning">{limitMessage}</Feedback>
         )}
 
         <form id="add-guest-form" onSubmit={handleSubmit}>

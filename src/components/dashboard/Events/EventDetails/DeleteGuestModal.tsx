@@ -1,5 +1,6 @@
+import { Feedback } from '../../../common/Toast/Toast';
 import React from 'react';
-import { AlertTriangle, UserX } from 'lucide-react';
+import { UserX } from 'lucide-react';
 import { Contact } from '../../../../types';
 import Modal from '../../../common/Modal/Modal';
 import './DeleteGuestModal.scss';
@@ -65,13 +66,12 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
           )}
         </div>
       </div>
-      <div className="delete-guest-modal__warning">
-        <AlertTriangle size={20} />
+      <Feedback type="warning">
         <p className="delete-guest-modal__message">
           Czy na pewno chcesz usunąć tego gościa z wydarzenia?
           <strong> Ta akcja jest nieodwracalna.</strong>
         </p>
-      </div>
+      </Feedback>
     </Modal>
   );
 };

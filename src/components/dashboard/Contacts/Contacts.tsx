@@ -1,3 +1,4 @@
+import { Feedback } from '../../common/Toast/Toast';
 import React, {
   useState,
   useDeferredValue,
@@ -39,7 +40,7 @@ import {
   PlanType,
 } from '../../../services/firebase/planLimitsService';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
-import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleton';
+import DashboardViewSkeleton, { DelayedSkeleton } from '../DashboardViewSkeleton/DashboardViewSkeleton';
 import DashboardViewBody from '../DashboardViewBody/DashboardViewBody';
 import PlanLimitPopover from '../../common/PlanLimitPopover/PlanLimitPopover';
 import PageHeader from '../../common/PageHeader/PageHeader';
@@ -59,7 +60,7 @@ const AddContactToEvent = lazy(
 const EditContactModal = lazy(() => import('./EditContactModal'));
 const DeleteContactModal = lazy(() => import('./DeleteContactModal'));
 
-const ContactsRouteFallback = () => <DashboardViewSkeleton variant="list" />;
+const ContactsRouteFallback = () => <DelayedSkeleton variant="list" />;
 
 const EMPTY_CONTACTS: Contact[] = [];
 
@@ -815,7 +816,7 @@ const Contacts: React.FC = () => {
         loader={<DashboardViewSkeleton variant="list" />}
       >
         {notice && (
-          <div className="contacts__tools contacts__notice" role="status">
+          <Feedback type="success" onClose={() => setNotice(null)}>
             <span>{notice.text}</span>
             {notice.id && (
               <button
@@ -831,14 +832,7 @@ const Contacts: React.FC = () => {
                 Pokaż kontakt
               </button>
             )}
-            <button
-              aria-label="Zamknij komunikat"
-              className="contacts__action-btn"
-              onClick={() => setNotice(null)}
-            >
-              <X size={16} />
-            </button>
-          </div>
+          </Feedback>
         )}
         <div className="contacts__summary">
           {stats.map(item => (

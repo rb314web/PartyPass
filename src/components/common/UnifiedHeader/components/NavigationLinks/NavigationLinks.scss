@@ -280,6 +280,7 @@
 
 // Support for .dark class (preferred)
 .dark .navigation-links {
+  --primary: var(--night-accent);
   &__button {
     color: var(--text-primary, #e0e0e0);
 
@@ -300,7 +301,7 @@
 }
 
 // Ensure light mode color is applied (when not .dark)
-:not(.dark) .navigation-links {
+html.light .navigation-links {
   &__button {
     color: #1f2937;
 
@@ -314,7 +315,7 @@
 
 // Fallback for prefers-color-scheme (system preference)
 @media (prefers-color-scheme: dark) {
-  :not(.light) .navigation-links {
+  html:not(.light):not(.dark) .navigation-links {
     &__button {
       color: var(--text-primary, #e0e0e0);
 

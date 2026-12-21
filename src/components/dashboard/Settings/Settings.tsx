@@ -8,7 +8,7 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-react';
 import PageHeader from '../../common/PageHeader/PageHeader';
-import DashboardViewSkeleton from '../DashboardViewSkeleton/DashboardViewSkeleton';
+import { DelayedSkeleton } from '../DashboardViewSkeleton/DashboardViewSkeleton';
 import './Settings.scss';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
 
@@ -26,7 +26,7 @@ const AppearanceSettings = lazy(
 type SettingsTab = 'profile' | 'notifications' | 'security' | 'appearance';
 
 const SettingsTabFallback = () => (
-  <DashboardViewSkeleton variant="list" count={4} />
+  <DelayedSkeleton variant="form" count={4} />
 );
 
 const Settings: React.FC = () => {

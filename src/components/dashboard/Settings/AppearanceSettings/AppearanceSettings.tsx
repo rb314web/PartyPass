@@ -1,7 +1,8 @@
+import Toast, { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/AppearanceSettings/AppearanceSettings.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Palette, Globe, Type, Check, AlertCircle } from 'lucide-react';
+import { Palette, Globe, Type } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import appI18n, {
   changeAppLanguage,
@@ -127,12 +128,6 @@ const AppearanceSettings: React.FC = () => {
     }
   }, [settings.accentColor, settings.customColor, applyAccentColor, applyCustomColor]);
 
-  useEffect(() => {
-    if (saveStatus === 'saved') {
-      const timer = setTimeout(() => setSaveStatus('idle'), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [saveStatus]);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -524,16 +519,10 @@ const AppearanceSettings: React.FC = () => {
       <div className="appearance-settings__actions">
         <div className="appearance-settings__save-status">
           {saveStatus === 'saved' && (
-            <span className="appearance-settings__save-message appearance-settings__save-message--success">
-              <Check size={16} />
-              Ustawienia wyglądu zostały zapisane
-            </span>
+            <Toast type="success" message="Zapisano ustawienia wyglądu." onClose={() => setSaveStatus('idle')} />
           )}
           {saveStatus === 'error' && (
-            <span className="appearance-settings__save-message appearance-settings__save-message--error">
-              <AlertCircle size={16} />
-              {saveError || 'Wystąpił błąd podczas zapisywania'}
-            </span>
+            <Feedback type="error">{saveError || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}</Feedback>
           )}
         </div>
 
