@@ -47,7 +47,7 @@
 }
 
 // ---- Dark (wg systemu) ----
-@media (prefers-color-scheme: dark) {
+html.dark {
   .rsvp {
     color-scheme: dark;
     --rsvp-bg: var(--night-canvas);

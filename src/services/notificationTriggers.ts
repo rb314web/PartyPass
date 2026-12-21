@@ -122,10 +122,6 @@ export class NotificationTriggers {
     }
   }
 
-  static async scheduleEventReminders(event: Event): Promise<void> {
-    console.log('Event reminders scheduling not yet implemented for:', event.id);
-  }
-
   static async onEventUpdate(eventId: string, changes: string[]): Promise<void> {
     console.log('Event update notifications not yet implemented for:', eventId, changes);
   }

@@ -103,7 +103,7 @@
   }
 
   @media (min-width: 600px) {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(0, 1fr));
 
     &__item {
       font-size: clamp(10px, 1.7vw, 12px);
@@ -166,6 +166,12 @@
         background: var(--nav-highlight);
         color: var(--nav-accent);
       }
+    }
+
+    &__extra &__logout {
+      margin-top: 4px;
+      border-top: 1px solid var(--dashboard-line);
+      border-radius: 0 0 12px 12px;
     }
 
     &__extra &__icon {

@@ -25,7 +25,10 @@
 
   &__split {
     @include l.l-section-split;
-    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+
+    @media (width > 900px) {
+      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    }
     width: 100%;
   }
 

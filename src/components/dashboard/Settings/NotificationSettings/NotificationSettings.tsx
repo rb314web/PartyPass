@@ -239,7 +239,7 @@ const NotificationSettings: React.FC = () => {
           </div>
           <div>
             <h3>Powiadomienia e-mail</h3>
-            <p>Przypomnienia i podsumowania tygodniowe nie są jeszcze dostępne.</p>
+            <p>Przypomnienia dla gości ustawisz podczas tworzenia lub edycji wydarzenia.</p>
           </div>
         </div>
 
@@ -250,7 +250,7 @@ const NotificationSettings: React.FC = () => {
                 Przypomnienia o wydarzeniach
               </span>
               <span className="notification-settings__option-description">
-                Automatyczne przypomnienia nie są jeszcze dostępne.
+                Przypomnienia dla organizatora nie są jeszcze dostępne.
               </span>
             </div>
             <label className="notification-settings__toggle">

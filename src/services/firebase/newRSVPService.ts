@@ -38,6 +38,7 @@ import QRCode from 'qrcode';
 
 export type InvitationEvent = Pick<
   Event,
+  | 'timeZone'
   | 'title'
   | 'coverPattern'
   | 'description'
@@ -70,6 +71,8 @@ export class NewRSVPService {
       parseFirestoreDate(event?.rsvpDeadline),
       date
     );
+    if (Math.min(+deadline, +date) <= Date.now())
+      throw new Error('Termin RSVP minął.');
     return deadline < date ? deadline : date;
   }
 
@@ -80,6 +83,7 @@ export class NewRSVPService {
   ): Promise<RSVPToken> {
     try {
       const expiresAt = deadline ?? (await this.getInvitationDeadline(eventId));
+      if (+expiresAt <= Date.now()) throw new Error('Termin RSVP minął.');
       const token = this.generateUniqueToken();
       const now = new Date();
 
@@ -343,13 +347,19 @@ export class NewRSVPService {
     eventId: string
   ): Promise<{ rsvpUrl: string; qrCode: string; token: string }> {
     try {
+      const deadline = await this.getInvitationDeadline(eventId);
       let rsvpToken = await this.getActiveRSVPTokenForEventGuest(
         eventGuestId,
-        eventId
+        eventId,
+        deadline
       );
 
       if (!rsvpToken) {
-        rsvpToken = await this.generateRSVPToken(eventGuestId, eventId);
+        rsvpToken = await this.generateRSVPToken(
+          eventGuestId,
+          eventId,
+          deadline
+        );
       }
 
       const rsvpUrl = this.generateRSVPUrl(rsvpToken.token);
@@ -389,7 +399,12 @@ export class NewRSVPService {
       for (const document of snapshot.docs) {
         const token = this.mapTokenDocument(document);
         const id = token.eventGuestId || token.guestId;
-        if (!id || !isRSVPTokenActive(token)) continue;
+        if (
+          !id ||
+          !isRSVPTokenActive(token) ||
+          (token.expiresAt && token.expiresAt < deadline)
+        )
+          continue;
         const previous = active.get(id);
         if (!previous || token.createdAt > previous.createdAt)
           active.set(id, token);
@@ -428,7 +443,8 @@ export class NewRSVPService {
    */
   private static async getActiveRSVPTokenForEventGuest(
     eventGuestId: string,
-    eventId: string
+    eventId: string,
+    deadline: Date
   ): Promise<RSVPToken | null> {
     try {
       const byEventGuestId = query(
@@ -461,7 +477,11 @@ export class NewRSVPService {
       }
 
       tokens.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      return tokens.find(isRSVPTokenActive) ?? null;
+      return (
+        tokens.find(
+          t => isRSVPTokenActive(t) && (!t.expiresAt || t.expiresAt >= deadline)
+        ) ?? null
+      );
     } catch (error: any) {
       console.error('Błąd podczas pobierania tokenu RSVP:', error);
       return null;

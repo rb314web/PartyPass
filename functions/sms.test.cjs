@@ -20,8 +20,12 @@ test('owner only, individual links, partial failure and duplicate suppression', 
     users: ['owner', 'other'],
     origin: 'https://example.org',
   });
+  const logs = [];
   const docs = {
-    'events/e': { userId: 'owner' },
+    'events/e': {
+      userId: 'owner',
+      date: { toMillis: () => Date.now() + 60000 },
+    },
     'guests/a': { eventId: 'e', contactId: 'c' },
     'contacts/c': { userId: 'owner', phone: '501222333' },
     'guests/b': { eventId: 'e', phone: '501222334' },
@@ -30,6 +34,7 @@ test('owner only, individual links, partial failure and duplicate suppression', 
   };
   const get = async key => ({ exists: !!docs[key], data: () => docs[key] });
   t.mock.method(db, 'collection', name => ({
+    add: async value => logs.push(value),
     doc: id => {
       const key = name + '/' + id;
       return {
@@ -96,4 +101,12 @@ test('owner only, individual links, partial failure and duplicate suppression', 
   assert.equal(limit.results[0].retryable, false);
   assert.match(limit.results[0].error, /limit/);
   assert.equal(messages.length, 2);
+  assert.equal(logs[0].channel, 'sms');
+  assert.equal(logs[0].status, 'sent');
+  docs['guests/d'].status = 'declined';
+  assert.equal((await sendSms(corrected, owner)).results[0].status, 'skipped');
+  docs['events/e'].rsvpDeadline = { toMillis: () => 0 };
+  await assert.rejects(sendSms(request, owner), {
+    code: 'failed-precondition',
+  });
 });

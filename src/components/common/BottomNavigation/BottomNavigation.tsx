@@ -7,12 +7,14 @@ import {
   Crown,
   Ellipsis,
   Home,
+  LogOut,
   Search,
   Settings,
   Users,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../../hooks/useAuth';
 import { preloadDashboardRoute } from '../../../utils/preloadDashboardRoute';
 import './BottomNavigation.scss';
 
@@ -31,6 +33,7 @@ const secondary = [
 ];
 
 export default function BottomNavigation() {
+  const { logout } = useAuth();
   const { pathname } = useLocation();
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -115,6 +118,16 @@ export default function BottomNavigation() {
       </button>
       <div id="bottom-nav-extra" className="bottom-nav__extra">
         {secondary.map(renderLink)}
+        <button
+          type="button"
+          className="bottom-nav__item bottom-nav__logout"
+          onClick={logout}
+        >
+          <span className="bottom-nav__icon">
+            <LogOut size={21} aria-hidden />
+          </span>
+          <span className="bottom-nav__label">{t('nav.logout')}</span>
+        </button>
       </div>
     </nav>
   );

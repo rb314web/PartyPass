@@ -618,9 +618,8 @@
   &__guest-email {
     font-size: 0.8rem;
     color: var(--text-tertiary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   &__guest-controls {

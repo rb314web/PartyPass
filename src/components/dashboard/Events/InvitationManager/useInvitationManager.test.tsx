@@ -20,7 +20,6 @@ vi.mock('../../../../services/firebase/newRSVPService', () => ({
 }));
 vi.mock('../../../../services/firebase/invitationService', () => ({
   InvitationService: {
-    getEmailSetupStatus: () => ({ configured: true }),
     getInvitationLogsForEvent: async () => [],
     getLastSentByGuest: () => new Map(),
   },
@@ -148,3 +147,39 @@ it.each(['method', 'kind'])(
     expect(vm.current.sendResult).toBeNull();
   }
 );
+
+it('does not preselect responses or recipients hidden by another filter', async () => {
+  vi.mocked(NewRSVPService.generateInvitationsForEvent).mockResolvedValue(
+    guests.map((g, i) => ({
+      ...g,
+      status: i === 0 ? 'accepted' : i === 1 ? 'declined' : 'maybe',
+    }))
+  );
+  const { result } = renderHook(() => useInvitationManager(event));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.setKind('reminder'));
+  expect(result.current.visible).toHaveLength(0);
+  expect(result.current.canSend).toBe(false);
+  act(() => result.current.setKind('invitation'));
+  act(() => result.current.setFilter('all'));
+  act(() => result.current.toggleAllVisible());
+  expect(result.current.canSend).toBe(true);
+  act(() => result.current.setFilter('pending'));
+  expect(result.current.selected).toHaveLength(0);
+});
+
+it('blocks an open form if the RSVP deadline passes before sending', async () => {
+  const { result } = renderHook(() =>
+    useInvitationManager({
+      ...event,
+      date: new Date(Date.now() + 3600000),
+      rsvpDeadline: new Date(Date.now() - 1000),
+    })
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.canSend).toBe(false);
+  await act(async () => {
+    await result.current.send();
+  });
+  expect(email).not.toHaveBeenCalled();
+});

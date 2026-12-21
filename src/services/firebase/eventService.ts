@@ -43,6 +43,7 @@ function normalizeEventStatus(status: string): EventStatus {
 }
 
 export interface CreateEventData extends BaseCreateEventData {
+  reminderDays?: number[];
   category?: string;
   tags?: string[];
   isPublic?: boolean;
@@ -170,6 +171,7 @@ export class EventService {
         title: eventData.title,
         description: eventData.description,
         date: eventData.date.getTime(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         rsvpDeadline: eventData.rsvpDeadline?.getTime() ?? null,
         location: eventData.location,
         latitude: eventData.latitude ?? null,
@@ -180,6 +182,7 @@ export class EventService {
         allowPlusOne: eventData.allowPlusOne ?? false,
         requireRSVP: eventData.requireRSVP ?? true,
         settings: eventData.settings ?? null,
+        reminderDays: eventData.reminderDays ?? [],
         coverPattern: eventData.coverPattern ?? null,
         dresscode: eventData.dresscode ?? '',
         additionalInfo: eventData.additionalInfo ?? '',
@@ -253,8 +256,10 @@ export class EventService {
       if (updateData.title) updateFields.title = updateData.title;
       if (updateData.description !== undefined)
         updateFields.description = updateData.description;
-      if (updateData.date)
+      if (updateData.date) {
         updateFields.date = Timestamp.fromDate(updateData.date);
+        updateFields.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      }
       if (updateData.rsvpDeadline !== undefined)
         updateFields.rsvpDeadline = updateData.rsvpDeadline
           ? Timestamp.fromDate(updateData.rsvpDeadline)
@@ -317,6 +322,18 @@ export class EventService {
               updateData.location !== existingSnap.data()?.location
             ? { latitude: deleteField(), longitude: deleteField() }
             : {};
+      if (updateData.reminderDays) {
+        const days = [7,1].filter(day => updateData.reminderDays?.includes(day));
+        updateFields.settings = {
+          allowGuestInvites: false,
+          requireApproval: false,
+          ...existingSnap.data()?.settings,
+          ...updateData.settings,
+          automaticEmail: days.length > 0,
+          sendReminders: days.length > 0,
+          reminderDays: days,
+        };
+      }
       await updateDoc(eventRef, { ...updateFields, ...coordinates });
       refreshDashboard();
 
@@ -765,6 +782,7 @@ export class EventService {
       coverPattern: firebaseEvent.coverPattern,
       coverSource: firebaseEvent.coverSource,
       description: firebaseEvent.description,
+      timeZone: firebaseEvent.timeZone || 'Europe/Warsaw',
       date: firebaseEvent.date.toDate(),
       rsvpDeadline: firebaseEvent.rsvpDeadline
         ? firebaseEvent.rsvpDeadline.toDate()
@@ -776,7 +794,10 @@ export class EventService {
       isPrivate: firebaseEvent.isPublic !== true,
       allowPlusOne: firebaseEvent.allowPlusOne === true,
       requireRSVP: firebaseEvent.requireRSVP !== false,
-      sendReminders: firebaseEvent.settings?.sendReminders === true,
+      sendReminders: firebaseEvent.settings?.automaticEmail === true,
+      reminderDays: firebaseEvent.settings?.automaticEmail
+        ? [7, 1].filter(day => firebaseEvent.settings.reminderDays?.includes(day))
+        : [],
       maxGuests: firebaseEvent.maxGuests,
       status: normalizeEventStatus(firebaseEvent.status),
       createdAt: firebaseEvent.createdAt.toDate(),

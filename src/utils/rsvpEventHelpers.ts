@@ -33,14 +33,16 @@ export function isRsvpDeadlinePassed(deadline: Date, now = Date.now()): boolean 
   return deadline.getTime() < now;
 }
 
-export function formatRsvpDeadlineLabel(deadline: Date): string {
+export function formatRsvpDeadlineLabel(deadline: Date, timeZone = 'Europe/Warsaw'): string {
   const fullDate = formatAppDate(deadline, {
+    timeZone,
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
   const time = formatAppDate(deadline, {
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
   });

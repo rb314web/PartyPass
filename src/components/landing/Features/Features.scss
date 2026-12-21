@@ -16,7 +16,10 @@
 
   &__layout {
     @include l.l-section-split;
-    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+
+    @media (width > 900px) {
+      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    }
     // Krótki nagłówek obok wysokiej siatki — wyśrodkowany zamiast „wisieć” u góry z pustką pod spodem.
     align-items: center;
   }
@@ -44,8 +47,13 @@
 
   &__panel {
     @include l.l-glass-panel;
-    padding: calc(var(--l-card-pad) + 0.35rem);
     min-width: 0;
+    container: feature-panel / inline-size;
+    padding: calc(var(--l-card-pad) + 0.35rem);
+
+    @media (max-width: 480px) {
+      padding: 1rem;
+    }
   }
 
   &__list {
@@ -56,7 +64,7 @@
     gap: 0;
     grid-template-columns: 1fr;
 
-    @media (min-width: 700px) {
+    @container feature-panel (min-width: 32rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 1.25rem;
     }
@@ -91,7 +99,7 @@
       }
     }
 
-    @media (min-width: 700px) {
+    @container feature-panel (min-width: 32rem) {
       &:nth-last-child(-n + 2) {
         border-bottom: none;
       }
@@ -119,6 +127,12 @@
     gap: 0.3rem;
     min-width: 0;
     flex: 1;
+  }
+
+  &__item-title,
+  &__item-description {
+    hyphens: manual;
+    overflow-wrap: anywhere;
   }
 
   &__item-title {

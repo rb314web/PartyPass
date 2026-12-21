@@ -56,7 +56,7 @@
     --rsvp-text-muted: #54617a;
     --rsvp-accent: #5646d7;
     --rsvp-accent-strong: #4837c4;
-    @media (prefers-color-scheme: dark) {
+    html.dark & {
       --rsvp-bg: #0d1020;
       --rsvp-bg-accent-1: #33257e5e;
       --rsvp-bg-accent-2: #22355259;

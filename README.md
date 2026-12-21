@@ -116,7 +116,7 @@ Wymagane minimum:
 - `REACT_APP_BASE_URL` — URL aplikacji (linki RSVP)
 
 Opcjonalne:
-- `REACT_APP_EMAILJS_*` — zaproszenia i formularz kontaktowy
+- `REACT_APP_EMAILJS_*` — formularz kontaktowy i powiadomienia z przeglądarki
 - `VITE_PAYMENTS_ENABLED=true` — pokazuje opcję zakupu po konfiguracji Autopay na serwerze (zobacz [wdrożenie](WDROZENIE_NAPRAW.md))
 - `REACT_APP_OPENWEATHER_API_KEY` — pogoda (fallback: Open-Meteo)
 
@@ -126,6 +126,28 @@ Opcjonalne:
 2. Włącz Authentication (email + Google), Firestore, Storage
 3. Zbuduj backend poleceniem `npm --prefix functions run build`. Funkcje obsługują m.in. kontakty, tworzenie i kopiowanie wydarzeń, zmiany liczby miejsc oraz publiczne RSVP.
 4. Najpierw sprawdź wersję na projekcie testowym. Wdróż indeksy i Functions, następnie nowego klienta i reguły Firestore w jednym oknie wdrożeniowym. Starszy klient odczytuje dokument wydarzenia bezpośrednio i zapisuje wydarzenia z przeglądarki. Po zmianie reguł wymaga odświeżenia. [Instrukcja wdrożenia](WDROZENIE_NAPRAW.md)
+
+## Wysyłka zaproszeń po aktualizacji
+
+Zaproszenia i przypomnienia e-mail przechodzą przez funkcję `sendInvitations` (do 100 adresatów w jednej wysyłce). Przed aktualizacją klienta skonfiguruj w Functions `emailjs.service_id`, `emailjs.public_key` i `emailjs.invitation_template_id` oraz zezwól w EmailJS na wywołania serwerowe. Wdróż Functions razem z zależnościami z katalogu `functions`. Same zmienne w przeglądarce nie wystarczą.
+
+W szablonie zaproszenia zachowaj link `{{rsvp_url}}`. Opcja QR przekazuje do `qr_code` obraz PNG jako data URL lub pusty ciąg. Dodaj do szablonu HTML poniższy fragment i sprawdź oba warianty na skrzynce testowej. Część programów pocztowych ukrywa obrazy osadzone w ten sposób.
+
+```html
+{{#qr_code}}
+<img src="{{qr_code}}" alt="Kod QR do odpowiedzi RSVP" width="240" height="240">
+{{/qr_code}}
+```
+
+Strefę czasową wydarzenia ustala urządzenie organizatora podczas zapisu terminu. Starsze wydarzenia bez strefy używają `Europe/Warsaw`. Przypomnienia trafiają wyłącznie do osób bez odpowiedzi. Historia pokazuje przyjęcie przez dostawcę, błąd lub pominięcie. Nie potwierdza doręczenia do skrzynki ani na telefon.
+
+## Automatyczne przypomnienia
+
+W kreatorze i edytorze wydarzenia można zaznaczyć oba terminy lub jeden z nich. Są liczone jako 168 i 24 godziny przed rozpoczęciem. Domyślnie oba są wyłączone, również dla starszych wydarzeń i kopii. Odznaczenie opcji i zapis wyłącza kolejne wysyłki.
+
+Funkcja `sendScheduledReminders` działa co 5 minut przez Cloud Scheduler. Potrzebuje konfiguracji EmailJS opisanej powyżej i publicznego adresu HTTPS aplikacji w `app.base_url` lub `APP_BASE_URL` po stronie Functions. Wdróż ją razem z `eventCommand`, `sendInvitations` i nowym klientem. Sprawdź harmonogram i logi na projekcie testowym.
+
+Wiadomość otrzyma tylko gość bez odpowiedzi, z aktywnym linkiem i wcześniejszym zaproszeniem e-mail zarejestrowanym przez PartyPass na ten sam adres. Po zamknięciu RSVP wysyłka jest pomijana. Po opóźnieniu harmonogram nadrabia do godziny. Historia rezerwuje jedną próbę na gościa, termin i datę wydarzenia. Przy braku potwierdzenia sprawdź EmailJS przed ręczną wysyłką. Wiadomości korzystają z limitu konta EmailJS.
 
 ## Lokalny podgląd zaproszenia gościa
 

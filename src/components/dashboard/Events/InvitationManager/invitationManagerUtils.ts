@@ -29,7 +29,7 @@ export function matchesGuestFilter(
 ): boolean {
   switch (filter) {
     case 'pending':
-      return invitation.status === 'pending' || invitation.status === 'maybe';
+      return invitation.status === 'pending';
     case 'hasEmail':
       return Boolean(invitation.email?.trim());
     case 'hasPhone':
@@ -75,7 +75,7 @@ export function buildPrintHtml(event: Event, guests: GuestInvitation[]): string 
       <section class="card">
         <header>
           <h1>${event.title}</h1>
-          <p><strong>Data:</strong> ${event.date.toLocaleDateString('pl-PL')}</p>
+          <p><strong>Data:</strong> ${event.date.toLocaleString('pl-PL', {timeZone: event.timeZone || 'Europe/Warsaw', dateStyle:'long', timeStyle:'short'})}</p>
           <p><strong>Miejsce:</strong> ${event.location}</p>
         </header>
         <p class="guest">Dla: ${guest.firstName} ${guest.lastName}</p>

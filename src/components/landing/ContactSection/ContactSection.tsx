@@ -1,7 +1,7 @@
 // components/landing/ContactSection/ContactSection.tsx
 import React, { useMemo, useRef, useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, CheckCircle, Mail, MessageSquare, Send, User } from 'lucide-react';
+import { Check, CheckCircle, Mail, MessageSquare, Reply, Send, User } from 'lucide-react';
 import { EmailService } from '../../../services/emailService';
 import { trackLandingContactSubmit } from '../../../services/landingAnalytics';
 import { isTurnstileEnabled } from '../../../config/turnstile';
@@ -346,7 +346,7 @@ const ContactSection: React.FC = () => {
                       }}
                       className={`pp-textarea${errors.message ? ' pp-input--error' : ''}`}
                       placeholder={t('landing.contact.messagePlaceholder')}
-                      rows={5}
+                      rows={4}
                       aria-invalid={Boolean(errors.message)}
                       aria-describedby="contact-message-error"
                     />
@@ -369,9 +369,6 @@ const ContactSection: React.FC = () => {
                     onTokenChange={handleTurnstileTokenChange}
                   />
                 )}
-                <p className="contact-section__form-hint">
-                  {t('landing.contact.formHint')}
-                </p>
                 <button
                   type="submit"
                   className="pp-btn pp-btn--primary pp-btn--lg"
@@ -389,6 +386,10 @@ const ContactSection: React.FC = () => {
                     </>
                   )}
                 </button>
+                <p className="contact-section__form-hint">
+                  <Reply size={16} aria-hidden />
+                  {t('landing.contact.formHint')}
+                </p>
               </div>
             </form>
           )}

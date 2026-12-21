@@ -1,7 +1,7 @@
+import ReminderOptions from '../shared/ReminderOptions';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 // components/dashboard/Events/EditEvent/EditEvent.tsx
 import React, { useState, useEffect, useLayoutEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -44,6 +44,7 @@ interface EventFormData {
   longitude?: number;
   allowPlusOne: boolean;
   requireRSVP: boolean;
+  reminderDays: number[];
   maxGuests: number;
   dresscode: string;
   additionalInfo: string;
@@ -69,6 +70,7 @@ const EditEvent: React.FC = () => {
     location: '',
     allowPlusOne: false,
     requireRSVP: true,
+    reminderDays: [],
     maxGuests: 50,
     dresscode: '',
     additionalInfo: '',
@@ -237,6 +239,7 @@ const EditEvent: React.FC = () => {
             location: eventData.location,
             latitude: eventData.latitude, longitude: eventData.longitude,
             allowPlusOne: eventData.allowPlusOne ?? false, requireRSVP: eventData.requireRSVP ?? true,
+            reminderDays: eventData.reminderDays ?? [],
             maxGuests: eventData.maxGuests,
             dresscode: eventData.dresscode || '',
             additionalInfo: eventData.additionalInfo || '',
@@ -366,6 +369,7 @@ const EditEvent: React.FC = () => {
         description: formData.description,
         date: eventDateTime,
         rsvpDeadline,
+        reminderDays: formData.reminderDays,
         location: formData.location,
         latitude: formData.latitude, longitude: formData.longitude,
         allowPlusOne: formData.allowPlusOne ?? false, requireRSVP: formData.requireRSVP ?? true,
@@ -407,6 +411,7 @@ const EditEvent: React.FC = () => {
         formData.latitude !== initialFormData.latitude ||
         formData.longitude !== initialFormData.longitude ||
         formData.allowPlusOne !== initialFormData.allowPlusOne ||
+        formData.reminderDays.join() !== initialFormData.reminderDays.join() ||
         formData.requireRSVP !== initialFormData.requireRSVP ||
         formData.maxGuests !== initialFormData.maxGuests ||
         formData.dresscode !== initialFormData.dresscode ||
@@ -703,6 +708,12 @@ const EditEvent: React.FC = () => {
                 {' '}Pozwól na osobę towarzyszącą (+1)
               </label>
             </div>
+            <ReminderOptions
+              days={formData.reminderDays}
+              onChange={reminderDays => setFormData(prev => ({ ...prev, reminderDays }))}
+              start={formData.date + 'T' + formData.time}
+              deadline={formData.rsvpDeadlineDate && formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime}
+            />
           </section>
 
           <aside className="edit-event__section edit-event__art">
@@ -795,29 +806,25 @@ const EditEvent: React.FC = () => {
             </div>
           </aside>
         </div>
-        {createPortal(
-          <div className="edit-event__actions">
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={saving}
-              className="pp-btn pp-btn--outline edit-event__cancel"
-            >
-              <X size={20} />
-              Anuluj
-            </button>
-            <button
-              type="submit"
-              form="edit-event-form"
-              disabled={saving}
-              className="pp-btn pp-btn--primary edit-event__save"
-            >
-              <Save size={20} />
-              {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
-            </button>
-          </div>,
-          document.body
-        )}
+        <div className="edit-event__actions">
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={saving}
+            className="pp-btn pp-btn--outline edit-event__cancel"
+          >
+            <X size={20} />
+            Anuluj
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="pp-btn pp-btn--primary edit-event__save"
+          >
+            <Save size={20} />
+            {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
+          </button>
+        </div>
       </form>
 
       <Modal

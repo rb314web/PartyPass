@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
+import { assertOpen } from './delivery';
 import axios from 'axios';
 import { createHash } from 'crypto';
 
@@ -61,6 +62,7 @@ export async function sendSms(
   if (event?.userId !== uid)
     throw new ErrorType('permission-denied', 'Brak dostępu do wydarzenia');
 
+  assertOpen(event);
   const failed = (error: string, retryable = false): SmsOutcome => ({
     status: 'failed',
     error,
@@ -75,6 +77,8 @@ export async function sendSms(
     ).data();
     if (!guest || guest.eventId !== eventId)
       return failed('Gość nie należy do wydarzenia.');
+    if (kind === 'reminder' && guest.status && guest.status !== 'pending')
+      return { status: 'skipped', error: 'Gość już odpowiedział.' };
     let phone = guest.phone;
     if (guest.contactId) {
       if (!validId(guest.contactId)) return failed('Nieprawidłowy kontakt.');
@@ -99,12 +103,19 @@ export async function sendSms(
     if (
       !link ||
       link.eventId !== eventId ||
-      link.eventGuestId !== eventGuestId ||
-      link.isUsed ||
+      (link.eventGuestId || link.guestId) !== eventGuestId ||
       (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
     )
       return failed('Link RSVP jest nieaktywny. Przygotuj nowe zaproszenie.');
 
+    const current = (await db.collection('events').doc(eventId).get()).data();
+    if (!current || current.userId !== uid)
+      return failed('Wydarzenie niedostępne.');
+    try {
+      assertOpen(current);
+    } catch {
+      return failed('Termin RSVP minął.');
+    }
     // Reserve before POST. A timeout can mean Twilio already accepted the SMS.
     const day = new Date().toISOString().slice(0, 10);
     const key = createHash('sha256')
@@ -166,6 +177,22 @@ export async function sendSms(
       failed('Nie udało się przygotować wysyłki SMS.', true)
     );
     results.push({ eventGuestId: recipient.eventGuestId, ...outcome });
+    try {
+      await db.collection('invitationLogs').add({
+        eventId,
+        userId: uid,
+        eventGuestId: recipient.eventGuestId,
+        channel: 'sms',
+        kind,
+        status: outcome.status,
+        errorMessage: outcome.error ?? null,
+        sentAt: new Date(),
+        guestName: '',
+        recipient: '',
+      });
+    } catch {
+      functions.logger.warn('Nie zapisano historii SMS');
+    }
   }
   const count = (status: string) =>
     results.filter(r => r.status === status).length;

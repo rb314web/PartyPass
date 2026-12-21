@@ -29,7 +29,6 @@ interface DeliveryPanelProps {
   issues: { guest: GuestInvitation; item: InvitationSendResultItem }[];
   retryCount: number;
   onRetry: () => void;
-  emailConfigured: boolean;
   canSend: boolean;
   isReminder: boolean;
   selectedCount: number;
@@ -63,7 +62,6 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
   issues,
   retryCount,
   onRetry,
-  emailConfigured,
   canSend,
   isReminder,
   selectedCount,
@@ -112,7 +110,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
         ))}
       </div>
 
-      {method === 'email' && !emailConfigured && (
+      {method === 'email' && (
         <p className="inv-modal__hint">
           Serwer PartyPass może wysłać do 100 e-maili naraz.
         </p>

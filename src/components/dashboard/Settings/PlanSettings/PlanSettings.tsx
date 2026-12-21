@@ -175,7 +175,7 @@ const PlanSettings: React.FC = () => {
         </div>
 
         <div className="plan-settings__usage-section">
-          <h3 className="plan-settings__usage-title">Wykorzystanie zasobów</h3>
+          <h2 className="plan-settings__usage-title">Wykorzystanie limitów</h2>
           {usage.isError ? (
             <div role="alert">
               Nie udało się pobrać wykorzystania planu.{' '}
@@ -229,21 +229,22 @@ const PlanSettings: React.FC = () => {
 
       {/* ── Plan Comparison ── */}
       <div className="plan-settings__plans">
-        <p>
-          Płatność jednorazowa za miesiąc lub rok. Po zakończeniu opłaconego
-          okresu konto wraca do planu Starter.
-        </p>
         <div className="plan-settings__plans-header">
-          <h2>Porównaj plany</h2>
-          <div className="plan-settings__billing-toggle">
+          <div>
+            <h2>Porównaj plany</h2>
+            <p>Płacisz jednorazowo za miesiąc lub rok. Po tym okresie konto wraca do planu Starter.</p>
+          </div>
+          <div className="plan-settings__billing-toggle" role="group" aria-label="Okres rozliczeniowy">
             <button
               className={`plan-settings__billing-option ${billingCycle === 'monthly' ? 'plan-settings__billing-option--active' : ''}`}
+              aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
             >
               Miesięcznie
             </button>
             <button
               className={`plan-settings__billing-option ${billingCycle === 'yearly' ? 'plan-settings__billing-option--active' : ''}`}
+              aria-pressed={billingCycle === 'yearly'}
               onClick={() => setBillingCycle('yearly')}
             >
               Rocznie
@@ -256,7 +257,7 @@ const PlanSettings: React.FC = () => {
 
         <div className="plan-settings__plans-grid">
           {plans.map(plan => {
-            const isCurrent = plan.id === user?.planType;
+            const isCurrent = plan.id === planType;
             const isUpgrade = plan.price.monthly > currentPlan.price.monthly;
             return (
               <div
@@ -352,7 +353,9 @@ const PlanSettings: React.FC = () => {
                 {plans.find(p => p.id === order.plan)?.name ?? order.plan}
               </strong>
               <span>{order.amount} PLN</span>
-              <span>{getStatusLabel(order.status)}</span>
+              <span className={`plan-settings__payment-status plan-settings__payment-status--${order.status}`}>
+                {getStatusLabel(order.status)}
+              </span>
             </div>
           ))
         ) : (

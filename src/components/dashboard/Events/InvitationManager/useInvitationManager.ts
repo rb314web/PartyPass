@@ -23,6 +23,22 @@ import {
 
 export function useInvitationManager(event: Event) {
   const [invitations, setInvitations] = useState<GuestInvitation[]>([]);
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    const deadline = Math.min(
+      event.date?.getTime() ?? Infinity,
+      event.rsvpDeadline?.getTime() ?? Infinity
+    );
+    let timer: number;
+    function check() {
+      const remaining = deadline - Date.now();
+      setClosed(remaining <= 0);
+      if (remaining > 0 && Number.isFinite(remaining))
+        timer = window.setTimeout(check, Math.min(remaining, 2147483647));
+    }
+    check();
+    return () => window.clearTimeout(timer);
+  }, [event.date, event.rsvpDeadline]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -39,8 +55,8 @@ export function useInvitationManager(event: Event) {
   const [sendResult, setSendResult] = useState<InvitationSendResult | null>(
     null
   );
+  const [historyError, setHistoryError] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const emailSetup = InvitationService.getEmailSetupStatus();
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -54,29 +70,40 @@ export function useInvitationManager(event: Event) {
         ReturnType<typeof InvitationService.getInvitationLogsForEvent>
       > = [];
       try {
+        setHistoryError(false);
         logs = await InvitationService.getInvitationLogsForEvent(event.id);
       } catch {
-        // opcjonalne
+        setHistoryError(true);
       }
 
+      const latest = new Map(
+        logs
+          .slice()
+          .reverse()
+          .map(log => [log.eventGuestId, log])
+      );
       const lastSent = InvitationService.getLastSentByGuest(logs);
       const enriched = generated.map(inv => ({
         ...inv,
+        latestAttempt: latest.get(inv.eventGuestId),
         lastInvitationSentAt:
           inv.lastInvitationSentAt ?? lastSent.get(inv.eventGuestId),
       }));
 
       setInvitations(enriched);
+      setFilter('pending');
 
       const pendingIds = enriched
-        .filter(i => i.status === 'pending' || i.status === 'maybe')
+        .filter(i => i.status === 'pending')
         .map(i => i.eventGuestId);
-      setSelectedIds(
-        pendingIds.length > 0 ? pendingIds : enriched.map(i => i.eventGuestId)
-      );
+      setSelectedIds(pendingIds);
     } catch (err) {
       console.error(err);
-      setLoadError('Nie udało się przygotować zaproszeń. Spróbuj ponownie.');
+      setLoadError(
+        err instanceof Error && err.message.includes('Termin RSVP')
+          ? 'Termin RSVP minął. Zmień termin w edycji wydarzenia.'
+          : 'Nie udało się przygotować zaproszeń. Spróbuj ponownie.'
+      );
     } finally {
       setLoading(false);
     }
@@ -91,24 +118,31 @@ export function useInvitationManager(event: Event) {
     setMessage(getDefaultMessage(kind, event.title));
   }, [kind, event.title]);
 
+  const eligible = useMemo(
+    () =>
+      kind === 'reminder'
+        ? invitations.filter(inv => inv.status === 'pending')
+        : invitations,
+    [invitations, kind]
+  );
   const visible = useMemo(
-    () => invitations.filter(inv => matchesGuestFilter(inv, filter)),
-    [invitations, filter]
+    () => eligible.filter(inv => matchesGuestFilter(inv, filter)),
+    [eligible, filter]
   );
 
   const filterCounts = useMemo(
     () => ({
-      all: invitations.length,
-      pending: countByFilter(invitations, 'pending'),
-      hasEmail: countByFilter(invitations, 'hasEmail'),
-      hasPhone: countByFilter(invitations, 'hasPhone'),
+      all: eligible.length,
+      pending: countByFilter(eligible, 'pending'),
+      hasEmail: countByFilter(eligible, 'hasEmail'),
+      hasPhone: countByFilter(eligible, 'hasPhone'),
     }),
-    [invitations]
+    [eligible]
   );
 
   const selected = useMemo(
-    () => invitations.filter(inv => selectedIds.includes(inv.eventGuestId)),
-    [invitations, selectedIds]
+    () => visible.filter(inv => selectedIds.includes(inv.eventGuestId)),
+    [visible, selectedIds]
   );
 
   const emailCount = selected.filter(inv => inv.email?.trim()).length;
@@ -177,7 +211,17 @@ export function useInvitationManager(event: Event) {
 
   const sending = useRef(false);
   const send = async (batch: GuestInvitation[], retry = false) => {
-    if (!batch.length || sending.current) return;
+    if (!batch.length || sending.current || closed) return;
+    if (
+      Date.now() >=
+      Math.min(
+        event.date?.getTime() ?? Infinity,
+        event.rsvpDeadline?.getTime() ?? Infinity
+      )
+    ) {
+      setClosed(true);
+      return;
+    }
     sending.current = true;
     setPhase('sending');
     setSendError(null);
@@ -206,11 +250,20 @@ export function useInvitationManager(event: Event) {
       setSelectedIds([]);
       const now = new Date();
       setInvitations(previous =>
-        previous.map(guest =>
-          current.get(guest.eventGuestId)?.status === 'sent'
-            ? { ...guest, lastInvitationSentAt: now }
-            : guest
-        )
+        previous.map(guest => {
+          const outcome = current.get(guest.eventGuestId);
+          if (!outcome) return guest;
+          return {
+            ...guest,
+            latestAttempt: {
+              channel: method,
+              status: outcome.status,
+              sentAt: now,
+            },
+            lastInvitationSentAt:
+              outcome.status === 'sent' ? now : guest.lastInvitationSentAt,
+          };
+        })
       );
     };
 
@@ -270,10 +323,10 @@ export function useInvitationManager(event: Event) {
   };
 
   const canSend =
+    !closed &&
     selected.length > 0 &&
     phase !== 'sending' &&
-    (method !== 'email' ||
-      (emailCount > 0 && (emailSetup.configured || emailCount <= 100))) &&
+    (method !== 'email' || (emailCount > 0 && emailCount <= 100)) &&
     (method !== 'sms' || (phoneCount > 0 && selected.length <= 50));
 
   const previewGuest = previewToken
@@ -282,16 +335,31 @@ export function useInvitationManager(event: Event) {
 
   return {
     loading,
-    loadError,
+    loadError: closed
+      ? 'Termin RSVP minął. Zmień termin w edycji wydarzenia przed wysyłką.'
+      : loadError,
     invitations,
     visible,
     filter,
-    setFilter,
+    setFilter: (next: GuestFilter) => {
+      if (next === filter || sending.current) return;
+      setFilter(next);
+      setSelectedIds([]);
+      clearFeedback();
+    },
     filterCounts,
     kind,
     setKind: (next: InvitationKind) => {
       if (next === kind || sending.current) return;
       clearFeedback();
+      if (next === 'reminder')
+        setSelectedIds(ids =>
+          ids.filter(id =>
+            invitations.some(
+              inv => inv.eventGuestId === id && inv.status === 'pending'
+            )
+          )
+        );
       setKind(next);
     },
     selectedIds,
@@ -315,8 +383,8 @@ export function useInvitationManager(event: Event) {
     setIncludeQr,
     phase,
     sendResult,
+    historyError,
     sendError,
-    emailSetup,
     issues,
     retryCount: retryGuests.length,
     retryFailed: () => send(retryGuests, true),

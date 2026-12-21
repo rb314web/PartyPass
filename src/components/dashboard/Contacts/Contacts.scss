@@ -607,6 +607,7 @@
   }
 
   &__name-button {
+    white-space: normal;
     @media (max-width: 768px) {
       min-height: 40px;
     }

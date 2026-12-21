@@ -1,3 +1,4 @@
+import { eventZone } from './delivery';
 import { accountUsage, planLimitsFor } from './contacts';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
@@ -188,10 +189,11 @@ const STATUS_LABELS: Record<GuestStatus, string> = {
   maybe: 'Odpowiedział „Może”',
 };
 
-function formatPlDate(value: unknown): string {
+function formatPlDate(value: unknown, zone: unknown): string {
   const date = parseDate(value);
   if (!date) return '';
   return date.toLocaleDateString('pl-PL', {
+    timeZone: eventZone(zone),
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -345,7 +347,7 @@ async function notifyOrganizerOfRsvp(params: {
     guest_name: params.guest.name,
     guest_email: params.guest.email,
     event_title: eventTitle,
-    event_date: formatPlDate(params.eventData.date),
+    event_date: formatPlDate(params.eventData.date, params.eventData.timeZone),
     event_url: eventUrl,
     response_text: responseText,
     status_badge: statusBadge,
@@ -702,6 +704,7 @@ export const readInvitation = functions.https.onCall(async input => {
     };
   const details = event.data()!;
   const preview = {
+    timeZone: eventZone(details.timeZone),
     title: details.title || '',
     ...(typeof details.coverPattern === 'string'
       ? { coverPattern: details.coverPattern }

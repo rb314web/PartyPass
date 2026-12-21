@@ -42,6 +42,7 @@ export interface FirebaseUser {
 
 // Firebase Event type
 export interface FirebaseEvent {
+  timeZone?: string;
   latitude?: number;
   longitude?: number;
   allowPlusOne?: boolean;
@@ -66,6 +67,7 @@ export interface FirebaseEvent {
   settings: {
     allowGuestInvites: boolean;
     requireApproval: boolean;
+    automaticEmail?: boolean;
     sendReminders: boolean;
     reminderDays: number[];
   };
@@ -107,6 +109,7 @@ export interface CreateEventData {
   settings?: {
     allowGuestInvites: boolean;
     requireApproval: boolean;
+    automaticEmail?: boolean;
     sendReminders: boolean;
     reminderDays: number[];
   };

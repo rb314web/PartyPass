@@ -66,6 +66,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
             </button>
           </div>
 
+          {vm.historyError && <p role="alert">Nie udało się odczytać historii. Sprawdź poprzednie wysyłki przed ponowieniem.</p>}
           {vm.loading ? (
             <div className="inv-modal__loading">
               <LoadingSpinner
@@ -92,7 +93,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
                 sending={vm.phase === 'sending'}
                 visible={vm.visible}
                 selectedIds={vm.selectedIds}
-                totalCount={vm.invitations.length}
+                totalCount={vm.filterCounts.all}
                 filter={vm.filter}
                 filterCounts={vm.filterCounts}
                 allVisibleSelected={vm.allVisibleSelected}
@@ -118,7 +119,6 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
                 issues={vm.issues}
                 retryCount={vm.retryCount}
                 onRetry={vm.retryFailed}
-                emailConfigured={vm.emailSetup.configured}
                 canSend={vm.canSend}
                 isReminder={vm.kind === 'reminder'}
                 selectedCount={vm.selected.length}

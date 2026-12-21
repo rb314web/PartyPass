@@ -2,6 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import BottomNavigation from './BottomNavigation';
 
+const logout = vi.fn();
+vi.mock('../../../hooks/useAuth', () => ({
+  useAuth: () => ({ logout }),
+}));
+
 vi.mock('../../../utils/preloadDashboardRoute', () => ({
   preloadDashboardRoute: vi.fn(),
 }));
@@ -17,6 +22,13 @@ function showNavigation(path: string) {
 it('keeps the mobile bar off public pages', () => {
   showNavigation('/login');
   expect(screen.queryByRole('navigation')).toBeNull();
+});
+
+it('allows signing out from More on the dashboard', () => {
+  showNavigation('/dashboard');
+  fireEvent.click(screen.getByRole('button', { name: 'Więcej' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Wyloguj się' }));
+  expect(logout).toHaveBeenCalledTimes(1);
 });
 
 it('marks the parent section on nested routes and closes More after navigation', () => {

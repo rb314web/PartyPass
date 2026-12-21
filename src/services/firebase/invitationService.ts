@@ -7,7 +7,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import EmailService from '../emailService';
+
 import { auth, getFirebaseFunctions } from '../../config/firebase';
 import { db } from '../../config/firestore';
 import {
@@ -22,6 +22,7 @@ import { COLLECTIONS } from '../../types/firebase';
 
 interface SendInvitationsPayload {
   eventId: string;
+  includeQR: boolean;
   invitations: Array<{
     eventGuestId: string;
     email: string;
@@ -95,6 +96,7 @@ async function sendViaCloud(
 
   const result = await callable({
     eventId: event.id,
+    includeQR: delivery.includeQR === true,
     invitations: withEmail.map(inv => ({
       eventGuestId: inv.eventGuestId,
       email: inv.email.trim(),
@@ -127,10 +129,6 @@ async function sendViaCloud(
 }
 
 export class InvitationService {
-  static getEmailSetupStatus() {
-    return EmailService.getConfigurationStatus();
-  }
-
   static async sendEmailInvitations(
     invitations: GuestInvitation[],
     event: Event,
@@ -152,22 +150,6 @@ export class InvitationService {
       };
     }
 
-    // Once delivery starts, never resubmit the batch through a second channel.
-    if (EmailService.isConfigured()) {
-      const results = await EmailService.sendBulkInvitationEmails(
-        withEmail,
-        event,
-        delivery,
-        1200
-      );
-      return {
-        sent: results.filter(item => item.status === 'sent').length,
-        failed: results.filter(item => item.status === 'failed').length,
-        skipped: skippedNoEmail,
-        results: [...results, ...buildSkippedResults(invitations)],
-      };
-    }
-
     try {
       return await sendViaCloud(withEmail, invitations, event, delivery);
     } catch (error) {
@@ -176,19 +158,21 @@ export class InvitationService {
   }
 
   static async hasSentInvitation(userId: string, eventId: string) {
-    const result = await getDocs(query(
-      collection(db, COLLECTIONS.INVITATION_LOGS),
-      where('userId', '==', userId),
-      where('eventId', '==', eventId),
-      where('status', '==', 'sent'),
-      limit(1)
-    ));
+    const result = await getDocs(
+      query(
+        collection(db, COLLECTIONS.INVITATION_LOGS),
+        where('userId', '==', userId),
+        where('eventId', '==', eventId),
+        where('status', '==', 'sent'),
+        limit(1)
+      )
+    );
     return !result.empty;
   }
 
   static async getInvitationLogsForEvent(
     eventId: string,
-    maxEntries = 50
+    maxEntries?: number
   ): Promise<InvitationLogEntry[]> {
     const userId = auth.currentUser?.uid;
     if (!userId) throw new Error('Zaloguj się, aby zobaczyć historię wysyłek.');
@@ -197,7 +181,7 @@ export class InvitationService {
       where('userId', '==', userId),
       where('eventId', '==', eventId),
       orderBy('sentAt', 'desc'),
-      limit(maxEntries)
+      ...(maxEntries ? [limit(maxEntries)] : [])
     );
 
     const snapshot = await getDocs(logsQuery);

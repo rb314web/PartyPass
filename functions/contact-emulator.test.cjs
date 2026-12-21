@@ -543,6 +543,8 @@ test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', as
   assert.equal(saved.latitude, data.latitude);
   assert.equal(saved.longitude, data.longitude);
   assert.equal(saved.settings.sendReminders, false);
+  assert.equal(saved.settings.automaticEmail, false);
+  await event.update({'settings.automaticEmail':true,'settings.sendReminders':true,'settings.reminderDays':[7,1]});
   const contact = await call(
     'create',
     { data: { firstName: 'Ala', lastName: 'Test', email: 'ala@example.org' } },
@@ -585,6 +587,8 @@ test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', as
   assert.equal(copy.guestCount, 2);
   assert.equal(copy.pendingCount, 2);
   assert.equal(copy.rsvpDeadline, undefined);
+  assert.equal(copy.settings.automaticEmail, false);
+  assert.deepEqual(copy.settings.reminderDays, []);
   assert.equal(copy.allowPlusOne, true);
   const copied = await db
     .collection('guests')

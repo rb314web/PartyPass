@@ -112,7 +112,14 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                   )}
                   {guest.phone?.trim() ? ` · ${guest.phone}` : ''}
                 </p>
-                {guest.lastInvitationSentAt && (
+                {guest.latestAttempt && (
+                  <p className="inv-modal__sent">
+                    {guest.latestAttempt.channel === 'sms' ? 'SMS' : 'E-mail'} · {' '}
+                    {guest.latestAttempt.status === 'processing' ? 'oczekuje na potwierdzenie' : guest.latestAttempt.status === 'sent' ? 'przyjęto' : guest.latestAttempt.status === 'failed' ? 'błąd' : 'pominięto'}
+                    {' · '}{formatLastSent(guest.latestAttempt.sentAt)}
+                  </p>
+                )}
+                {guest.lastInvitationSentAt && guest.latestAttempt?.status !== 'sent' && (
                   <p className="inv-modal__sent">
                     Ostatnia wysyłka: {formatLastSent(guest.lastInvitationSentAt)}
                   </p>

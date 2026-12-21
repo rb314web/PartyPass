@@ -508,7 +508,7 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
                 showIcons={false}
               />
             )}
-            {variant === 'dashboard' && renderGreetingSection()}
+            {variant === 'dashboard' && !/^\/dashboard\/?$/.test(location.pathname) && renderGreetingSection()}
           </div>
 
           {/* Right Section */}

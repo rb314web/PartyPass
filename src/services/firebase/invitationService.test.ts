@@ -1,4 +1,3 @@
-import { getFirebaseFunctions } from '../../config/firebase';
 import type { Event, GuestInvitation, InvitationDelivery } from '../../types';
 import EmailService from '../emailService';
 import { InvitationService } from './invitationService';
@@ -27,45 +26,17 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('matches individual results by guest ID even if two guests share an address', async () => {
-  vi.useFakeTimers();
+it('sends QR preference once via the logged server path even with local EmailJS configured', async () => {
   vi.spyOn(EmailService, 'isConfigured').mockReturnValue(true);
-  const send = vi
-    .spyOn(EmailService, 'sendInvitationEmail')
-    .mockResolvedValueOnce(undefined)
-    .mockRejectedValueOnce(new Error('rejected'));
-  const result = InvitationService.sendEmailInvitations(
-    guests,
-    event,
-    delivery
-  );
-  await vi.advanceTimersByTimeAsync(1200);
-  expect(await result).toMatchObject({
-    sent: 1,
-    failed: 1,
-    skipped: 1,
-    results: [
-      { eventGuestId: 'a', status: 'sent' },
-      { eventGuestId: 'b', status: 'failed', error: 'rejected' },
-      { eventGuestId: 'c', status: 'skipped' },
-    ],
-  });
-  expect(send).toHaveBeenCalledTimes(2);
-  expect(getFirebaseFunctions).not.toHaveBeenCalled();
-});
-
-it('does not send a failed client batch again through Firebase', async () => {
-  vi.spyOn(EmailService, 'isConfigured').mockReturnValue(true);
-  vi.spyOn(EmailService, 'sendInvitationEmail').mockRejectedValue(
-    new Error('failure')
-  );
-  const result = await InvitationService.sendEmailInvitations(
-    [guests[0]],
-    event,
-    delivery
-  );
-  expect(result.failed).toBe(1);
-  expect(getFirebaseFunctions).not.toHaveBeenCalled();
+  sendCloud.mockRejectedValueOnce(new Error('timeout'));
+  await expect(
+    InvitationService.sendEmailInvitations([guests[0]], event, {
+      ...delivery,
+      includeQR: true,
+    })
+  ).rejects.toThrow('timeout');
+  expect(sendCloud).toHaveBeenCalledTimes(1);
+  expect(sendCloud.mock.calls[0][0].includeQR).toBe(true);
 });
 
 it('keeps cloud failures and locally skipped recipients in one result', async () => {
@@ -94,4 +65,20 @@ it('keeps cloud failures and locally skipped recipients in one result', async ()
       { eventGuestId: 'c', status: 'skipped' },
     ],
   });
+});
+
+it('retains the latest successful send even beyond 50 history entries', () => {
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    eventGuestId: String(i),
+    sentAt: new Date(100 - i),
+    status: 'sent' as const,
+    channel: 'sms' as const,
+  }));
+  const logs = [
+    ...rows,
+    { ...rows[0], sentAt: new Date(0) },
+  ] as import('../../types').InvitationLogEntry[];
+  const latest = InvitationService.getLastSentByGuest(logs);
+  expect(latest.size).toBe(51);
+  expect(latest.get('0')).toEqual(new Date(100));
 });

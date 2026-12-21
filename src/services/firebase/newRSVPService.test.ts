@@ -75,3 +75,16 @@ it('reads links and deadline once and reuses the latest valid invitation per gue
   expect(generate).toHaveBeenCalledTimes(2);
   expect(generate).toHaveBeenCalledWith('b', 'event', deadline);
 });
+
+it('never creates already expired tokens', async () => {
+  vi.restoreAllMocks();
+  vi.mocked(getDoc).mockResolvedValue({
+    data: () => ({
+      date: new Date(Date.now() + 60000),
+      rsvpDeadline: new Date(0),
+    }),
+  } as unknown as Awaited<ReturnType<typeof getDoc>>);
+  await expect(NewRSVPService.generateRSVPToken('g', 'e')).rejects.toThrow(
+    'Termin RSVP'
+  );
+});

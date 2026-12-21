@@ -395,7 +395,7 @@
       "perkResponse": "Reply within 24 hours",
       "perkHelp": "Help with plans, RSVP, and invitations",
       "perkPrivacy": "Your data stays secure",
-      "formHint": "Fill out the form and we'll reply to your email.",
+      "formHint": "We'll reply to the email address you provide.",
       "nameLabel": "Full name *",
       "namePlaceholder": "Enter your name",
       "emailLabel": "Email *",

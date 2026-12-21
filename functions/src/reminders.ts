@@ -1,0 +1,212 @@
+import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions';
+import { createHash } from 'crypto';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getAppBaseUrl, getEmailJsConfig } from './emailjsClient';
+import { eventZone } from './delivery';
+import { sendInvitationEmail } from './invitations';
+
+const hour = 3600000;
+const day = 24 * hour;
+type Data = FirebaseFirestore.DocumentData;
+
+export function isDue(event: Data, days: number, now: number) {
+  const start = event.date?.toMillis?.();
+  const due = start - days * day;
+  return (
+    event.status === 'active' &&
+    event.settings?.automaticEmail === true &&
+    event.settings.sendReminders === true &&
+    Array.isArray(event.settings.reminderDays) &&
+    event.settings.reminderDays.includes(days) &&
+    now >= due &&
+    now < due + hour &&
+    now < (event.rsvpDeadline?.toMillis?.() ?? start)
+  );
+}
+
+// A deterministic history record reserves each delivery before the external call.
+// A timeout is ambiguous, so the scheduler never resends a reserved message.
+export async function runReminders(
+  clock = Date.now,
+  pause = () => new Promise<void>(resolve => setTimeout(resolve, 1200))
+) {
+  const db = admin.firestore();
+  const started = clock();
+  const config = getEmailJsConfig('invitation_template_id');
+  const base = getAppBaseUrl();
+  let sent = 0;
+  for (const days of [1, 7]) {
+    const until = started + days * day;
+    const events = await db
+      .collection('events')
+      .where('date', '>', new Date(until - hour))
+      .where('date', '<=', new Date(until))
+      .get();
+    for (const doc of events.docs) {
+      if (!isDue(doc.data(), days, clock())) continue;
+      if (!config || !base.startsWith('https://'))
+        throw new Error(
+          'Skonfiguruj EmailJS i publiczny adres HTTPS APP_BASE_URL.'
+        );
+      const [history, tokens] = await Promise.all(
+        ['invitationLogs', 'rsvpTokens'].map(name =>
+          db.collection(name).where('eventId', '==', doc.id).get()
+        )
+      );
+      const start = doc.get('date').toMillis();
+      const recent = new Set<string>();
+      const last = new Map<string, Data>();
+      const reserved = new Set(history.docs.map(row => row.id));
+      for (const row of history.docs) {
+        const log = row.data();
+        if (
+          log.userId !== doc.get('userId') ||
+          log.channel !== 'email' ||
+          log.status !== 'sent'
+        )
+          continue;
+        if (
+          log.kind === 'reminder' &&
+          log.sentAt.toMillis() >= start - days * day
+        )
+          recent.add(log.eventGuestId);
+        if (log.kind !== 'invitation') continue;
+        const previous = last.get(log.eventGuestId);
+        if (!previous || previous.sentAt.toMillis() < log.sentAt.toMillis())
+          last.set(log.eventGuestId, log);
+      }
+      const links = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+      for (const row of tokens.docs) {
+        const token = row.data();
+        const id = token.eventGuestId || token.guestId;
+        if (token.expiresAt?.toMillis() <= clock()) continue;
+        if (
+          (links.get(id)?.get('createdAt')?.toMillis() ?? -1) <
+          (token.createdAt?.toMillis() ?? 0)
+        )
+          links.set(id, row);
+      }
+      for (const [id, prior] of last) {
+        if (clock() - started > 250000) return sent;
+        const token = links.get(id);
+        if (
+          !token ||
+          recent.has(id) ||
+          prior.sentAt.toMillis() >= start - days * day
+        )
+          continue;
+        const key = createHash('sha256')
+          .update(JSON.stringify([doc.id, id, start, days]))
+          .digest('hex');
+        if (reserved.has(key)) continue;
+        const ref = db.collection('invitationLogs').doc(key);
+        try {
+          const job = await db.runTransaction(async tx => {
+            const [lock, current, guestSnap, tokenSnap] = await tx.getAll(
+              ref,
+              doc.ref,
+              db.collection('guests').doc(id),
+              token.ref
+            );
+            const event = current.data(),
+              guest = guestSnap.data(),
+              link = tokenSnap.data();
+            if (
+              lock.exists ||
+              !event ||
+              !guest ||
+              !link ||
+              event.userId !== prior.userId ||
+              event.date.toMillis() !== start ||
+              !isDue(event, days, clock()) ||
+              guest.eventId !== doc.id ||
+              guest.status !== 'pending' ||
+              link.eventId !== doc.id ||
+              (link.eventGuestId || link.guestId) !== id ||
+              !link.token ||
+              link.expiresAt?.toMillis() <= clock()
+            )
+              return null;
+            const person = guest.contactId
+              ? (
+                  await tx.get(db.collection('contacts').doc(guest.contactId))
+                ).data()
+              : guest;
+            if (
+              !person ||
+              (guest.contactId && person.userId !== event.userId) ||
+              !person.email ||
+              person.email.trim() !== prior.recipient
+            )
+              return null;
+            const invite = {
+              eventGuestId: id,
+              firstName: person.firstName || '',
+              lastName: person.lastName || '',
+              email: prior.recipient,
+              rsvpUrl: base + '/rsvp/' + encodeURIComponent(link.token),
+            };
+            tx.create(ref, {
+              eventId: doc.id,
+              eventGuestId: id,
+              userId: event.userId,
+              guestName: (invite.firstName + ' ' + invite.lastName).trim(),
+              recipient: invite.email,
+              channel: 'email',
+              kind: 'reminder',
+              automaticDays: days,
+              status: 'processing',
+              sentAt: FieldValue.serverTimestamp(),
+            });
+            return { invite, event };
+          });
+          if (!job) continue;
+          const { event, invite } = job;
+          let accepted = false;
+          try {
+            await sendInvitationEmail(
+              invite,
+              {
+                title: event.title,
+                date: new Date(start).toISOString(),
+                location: event.location,
+                description: event.description,
+                dresscode: event.dresscode,
+                additionalInfo: event.additionalInfo,
+              },
+              'reminder',
+              'Przypomnienie: ' + event.title,
+              undefined,
+              eventZone(event.timeZone),
+              false,
+              config
+            );
+            accepted = true;
+            sent++;
+          } catch {
+            functions.logger.warn('Brak potwierdzenia przypomnienia', { key });
+          }
+          await ref.update({
+            status: accepted ? 'sent' : 'failed',
+            sentAt: FieldValue.serverTimestamp(),
+            errorMessage: accepted
+              ? null
+              : 'Nie potwierdzono wysyłki. Sprawdź historię EmailJS.',
+          });
+          await pause();
+        } catch {
+          functions.logger.error('Błąd przetwarzania przypomnienia', { key });
+        }
+      }
+    }
+  }
+  return sent;
+}
+
+export const sendScheduledReminders = functions
+  .runWith({ timeoutSeconds: 300, maxInstances: 1 })
+  .pubsub.schedule('every 5 minutes')
+  .onRun(async () => {
+    await runReminders();
+  });

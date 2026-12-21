@@ -34,7 +34,7 @@ describe('ContactSection', () => {
     render(<ContactSection />);
 
     expect(screen.getByLabelText('Imię i nazwisko *')).toBeInTheDocument();
-    expect(screen.getByLabelText('Email *')).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mail *')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('W czym możemy Ci pomóc?')).toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe('ContactSection', () => {
   it('renders form inputs', () => {
     render(<ContactSection />);
 
-    expect(screen.getByPlaceholderText('Wprowadź swoje imię')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('np. Anna Kowalska')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('np. twoj@email.pl')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('W czym możemy Ci pomóc?')).toBeInTheDocument();
   });
@@ -76,7 +76,7 @@ describe('ContactSection', () => {
 
     render(<ContactSection />);
 
-    fireEvent.change(screen.getByPlaceholderText('Wprowadź swoje imię'), {
+    fireEvent.change(screen.getByLabelText('Imię i nazwisko *'), {
       target: { value: 'Jan Test' },
     });
     fireEvent.change(screen.getByPlaceholderText('np. twoj@email.pl'), {
@@ -98,7 +98,7 @@ describe('ContactSection', () => {
   });
 
   const fillForm = (message: string) => {
-    fireEvent.change(screen.getByPlaceholderText('Wprowadź swoje imię'), {
+    fireEvent.change(screen.getByLabelText('Imię i nazwisko *'), {
       target: { value: 'Jan Test' },
     });
     fireEvent.change(screen.getByPlaceholderText('np. twoj@email.pl'), {

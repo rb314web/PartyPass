@@ -21,6 +21,7 @@ export interface User {
 }
 
 export interface Event {
+  timeZone?: string;
   id: string;
   userId: string;
   title: string;
@@ -40,6 +41,7 @@ export interface Event {
   requireRSVP?: boolean;
   allowPlusOne?: boolean;
   sendReminders?: boolean;
+  reminderDays?: number[];
   imageUrl?: string;
   coverPattern?: EventCover;
   coverSource?: 'pattern' | 'photo';
@@ -277,6 +279,7 @@ export interface GuestInvitation {
   rsvpUrl: string;
   qrCode?: string;
   lastInvitationSentAt?: Date;
+  latestAttempt?: Pick<InvitationLogEntry, 'channel' | 'status' | 'sentAt'>;
 }
 
 export type InvitationKind = 'invitation' | 'reminder';
@@ -314,7 +317,7 @@ export interface InvitationLogEntry {
   recipient: string;
   channel: InvitationChannel;
   kind: InvitationKind;
-  status: 'sent' | 'failed' | 'skipped';
+  status: 'processing' | 'sent' | 'failed' | 'skipped';
   errorMessage?: string;
   sentAt: Date;
 }

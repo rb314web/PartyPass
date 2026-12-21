@@ -295,6 +295,7 @@ const InvitationPage: React.FC = () => {
 
   const formatFullDate = (date: Date) =>
     formatAppDate(date, {
+      timeZone: event?.timeZone || 'Europe/Warsaw',
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -303,6 +304,7 @@ const InvitationPage: React.FC = () => {
 
   const formatTime = (date: Date) =>
     formatAppDate(date, {
+      timeZone: event?.timeZone || 'Europe/Warsaw',
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -413,7 +415,7 @@ const InvitationPage: React.FC = () => {
       ? getRsvpResponseDeadline(event)
       : { date: new Date() };
     const deadlinePassed = isRsvpDeadlinePassed(responseDeadline);
-    const deadlineLabel = formatRsvpDeadlineLabel(responseDeadline);
+    const deadlineLabel = formatRsvpDeadlineLabel(responseDeadline, event?.timeZone);
 
     return (
       <div className="rsvp rsvp--state">
@@ -547,6 +549,7 @@ const InvitationPage: React.FC = () => {
       : `${guest.firstName?.[0] ?? ''}${guest.lastName?.[0] ?? ''}`.trim().toUpperCase();
   const formatHeroWhen = (date: Date) => {
     const day = formatAppDate(date, {
+      timeZone: event?.timeZone || 'Europe/Warsaw',
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -558,7 +561,7 @@ const InvitationPage: React.FC = () => {
   // Termin na zmianę odpowiedzi
   const { date: responseDeadline } = getRsvpResponseDeadline(event);
   const deadlinePassed = isRsvpDeadlinePassed(responseDeadline);
-  const deadlineLabel = formatRsvpDeadlineLabel(responseDeadline);
+  const deadlineLabel = formatRsvpDeadlineLabel(responseDeadline, event?.timeZone);
   const savedBadge =
     savedStatus !== 'pending' ? statusBadge[savedStatus] : null;
 
@@ -621,8 +624,8 @@ const InvitationPage: React.FC = () => {
           </div>
           <div className="invite-pass__ticket" aria-hidden="true">
             <div>
-              <span>{formatAppDate(event.date, { month: 'long' })}</span>
-              <strong>{formatAppDate(event.date, { day: '2-digit' })}</strong>
+              <span>{formatAppDate(event.date, { timeZone: event.timeZone || 'Europe/Warsaw', month: 'long' })}</span>
+              <strong>{formatAppDate(event.date, { timeZone: event.timeZone || 'Europe/Warsaw', day: '2-digit' })}</strong>
               <span>{formatTime(event.date)}</span>
             </div>
             <i />
@@ -648,7 +651,7 @@ const InvitationPage: React.FC = () => {
                     location={event.location}
                     latitude={event.latitude}
                     longitude={event.longitude}
-                    themeMode="system"
+                    themeMode="class"
                   />
                 </div>
               </div>

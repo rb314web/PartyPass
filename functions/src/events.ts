@@ -1,3 +1,4 @@
+import { eventZone } from './delivery';
 import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
@@ -182,12 +183,16 @@ async function createEvent(
       : null;
   if (deadline && deadline.toMillis() > date.toMillis())
     return invalid('Termin RSVP jest po wydarzeniu.');
+  // Copies and older documents require an explicit new opt-in.
+  const days = !original && Array.isArray(input.reminderDays)
+    ? [7, 1].filter(day => input.reminderDays.includes(day)) : [];
   tx.create(ref, {
     userId: uid,
     title,
     date,
     createdAt: now,
     updatedAt: now,
+    timeZone: eventZone(data.timeZone),
     status: 'active',
     description: text(data.description),
     location: text(data.location),
@@ -206,8 +211,9 @@ async function createEvent(
     settings: {
       allowGuestInvites: data.settings?.allowGuestInvites === true,
       requireApproval: data.settings?.requireApproval === true,
-      sendReminders: false,
-      reminderDays: [],
+      sendReminders: days.length > 0,
+      automaticEmail: days.length > 0,
+      reminderDays: days,
     },
     guestCount: seats,
     pendingCount: seats,

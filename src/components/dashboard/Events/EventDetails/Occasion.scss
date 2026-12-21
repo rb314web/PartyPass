@@ -407,7 +407,7 @@
   }
   .event-details__guest:nth-child(3n + 1) .occasion-avatar {
     background: #ffaa5522;
-    color: color-mix(in srgb, #ec9944 65%, var(--ink));
+    color: color-mix(in srgb, #ec9944 52%, var(--ink));
   }
   @container occasion (max-width: 1250px) {
     .occasion-overview {

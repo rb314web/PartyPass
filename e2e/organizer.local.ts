@@ -253,7 +253,7 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
   await page.getByPlaceholder(/Sala konferencyjna/).fill('Warszawa');
   await page.getByRole('button', { name: 'Dalej' }).click();
   await page.locator('[name=maxGuests]').fill('51');
-  await expect(page.locator('.event-quota__guest a')).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'sprawdź wyższe plany w nowej karcie' })).toHaveAttribute(
     'href',
     '/dashboard/plan'
   );

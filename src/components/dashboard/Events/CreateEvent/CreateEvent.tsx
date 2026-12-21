@@ -1,3 +1,4 @@
+import ReminderOptions, { reminderLabel } from '../shared/ReminderOptions';
 import { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Events/CreateEvent/CreateEvent.tsx
 import React, { useState, useEffect, useRef } from 'react';
@@ -51,6 +52,7 @@ interface EventFormData {
   tags: string[];
   isPrivate: boolean;
   requireRSVP: boolean;
+  reminderDays: number[];
   allowPlusOne: boolean;
   dresscode: string;
   additionalInfo: string;
@@ -95,6 +97,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
     tags: [],
     isPrivate: true,
     requireRSVP: true,
+    reminderDays: [],
     allowPlusOne: false,
     dresscode: '',
     additionalInfo: '',
@@ -289,6 +292,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
               tags: event.tags || [],
               isPrivate: event.isPrivate ?? true,
               requireRSVP: event.requireRSVP ?? true,
+              reminderDays: event.reminderDays ?? [],
               allowPlusOne: event.allowPlusOne || false,
               dresscode: event.dresscode || '',
               additionalInfo: event.additionalInfo || '',
@@ -575,6 +579,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
         description: formData.description,
         date: eventDate,
         rsvpDeadline,
+        reminderDays: formData.reminderDays,
         location: formData.location,
         latitude: formData.latitude,
         longitude: formData.longitude,
@@ -945,9 +950,15 @@ const CreateEvent: React.FC<CreateEventProps> = ({
 
                 <p className="create-event__field-help">
                   Wydarzenie prywatne. Szczegóły widzą goście z aktywnym linkiem
-                  zaproszenia. Przypomnienia możesz wysłać ręcznie.
+                  zaproszenia.
                 </p>
               </div>
+              <ReminderOptions
+                days={formData.reminderDays}
+                onChange={reminderDays => setFormData(prev => ({ ...prev, reminderDays }))}
+                start={formData.date + 'T' + formData.time}
+                deadline={formData.rsvpDeadlineDate && formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime}
+              />
             </div>
 
             <div className="pp-field create-event__field">
@@ -1011,6 +1022,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
           ],
           [
             'Liczba miejsc · ' + d.maxGuests,
+            d.reminderDays.length ? 'Przypomnienia e-mail · ' + d.reminderDays.map(reminderLabel).join(' i ') + ' przed wydarzeniem' : 'Przypomnienia automatyczne wyłączone',
             d.requireRSVP
               ? 'Potwierdzenie obecności wymagane'
               : 'Potwierdzenie obecności opcjonalne',
