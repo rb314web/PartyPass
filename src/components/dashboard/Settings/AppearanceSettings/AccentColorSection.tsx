@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Palette, Pipette } from 'lucide-react';
+import { Check, Pipette } from 'lucide-react';
 import Modal from '../../../common/Modal/Modal';
 
 interface AccentColor {
@@ -15,19 +15,22 @@ interface AccentColorSectionProps {
     accentColor: string;
     customColor: string;
   };
-  onSettingChange: (key: keyof { accentColor: string; customColor: string }, value: any) => void;
-  applyCustomColor: (hexColor: string) => void;
+  onSettingChange: (
+    key: keyof { accentColor: string; customColor: string },
+    value: string
+  ) => void;
   accentColors: AccentColor[];
 }
 
 const AccentColorSection: React.FC<AccentColorSectionProps> = ({
   settings,
   onSettingChange,
-  applyCustomColor,
   accentColors,
 }) => {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [tempColor, setTempColor] = useState(settings.customColor);
+
+  const validColor = /^#[\da-f]{6}$/i.test(tempColor);
 
   // Paleta sugerowanych kolorów
   const colorPalette = [
@@ -79,11 +82,9 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
   }, [settings.customColor]);
 
   const handleColorConfirm = useCallback(() => {
-    applyCustomColor(tempColor);
-    onSettingChange('accentColor', 'custom');
     onSettingChange('customColor', tempColor);
     setShowColorPicker(false);
-  }, [tempColor, applyCustomColor, onSettingChange]);
+  }, [tempColor, onSettingChange]);
 
   const handleColorCancel = useCallback(() => {
     setShowColorPicker(false);
@@ -92,88 +93,46 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
 
   return (
     <>
-      {/* Accent Color */}
-      <div className="appearance-settings__section">
-        <div className="appearance-settings__section-header">
-          <div className="appearance-settings__section-icon">
-            <Palette size={20} />
-          </div>
-          <div>
-            <h3>Kolor akcentu</h3>
-            <p>Główny kolor używany w interfejsie</p>
-          </div>
-        </div>
-
-        <div className="appearance-settings__color-grid">
+      <fieldset className="appearance-settings__colors">
+        <legend>Kolor akcentu</legend>
+        <div className="appearance-settings__swatches">
           {accentColors.map(color => (
-            <label key={color.id} className="appearance-settings__color-option">
+            <label
+              key={color.id}
+              className="appearance-settings__swatch"
+              title={color.name}
+              style={{ backgroundColor: color.value }}
+            >
               <input
                 type="radio"
                 name="accentColor"
                 value={color.id}
+                aria-label={color.name}
                 checked={settings.accentColor === color.id}
-                onChange={e =>
-                  onSettingChange('accentColor', e.target.value)
-                }
+                onChange={() => onSettingChange('accentColor', color.id)}
               />
-              <div
-                className="appearance-settings__color-swatch"
-                style={{ backgroundColor: color.value }}
-              >
-                {settings.accentColor === color.id && (
-                  <div className="appearance-settings__color-check">✓</div>
-                )}
-              </div>
-              <span className="appearance-settings__color-name">{color.name}</span>
+              {settings.accentColor === color.id && (
+                <Check size={19} strokeWidth={3} aria-hidden="true" />
+              )}
             </label>
           ))}
-
-          {/* Custom Color Option */}
-          <label className="appearance-settings__color-option">
-            <input
-              type="radio"
-              name="accentColor"
-              value="custom"
-              checked={settings.accentColor === 'custom'}
-              onChange={e => onSettingChange('accentColor', e.target.value)}
-            />
-            <div
-              className="appearance-settings__color-swatch appearance-settings__color-swatch--custom"
-              style={{ backgroundColor: settings.customColor }}
-              onClick={handleCustomColorClick}
-            >
-              {settings.accentColor === 'custom' && (
-                <div className="appearance-settings__color-check">✓</div>
-              )}
-              <Pipette size={16} className="appearance-settings__pipette-icon" />
-            </div>
-            <span className="appearance-settings__color-name">Własny</span>
-          </label>
+          <button
+            type="button"
+            className="appearance-settings__swatch"
+            aria-label="Własny kolor"
+            title="Własny kolor"
+            aria-pressed={settings.accentColor === 'custom'}
+            style={
+              settings.accentColor === 'custom'
+                ? { backgroundColor: settings.customColor }
+                : undefined
+            }
+            onClick={handleCustomColorClick}
+          >
+            <Pipette size={17} aria-hidden="true" />
+          </button>
         </div>
-
-        {/* Custom Color Picker */}
-        {settings.accentColor === 'custom' && (
-          <div className="appearance-settings__custom-color-info">
-            <div className="appearance-settings__color-preview">
-              <div
-                className="appearance-settings__color-circle"
-                style={{ backgroundColor: settings.customColor }}
-              ></div>
-              <span className="appearance-settings__color-hex">
-                {settings.customColor.toUpperCase()}
-              </span>
-            </div>
-            <button
-              className="appearance-settings__change-color-btn"
-              onClick={handleCustomColorClick}
-              type="button"
-            >
-              <Pipette size={14} />
-              Zmień kolor
-            </button>
-          </div>
-        )}
-      </div>
+      </fieldset>
 
       <Modal
         open={showColorPicker}
@@ -193,6 +152,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
             <button
               type="button"
               className="pp-btn pp-btn--primary"
+              disabled={!validColor}
               onClick={handleColorConfirm}
             >
               Zastosuj
@@ -201,11 +161,14 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
         }
       >
         <div className="appearance-settings__color-picker-section">
-          <label className="pp-label">Wybierz kolor:</label>
+          <label className="pp-label" htmlFor="customColor">
+            Wybierz kolor
+          </label>
           <div className="appearance-settings__color-input-wrapper">
             <input
               type="color"
-              value={tempColor}
+              id="customColor"
+              value={validColor ? tempColor : '#000000'}
               onChange={e => setTempColor(e.target.value)}
               className="appearance-settings__color-input"
             />
@@ -216,7 +179,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
         </div>
 
         <div className="appearance-settings__color-palette-section">
-          <label className="pp-label">Popularne kolory:</label>
+          <span className="pp-label">Popularne kolory</span>
           <div className="appearance-settings__color-palette">
             {colorPalette.map((color, index) => (
               <button
@@ -226,6 +189,8 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
                 onClick={() => setTempColor(color)}
                 type="button"
                 title={color}
+                aria-label={color}
+                aria-pressed={tempColor.toLowerCase() === color.toLowerCase()}
               />
             ))}
           </div>
@@ -242,7 +207,13 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
             onChange={e => setTempColor(e.target.value)}
             className="pp-input appearance-settings__hex-input"
             placeholder="#000000"
+            aria-invalid={!validColor}
           />
+          {!validColor && (
+            <span className="pp-field-error">
+              Wpisz kolor w formacie #123ABC.
+            </span>
+          )}
         </div>
       </Modal>
     </>

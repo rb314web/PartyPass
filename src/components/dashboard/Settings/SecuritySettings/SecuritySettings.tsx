@@ -1,19 +1,11 @@
 // components/dashboard/Settings/SecuritySettings/SecuritySettings.tsx
 import React, { useState } from 'react';
-import {
-  Shield,
-  Lock,
-  Key,
-  Eye,
-  EyeOff,
-  AlertTriangle,
-  Trash2,
-} from 'lucide-react';
+import { Lock, Key, Eye, EyeOff, AlertTriangle, Trash2 } from 'lucide-react';
 import { auth } from '../../../../config/firebase';
 import { useAuth } from '../../../../hooks/useAuth';
 import Toast, { Feedback } from '../../../common/Toast/Toast';
 import Modal from '../../../common/Modal/Modal';
-import PageHeader from '../../../common/PageHeader/PageHeader';
+import { SectionHeading } from '../SettingsControls';
 import { useToast } from '../../../../hooks/useToast';
 import './SecuritySettings.scss';
 
@@ -124,30 +116,20 @@ const SecuritySettings: React.FC = () => {
 
   return (
     <div className="security-settings">
-      <PageHeader
-        title="Bezpieczeństwo"
-        subtitle="Zarządzaj hasłem i kontem"
-        icon={Shield}
-        className="security-settings__page-header"
-      />
-
-      {googleOnly ? (
-        <p>Hasłem zarządzasz na swoim koncie Google.</p>
-      ) : (
-        <div className="security-settings__section">
-          <div className="security-settings__section-header">
-            <div className="security-settings__section-icon">
-              <Lock size={20} />
-            </div>
-            <div>
-              <h3>Zmiana hasła</h3>
-              <p>Nowe hasło musi mieć co najmniej 8 znaków.</p>
-            </div>
-          </div>
-
+      <section className="settings-card security-settings__section">
+        <SectionHeading
+          icon={Lock}
+          title="Zmiana hasła"
+          description={
+            googleOnly
+              ? 'Hasłem zarządzasz na swoim koncie Google.'
+              : 'Nowe hasło musi mieć co najmniej 8 znaków.'
+          }
+        />
+        {!googleOnly && (
           <form
             onSubmit={handlePasswordChange}
-            className="security-settings__form"
+            className="security-settings__form settings-fields"
           >
             <div className="pp-field">
               <label className="pp-label" htmlFor="security-current-password">
@@ -156,6 +138,7 @@ const SecuritySettings: React.FC = () => {
               <div className="pp-input-wrap">
                 <input
                   id="security-current-password"
+                  autoComplete="current-password"
                   type={showPasswords.current ? 'text' : 'password'}
                   value={currentPassword}
                   onChange={e => setCurrentPassword(e.target.value)}
@@ -186,6 +169,7 @@ const SecuritySettings: React.FC = () => {
               <div className="pp-input-wrap">
                 <input
                   id="security-new-password"
+                  autoComplete="new-password"
                   type={showPasswords.new ? 'text' : 'password'}
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
@@ -230,6 +214,7 @@ const SecuritySettings: React.FC = () => {
               <div className="pp-input-wrap">
                 <input
                   id="security-confirm-password"
+                  autoComplete="new-password"
                   type={showPasswords.confirm ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}
@@ -274,7 +259,7 @@ const SecuritySettings: React.FC = () => {
               }
             >
               {isLoading ? (
-                <div className="security-settings__spinner"></div>
+                'Zapisywanie…'
               ) : (
                 <>
                   <Key size={16} />
@@ -283,44 +268,32 @@ const SecuritySettings: React.FC = () => {
               )}
             </button>
           </form>
-        </div>
-      )}
-      {/* Delete Account */}
-      <div className="security-settings__section security-settings__danger-section">
-        <div className="security-settings__section-header">
-          <div className="security-settings__section-icon security-settings__danger-icon">
-            <Trash2 size={20} />
-          </div>
-          <div>
-            <h3>Usuń konto</h3>
-            <p>Trwale usuń swoje konto i dane wydarzeń</p>
-          </div>
-        </div>
+        )}
+      </section>
 
-        <div className="security-settings__danger-zone">
-          <Feedback type="warning">
-            <div>
-              <strong>Uwaga! Ta operacja jest nieodwracalna.</strong>
-              <p>Usunięcie konta spowoduje trwałe usunięcie:</p>
-              <ul>
-                <li>Wszystkich wydarzeń i ich danych</li>
-                <li>Listy gości i RSVP</li>
-                <li>Historii aktywności</li>
-                <li>Ustawień i preferencji</li>
-              </ul>
-            </div>
-          </Feedback>
-
-          <button
-            className="pp-btn pp-btn--danger security-settings__delete-trigger"
-            onClick={() => setShowDeleteModal(true)}
-            disabled={isLoading}
-          >
-            <Trash2 size={16} />
-            Usuń konto
-          </button>
-        </div>
-      </div>
+      <section className="settings-card security-settings__danger">
+        <SectionHeading
+          icon={Trash2}
+          title="Usunięcie konta"
+          description="Tej operacji nie można cofnąć."
+        />
+        <p>Razem z kontem usuniesz</p>
+        <ul>
+          <li>wszystkie wydarzenia i ich dane,</li>
+          <li>listy gości i odpowiedzi RSVP,</li>
+          <li>historię aktywności,</li>
+          <li>ustawienia i preferencje.</li>
+        </ul>
+        <button
+          type="button"
+          className="pp-btn security-settings__delete-trigger"
+          onClick={() => setShowDeleteModal(true)}
+          disabled={isLoading}
+        >
+          <Trash2 size={16} aria-hidden="true" />
+          Usuń konto
+        </button>
+      </section>
 
       <Modal
         open={showDeleteModal}
@@ -365,17 +338,19 @@ const SecuritySettings: React.FC = () => {
           </p>
         </div>
 
-        {error && (
-          <Feedback type="error">{error}</Feedback>
-        )}
+        {error && <Feedback type="error">{error}</Feedback>}
 
         {googleOnly ? (
           <p>Potwierdzisz usunięcie konta w oknie Google.</p>
         ) : (
           <div className="pp-field">
-            <label className="pp-label">Wprowadź swoje hasło:</label>
+            <label className="pp-label" htmlFor="delete-password">
+              Wprowadź swoje hasło
+            </label>
             <div className="pp-input-wrap">
               <input
+                id="delete-password"
+                autoComplete="current-password"
                 type={showPasswords.delete ? 'text' : 'password'}
                 value={deletePassword}
                 onChange={e => setDeletePassword(e.target.value)}
@@ -402,11 +377,12 @@ const SecuritySettings: React.FC = () => {
         )}
 
         <div className="pp-field">
-          <label className="pp-label">
-            Wpisz <strong>{DELETE_CONFIRM_PHRASE}</strong>, aby potwierdzić:
+          <label className="pp-label" htmlFor="delete-confirmation">
+            Wpisz <strong>{DELETE_CONFIRM_PHRASE}</strong>, aby potwierdzić
           </label>
           <input
             type="text"
+            id="delete-confirmation"
             value={deleteConfirmText}
             onChange={e => setDeleteConfirmText(e.target.value)}
             className="pp-input"

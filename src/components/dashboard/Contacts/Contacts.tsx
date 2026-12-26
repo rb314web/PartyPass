@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../../../constants/languageMotion';
 import { Feedback } from '../../common/Toast/Toast';
 import React, {
   useState,
@@ -314,7 +315,7 @@ const Contacts: React.FC = () => {
     previousRows.current = positions;
     if (
       !showContent ||
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      prefersReducedMotion()
     )
       return;
 

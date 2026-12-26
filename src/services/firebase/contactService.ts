@@ -17,7 +17,12 @@ import { getFirebaseFunctions, auth } from '../../config/firebase';
 import { db } from '../../config/firestore';
 import { Contact, CreateContactData, UpdateContactData } from '../../types';
 import { COLLECTIONS } from '../../types/firebase';
-import SearchService from '../searchService';
+import { queryClient, queryKeys } from '../../config/queryClient';
+
+function refreshContacts(userId: string, countChanged: boolean) {
+  void queryClient.invalidateQueries({ queryKey: ['contacts', userId], refetchType: 'none' });
+  if (countChanged) void queryClient.invalidateQueries({queryKey:queryKeys.dashboardContactCount(userId)});
+}
 
 export interface ContactFilters {
   search?: string;
@@ -68,7 +73,7 @@ export class ContactService {
       contactId: contactId ?? null,
       version: version ?? null,
     });
-    SearchService.clearCache();
+    refreshContacts(userId, action === 'create');
     return {
       ...result.data.contact,
       id: result.data.id,
@@ -182,12 +187,13 @@ export class ContactService {
   }
 
   static async deleteContact(contactId: string, version?: number) {
+    const uid = auth.currentUser?.uid;
     const command = httpsCallable(
       await getFirebaseFunctions(),
       'contactCommand'
     );
     await command({ action: 'delete', contactId, version: version ?? null });
-    SearchService.clearCache();
+    if (uid) refreshContacts(uid, true);
   }
 
   static async checkEmailExists(

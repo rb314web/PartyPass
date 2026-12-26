@@ -2,6 +2,7 @@
 import { EventService } from './firebase/eventService';
 import { ContactService } from './firebase/contactService';
 import { Event, Contact } from '../types';
+import { queryClient, queryKeys } from '../config/queryClient';
 
 export interface SearchResult {
   type: 'event' | 'contact' | 'activity';
@@ -22,21 +23,7 @@ export interface SearchFilters {
   limit?: number;
 }
 
-interface Source<T> {
-  key: string;
-  expires: number;
-  data: Promise<T[]>;
-}
-
 class SearchService {
-  private static events?: Source<Event>;
-  private static contacts?: Source<Contact>;
-
-  static clearCache(): void {
-    this.events = undefined;
-    this.contacts = undefined;
-  }
-
   private static async loadEvents(userId: string, filters: SearchFilters) {
     const events: Event[] = [];
     let cursor: Parameters<typeof EventService.getUserEvents>[3];
@@ -65,42 +52,27 @@ class SearchService {
     const term = query.trim().toLowerCase();
     if (!term) return [];
     const { types = ['event', 'contact'], limit = 100 } = filters;
-    const now = Date.now();
-    const expires = now + 60000;
-    const eventKey = JSON.stringify([
-      userId,
-      filters.status,
-      filters.dateFrom,
-      filters.dateTo,
+    const filtered = !!(filters.status || filters.dateFrom || filters.dateTo);
+    const [events, contacts] = await Promise.all([
+      types.includes('event')
+        ? queryClient.fetchQuery({
+            queryKey: filtered
+              ? [...queryKeys.dashboardEvents(userId), filters.status, filters.dateFrom, filters.dateTo]
+              : queryKeys.dashboardEvents(userId),
+            queryFn: () => filtered
+              ? this.loadEvents(userId, filters)
+              : EventService.getDashboardEvents(userId),
+            retry: false,
+          })
+        : [],
+      types.includes('contact')
+        ? queryClient.fetchQuery({
+            queryKey: queryKeys.contacts(userId),
+            queryFn: () => ContactService.getAllContacts(userId),
+            retry: false,
+          })
+        : [],
     ]);
-    // Ponowne wpisanie tekstu lub zmiana limitu nie pobiera ponownie tych samych stron.
-    if (
-      types.includes('event') &&
-      (this.events?.key !== eventKey || this.events.expires <= now)
-    ) {
-      this.events = {
-        key: eventKey,
-        expires,
-        data: this.loadEvents(userId, filters),
-      };
-    }
-    if (
-      types.includes('contact') &&
-      (this.contacts?.key !== userId || this.contacts.expires <= now)
-    ) {
-      this.contacts = {
-        key: userId,
-        expires,
-        data: ContactService.getAllContacts(userId),
-      };
-    }
-    const eventSource = types.includes('event') ? this.events : undefined;
-    const contactSource = types.includes('contact') ? this.contacts : undefined;
-    try {
-      const [events, contacts] = await Promise.all([
-        eventSource?.data ?? [],
-        contactSource?.data ?? [],
-      ]);
       const results: SearchResult[] = [];
       for (const event of events) {
         if (
@@ -121,11 +93,6 @@ class SearchService {
           results.push(this.contactToSearchResult(contact, term));
       }
       return results.sort((a, b) => b.score - a.score).slice(0, limit);
-    } catch (error) {
-      if (this.events === eventSource) this.events = undefined;
-      if (this.contacts === contactSource) this.contacts = undefined;
-      throw error;
-    }
   }
 
   // Convert event to search result

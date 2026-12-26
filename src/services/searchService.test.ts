@@ -1,17 +1,18 @@
 import { EventService } from './firebase/eventService';
 import { ContactService } from './firebase/contactService';
+import { queryClient, queryKeys } from '../config/queryClient';
 import SearchService from './searchService';
 
 vi.mock('./firebase/eventService', () => ({
-  EventService: { getUserEvents: vi.fn() },
+  EventService: { getUserEvents: vi.fn(), getDashboardEvents: vi.fn(async () => []) },
 }));
 vi.mock('./firebase/contactService', () => ({
   ContactService: { getAllContacts: vi.fn() },
 }));
 
 beforeEach(() => {
-  vi.resetAllMocks();
-  SearchService.clearCache();
+  vi.clearAllMocks();
+  queryClient.clear();
 });
 
 it('continues past an empty filtered page', async () => {
@@ -40,17 +41,13 @@ it('continues past an empty filtered page', async () => {
   } as Awaited<ReturnType<typeof getPage>>);
   const matches = await SearchService.search('user', 'bal', {
     types: ['event'],
+    status: 'active',
   });
   expect(matches[0].id).toBe('101');
   expect(getPage.mock.calls[1][3]).toBe(cursor);
 });
 
 it('does not cache incomplete results after a failed request', async () => {
-  vi.mocked(EventService.getUserEvents).mockResolvedValue({
-    events: [],
-    hasMore: false,
-    lastDoc: null,
-  });
   const contacts = vi.mocked(ContactService.getAllContacts);
   contacts
     .mockRejectedValueOnce(new Error('offline'))
@@ -74,4 +71,12 @@ it('reuses the source across terms and limits but isolates accounts', async () =
   expect(contacts).toHaveBeenCalledTimes(1);
   await SearchService.search('two', 'ala', { types: ['contact'] });
   expect(contacts).toHaveBeenCalledTimes(2);
+});
+
+it('uses fresh dashboard events and contacts without another read', async () => {
+  queryClient.setQueryData(queryKeys.dashboardEvents('owner'), []);
+  queryClient.setQueryData(queryKeys.contacts('owner'), []);
+  await SearchService.search('owner', 'ala');
+  expect(EventService.getDashboardEvents).not.toHaveBeenCalled();
+  expect(ContactService.getAllContacts).not.toHaveBeenCalled();
 });

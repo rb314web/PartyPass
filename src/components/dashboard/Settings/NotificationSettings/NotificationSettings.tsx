@@ -1,55 +1,30 @@
-import Toast, { Feedback } from '../../../common/Toast/Toast';
+import { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/NotificationSettings/NotificationSettings.tsx
 import React, { useState, useEffect } from 'react';
-import {
-  Bell,
-  Mail,
-  Smartphone,
-  Globe,
-  Save,
-  AlertCircle,
-} from 'lucide-react';
+import { Bell, ChevronDown, Mail, Info } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../../../hooks/useAuth';
-import { UserSettingsService, UserNotificationSettings } from '../../../../services/firebase/userSettingsService';
+import {
+  UserSettingsService,
+  UserNotificationSettings,
+} from '../../../../services/firebase/userSettingsService';
 import { NotificationTriggers } from '../../../../services/notificationTriggers';
-import PageHeader from '../../../common/PageHeader/PageHeader';
+import {
+  SectionHeading,
+  SettingsToggle,
+  SettingsActions,
+  type SaveStatus,
+} from '../SettingsControls';
 import './NotificationSettings.scss';
 
 const NotificationSettings: React.FC = () => {
   const { user } = useAuth();
-  
-  const [settings, setSettings] = useState<UserNotificationSettings>({
-    email: {
-      enabled: true,
-      eventReminders: true,
-      rsvpUpdates: true,
-      eventUpdates: true,
-      weeklyDigest: false,
-    },
-    sms: {
-      enabled: false,
-      urgentOnly: true,
-      eventReminders: false,
-    },
-    push: {
-      enabled: true,
-      eventReminders: true,
-      rsvpUpdates: true,
-      browserNotifications: true,
-    },
-    digest: {
-      frequency: 'never',
-      time: '09:00',
-      includeAnalytics: true,
-      includeUpcoming: true,
-    },
-  });
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [settings, setSettings] = useState<UserNotificationSettings | null>(
+    null
+  );
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
-  const [saveStatus, setSaveStatus] = useState<
-    'idle' | 'saving' | 'saved' | 'error'
-  >('idle');
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveError, setSaveError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -57,7 +32,7 @@ const NotificationSettings: React.FC = () => {
 
   const [testingPush, setTestingPush] = useState(false);
   const [testStatus, setTestStatus] = useState<{
-    type: 'email' | 'sms' | 'push';
+    type: 'email' | 'push';
     status: 'success' | 'error';
     message: string;
   } | null>(null);
@@ -86,21 +61,25 @@ const NotificationSettings: React.FC = () => {
     void loadSettings();
   }, [user?.id, attempt]);
 
-  const handleToggle = (category: keyof typeof settings, setting: string) => {
-    setSettings(prev => {
-      if (category === 'email' && setting === 'guestResponses') {
-        const enabled = !(prev.email.enabled && prev.email.rsvpUpdates && prev.email.guestResponses);
-        return {...prev,email:{...prev.email,enabled:true,guestResponses:enabled,rsvpUpdates:enabled}};
-      }
-      return {...prev,[category]:{...prev[category],[setting]:!prev[category][setting as keyof (typeof prev)[typeof category]]}};
+  const handleToggle = (
+    key: 'guestResponses' | 'marketing' | 'systemUpdates',
+    checked: boolean
+  ) => {
+    if (saveStatus === 'saving') return;
+    setSettings(previous => {
+      if (!previous) return previous;
+      const changes =
+        key === 'guestResponses'
+          ? { enabled: true, guestResponses: checked, rsvpUpdates: checked }
+          : { [key]: checked };
+      return { ...previous, email: { ...previous.email, ...changes } };
     });
     setSaveStatus('idle');
   };
 
-  const handleSave = async () => {
-    if (!user?.id) return;
-
-    setIsLoading(true);
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user?.id || !settings) return;
     setSaveStatus('saving');
     setSaveError('');
 
@@ -115,8 +94,6 @@ const NotificationSettings: React.FC = () => {
           : 'Nie udało się zapisać ustawień powiadomień.'
       );
       setSaveStatus('error');
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -125,14 +102,14 @@ const NotificationSettings: React.FC = () => {
       setTestStatus({
         type: 'email',
         status: 'error',
-        message: 'Brak adresu email użytkownika',
+        message: 'Brak adresu e-mail użytkownika',
       });
       return;
     }
 
     setTestingEmail(true);
     setTestStatus(null);
-    
+
     try {
       await NotificationTriggers.sendTestEmail(
         user.email,
@@ -141,7 +118,7 @@ const NotificationSettings: React.FC = () => {
       setTestStatus({
         type: 'email',
         status: 'success',
-        message: `Test email wysłany na ${user.email}. Sprawdź swoją skrzynkę!`,
+        message: `Wysłano testowy e-mail na ${user.email}. Sprawdź swoją skrzynkę!`,
       });
     } catch (error) {
       console.error('Error sending test email:', error);
@@ -158,451 +135,128 @@ const NotificationSettings: React.FC = () => {
   const handleTestPush = async () => {
     setTestingPush(true);
     setTestStatus(null);
-    
+
     try {
-      // Push notifications - użyj browser notification API
-      if ('Notification' in window) {
-        if (Notification.permission === 'granted') {
-          new Notification('PartyPass - Test', {
-            body: 'To jest testowe powiadomienie push! ✅',
-            icon: '/logo192.png',
-          });
-          setTestStatus({
-            type: 'push',
-            status: 'success',
-            message: 'Powiadomienie push wysłane! Sprawdź swoją przeglądarkę.',
-          });
-        } else if (Notification.permission === 'default') {
-          const permission = await Notification.requestPermission();
-          if (permission === 'granted') {
-            new Notification('PartyPass - Test', {
-              body: 'To jest testowe powiadomienie push! ✅',
-              icon: '/logo192.png',
-            });
-            setTestStatus({
-              type: 'push',
-              status: 'success',
-              message: 'Powiadomienie push wysłane!',
-            });
-          } else {
-            setTestStatus({
-              type: 'push',
-              status: 'error',
-              message: 'Musisz zezwolić na powiadomienia w przeglądarce.',
-            });
-          }
-        } else {
-          setTestStatus({
-            type: 'push',
-            status: 'error',
-            message: 'Powiadomienia są zablokowane w przeglądarce.',
-          });
-        }
-      } else {
-        setTestStatus({
-          type: 'push',
-          status: 'error',
-          message: 'Twoja przeglądarka nie obsługuje powiadomień push.',
-        });
+      if (!('Notification' in window)) {
+        throw new Error('Przeglądarka nie obsługuje lokalnych powiadomień.');
       }
+      const permission = Notification.permission === 'default'
+        ? await Notification.requestPermission()
+        : Notification.permission;
+      if (permission !== 'granted') throw new Error('Zezwól na powiadomienia w ustawieniach przeglądarki.');
+      new Notification('PartyPass', {
+        body: 'Test lokalnego powiadomienia przeglądarki.',
+        icon: '/logo192.png',
+      });
+      setTestStatus({ type: 'push', status: 'success', message: 'Uruchomiono test na tym urządzeniu.' });
+    } catch (error) {
+      setTestStatus({ type: 'push', status: 'error', message: error instanceof Error ? error.message : 'Nie udało się uruchomić testu.' });
     } finally {
       setTestingPush(false);
     }
   };
 
-
-  return (
-    <div className="notification-settings">
-      <PageHeader
-        title="Powiadomienia"
-        subtitle="Wybierz, jak chcesz otrzymywać informacje o wydarzeniach."
-        icon={Bell}
-        className="notification-settings__page-header"
-      />
-
-      {loadError ? (
-        <div className="settings__retry" role="alert">
-          <span>{loadError}</span>
-          <button type="button" className="pp-btn pp-btn--outline" onClick={() => setAttempt(n => n + 1)}>
-            Spróbuj ponownie
-          </button>
-        </div>
-      ) : isLoadingSettings ? (
-        <p role="status">Ładowanie ustawień…</p>
-      ) : (
-        <>
-      {/* Email Notifications */}
-      <div className="notification-settings__section">
-        <div className="notification-settings__section-header">
-          <div className="notification-settings__section-icon notification-settings__section-icon--email">
-            <Mail size={20} />
-          </div>
-          <div>
-            <h3>Powiadomienia e-mail</h3>
-            <p>Przypomnienia dla gości ustawisz podczas tworzenia lub edycji wydarzenia.</p>
-          </div>
-        </div>
-
-        <div className="notification-settings__options">
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-1" className="notification-settings__option-title">
-                Przypomnienia o wydarzeniach
-              </span>
-              <span className="notification-settings__option-description">
-                Przypomnienia dla organizatora nie są jeszcze dostępne.
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-1"
-                disabled checked={false}
-                onChange={() => handleToggle('email', 'eventReminders')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-2" className="notification-settings__option-title">
-                Odpowiedzi gości
-              </span>
-              <span className="notification-settings__option-description">
-                Natychmiastowe powiadomienia gdy goście odpowiadają na
-                zaproszenia
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-2"
-                checked={settings.email.enabled && settings.email.rsvpUpdates && !!settings.email.guestResponses}
-                onChange={() => handleToggle('email', 'guestResponses')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-3" className="notification-settings__option-title">
-                Tygodniowe podsumowanie
-              </span>
-              <span className="notification-settings__option-description">
-                Statystyki wydarzeń, analityki i przegląd tygodnia
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-label="Podsumowanie tygodniowe — niedostępne"
-                disabled checked={false}
-                onChange={() => handleToggle('email', 'weeklyDigest')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-4" className="notification-settings__option-title">
-                Aktualizacje systemowe
-              </span>
-              <span className="notification-settings__option-description">
-                Ważne informacje o aktualizacjach i zmianach w aplikacji
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-4"
-                checked={settings.email.systemUpdates}
-                onChange={() => handleToggle('email', 'systemUpdates')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-5" className="notification-settings__option-title">
-                Marketing i promocje
-              </span>
-              <span className="notification-settings__option-description">
-                Nowości, porady, oferty specjalne i newsletter PartyPass
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-5"
-                checked={settings.email.marketing}
-                onChange={() => handleToggle('email', 'marketing')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      {/* SMS Notifications */}
-      <div className="notification-settings__section">
-        <div className="notification-settings__section-header">
-          <div className="notification-settings__section-icon notification-settings__section-icon--sms">
-            <Smartphone size={20} />
-          </div>
-          <div>
-            <h3>Powiadomienia SMS · niedostępne</h3>
-            <p>Najważniejsze powiadomienia wysyłane bezpośrednio na telefon</p>
-          </div>
-        </div>
-
-        <div className="notification-settings__options">
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-6" className="notification-settings__option-title">
-                Przypomnienia o wydarzeniach
-              </span>
-              <span className="notification-settings__option-description">
-                SMS przypomnienie 1 godzinę przed wydarzeniem
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-6"
-                disabled checked={false}
-                onChange={() => handleToggle('sms', 'eventReminders')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-7" className="notification-settings__option-title">
-                Pilne odpowiedzi gości
-              </span>
-              <span className="notification-settings__option-description">
-                SMS gdy goście odrzucają zaproszenie w ostatniej chwili
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-7"
-                disabled checked={false}
-                onChange={() => handleToggle('sms', 'guestResponses')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-8" className="notification-settings__option-title">
-                Tylko sytuacje awaryjne
-              </span>
-              <span className="notification-settings__option-description">
-                SMS tylko w przypadku problemów z wydarzeniem lub aplikacją
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-8"
-                disabled checked={false}
-                onChange={() => handleToggle('sms', 'emergencyOnly')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      {/* Push Notifications */}
-      <div className="notification-settings__section">
-        <div className="notification-settings__section-header">
-          <div className="notification-settings__section-icon notification-settings__section-icon--push">
-            <Bell size={20} />
-          </div>
-          <div>
-            <h3>Powiadomienia push</h3>
-            <p>
-              Automatyczne przypomnienia push nie są dostępne.
-            </p>
-          </div>
-        </div>
-
-        <div className="notification-settings__options">
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-9" className="notification-settings__option-title">
-                Przypomnienia o wydarzeniach
-              </span>
-              <span className="notification-settings__option-description">
-                Push powiadomienia przed nadchodzącymi wydarzeniami
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-label="Przypomnienia push — niedostępne"
-                disabled checked={false}
-                onChange={() => handleToggle('push', 'eventReminders')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-10" className="notification-settings__option-title">
-                Odpowiedzi gości
-              </span>
-              <span className="notification-settings__option-description">
-                Natychmiastowe push gdy goście akceptują lub odrzucają
-                zaproszenia
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-10"
-                checked={settings.push.guestResponses}
-                onChange={() => handleToggle('push', 'guestResponses')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-11" className="notification-settings__option-title">
-                Aktualizacje aplikacji
-              </span>
-              <span className="notification-settings__option-description">
-                Powiadomienia o nowych funkcjach i ulepszeniach
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-11"
-                checked={settings.push.appUpdates}
-                onChange={() => handleToggle('push', 'appUpdates')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="notification-settings__option">
-            <div className="notification-settings__option-info">
-              <span id="notification-settings-12" className="notification-settings__option-title">
-                Promocje marketingowe
-              </span>
-              <span className="notification-settings__option-description">
-                Push powiadomienia o promocjach i nowych funkcjach
-              </span>
-            </div>
-            <label className="notification-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="notification-settings-12"
-                checked={settings.push.marketing}
-                onChange={() => handleToggle('push', 'marketing')}
-              />
-              <span className="notification-settings__slider"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      {/* Digest Settings */}
-      <div className="notification-settings__section">
-        <div className="notification-settings__section-header">
-          <div className="notification-settings__section-icon notification-settings__section-icon--digest">
-            <Globe size={20} />
-          </div>
-          <div>
-            <h3>Podsumowania i raporty · niedostępne</h3>
-            <p>Regularne przeglądy Twoich wydarzeń, statystyki i analizy</p>
-          </div>
-        </div>
-
-        <p>Automatyczne wysyłanie raportów nie jest dostępne. Raport CSV możesz pobrać w Analityce.</p>
-      </div>
-
-      {/* Test Notifications */}
-      <div className="notification-settings__section notification-settings__section--test">
-        <div className="notification-settings__section-header">
-          <div className="notification-settings__section-icon notification-settings__section-icon--test">
-            <AlertCircle size={20} />
-          </div>
-          <div>
-            <h3>Testuj powiadomienia</h3>
-            <p>Wyślij testowe powiadomienia aby sprawdzić swoje ustawienia</p>
-          </div>
-        </div>
-
-        <div className="notification-settings__test-buttons">
-          <button 
-            className="notification-settings__test-btn"
-            onClick={handleTestEmail}
-            disabled={testingEmail || !user?.email}
-          >
-            <Mail size={16} />
-            {testingEmail ? 'Wysyłanie...' : 'Wyślij test email'}
-          </button>
-          <button 
-            className="notification-settings__test-btn"
-            onClick={handleTestPush}
-            disabled={testingPush}
-          >
-            <Bell size={16} />
-            {testingPush ? 'Wysyłanie...' : 'Wyślij test push'}
-          </button>
-        </div>
-
-        {testStatus && (
-          <Feedback type={testStatus.status} onClose={() => setTestStatus(null)}>
-            {testStatus.message}
-          </Feedback>
-        )}
-      </div>
-
-      {/* Save Button */}
-      <div className="notification-settings__actions">
-        <div className="notification-settings__save-status">
-          {saveStatus === 'saved' && (
-            <Toast type="success" message="Zapisano ustawienia powiadomień." onClose={() => setSaveStatus('idle')} />
-          )}
-          {saveStatus === 'error' && (
-            <Feedback type="error">{saveError || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}</Feedback>
-          )}
-        </div>
-
+  if (loadError)
+    return (
+      <div className="settings__retry" role="alert">
+        <span>{loadError}</span>
         <button
-          className="notification-settings__save-btn"
-          onClick={handleSave}
-          disabled={isLoading || isLoadingSettings || !user?.id}
+          type="button"
+          className="pp-btn pp-btn--outline"
+          onClick={() => setAttempt(n => n + 1)}
         >
-          {isLoading ? (
-            <div className="notification-settings__spinner"></div>
-          ) : (
-            <>
-              <Save size={16} />
-              Zapisz wszystkie ustawienia
-            </>
-          )}
+          Spróbuj ponownie
         </button>
       </div>
-        </>
-      )}
-    </div>
+    );
+  if (isLoadingSettings || !settings)
+    return <p role="status">Ładowanie ustawień…</p>;
+
+  const testResult = (channel: 'email' | 'push') =>
+    testStatus?.type === channel && (
+      <Feedback type={testStatus.status} onClose={() => setTestStatus(null)}>
+        {testStatus.message}
+      </Feedback>
+    );
+
+  return (
+    <form className="notification-settings" onSubmit={handleSave}>
+      <section className="settings-card" aria-label="E-mail">
+        <SectionHeading icon={Mail} title="E-mail" description={user?.email} />
+        <SettingsToggle
+          label="Odpowiedzi gości"
+          description="Gdy ktoś odpowie na zaproszenie."
+          checked={
+            settings.email.enabled &&
+            settings.email.rsvpUpdates &&
+            !!settings.email.guestResponses
+          }
+          onChange={value => handleToggle('guestResponses', value)}
+        />
+        <SettingsToggle
+          label="Aktualizacje systemowe"
+          description="Ważne zmiany w działaniu PartyPass."
+          checked={!!settings.email.systemUpdates}
+          onChange={value => handleToggle('systemUpdates', value)}
+        />
+        <SettingsToggle
+          label="Marketing i promocje"
+          description="Newsletter, porady i oferty specjalne."
+          checked={!!settings.email.marketing}
+          onChange={value => handleToggle('marketing', value)}
+        />
+        <button
+          type="button"
+          className="pp-btn pp-btn--outline"
+          onClick={handleTestEmail}
+          disabled={testingEmail || !user?.email}
+        >
+          <Mail size={16} aria-hidden="true" />
+          {testingEmail ? 'Wysyłanie…' : 'Wyślij testowy e-mail'}
+        </button>
+        {testResult('email')}
+      </section>
+      <section className="settings-card" aria-label="Powiadomienia push">
+        <SectionHeading
+          icon={Bell}
+          title="Powiadomienia push"
+          description="Automatyczne powiadomienia push są niedostępne. Test sprawdza tylko lokalne powiadomienia tej przeglądarki."
+        />
+        <button
+          type="button"
+          className="pp-btn pp-btn--outline"
+          onClick={handleTestPush}
+          disabled={testingPush}
+        >
+          <Bell size={16} aria-hidden="true" />
+          {testingPush ? 'Wysyłanie…' : 'Sprawdź powiadomienie lokalne'}
+        </button>
+        {testResult('push')}
+      </section>
+      <details className="settings-card notification-settings__info">
+        <summary>
+          <Info size={18} aria-hidden="true" />
+          SMS, przypomnienia i raporty
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <p>
+          Powiadomienia SMS dla organizatora, automatyczne przypomnienia dla organizatora i
+          tygodniowe podsumowania są niedostępne.
+        </p>
+        <p>
+          Przypomnienia dla gości ustawisz podczas tworzenia lub edycji
+          wydarzenia. Raport CSV możesz pobrać w{' '}
+          <Link to="/dashboard/analytics">Analityce</Link>.
+        </p>
+      </details>
+      <SettingsActions
+        status={saveStatus}
+        error={saveError}
+        success="Zapisano ustawienia powiadomień."
+        dismiss={() => setSaveStatus('idle')}
+        disabled={!user?.id}
+      />
+    </form>
   );
 };
-
 export default NotificationSettings;

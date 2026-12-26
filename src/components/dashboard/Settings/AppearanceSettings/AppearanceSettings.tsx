@@ -1,8 +1,15 @@
-import Toast, { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/AppearanceSettings/AppearanceSettings.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Palette, Globe, Type } from 'lucide-react';
+import {
+  Palette,
+  Globe,
+  Type,
+  Sun,
+  Moon,
+  Monitor,
+  CalendarDays,
+} from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import appI18n, {
   changeAppLanguage,
@@ -12,10 +19,15 @@ import appI18n, {
 import {
   UserSettingsService,
   UserAppearanceSettings,
-  AccentColorId,
 } from '../../../../services/firebase/userSettingsService';
 import AccentColorSection from './AccentColorSection';
-import PageHeader from '../../../common/PageHeader/PageHeader';
+import {
+  SectionHeading,
+  SettingsActions,
+  SettingsToggle,
+  type SaveStatus,
+} from '../SettingsControls';
+import { useThemeContext } from '../../../common/ThemeProvider/ThemeProvider';
 import './AppearanceSettings.scss';
 import { safeStorage } from '../../../../utils/safeStorage';
 
@@ -75,14 +87,12 @@ const accentColors = [
 const AppearanceSettings: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { theme, setTheme } = useThemeContext();
   const [settings, setSettings] = useState<UserAppearanceSettings>(
     UserSettingsService.getDefaultAppearanceSettings()
   );
-  const [isLoading, setIsLoading] = useState(false);
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
-  const [saveStatus, setSaveStatus] = useState<
-    'idle' | 'saving' | 'saved' | 'error'
-  >('idle');
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveError, setSaveError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -126,8 +136,12 @@ const AppearanceSettings: React.FC = () => {
     } else {
       applyAccentColor(settings.accentColor);
     }
-  }, [settings.accentColor, settings.customColor, applyAccentColor, applyCustomColor]);
-
+  }, [
+    settings.accentColor,
+    settings.customColor,
+    applyAccentColor,
+    applyCustomColor,
+  ]);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -207,9 +221,11 @@ const AppearanceSettings: React.FC = () => {
     key: keyof UserAppearanceSettings,
     value: UserAppearanceSettings[keyof UserAppearanceSettings]
   ) => {
+    if (saveStatus === 'saving') return;
     setSettings(prev => ({
       ...prev,
       [key]: value,
+      ...(key === 'customColor' && { accentColor: 'custom' as const }),
     }));
 
     if (saveStatus === 'saved' || saveStatus === 'error') {
@@ -217,28 +233,15 @@ const AppearanceSettings: React.FC = () => {
       setSaveError('');
     }
 
-    // Natychmiast zastosuj kolor akcentu
-    if (key === 'accentColor') {
-      if (value === 'custom') {
-        applyCustomColor(settings.customColor);
-      } else {
-        applyAccentColor(value as AccentColorId);
-      }
-    } else if (key === 'customColor' && typeof value === 'string') {
-      applyCustomColor(value);
-      setSettings(prev => ({
-        ...prev,
-        accentColor: 'custom',
-      }));
-    } else if (key === 'language' && typeof value === 'string') {
+    if (key === 'language' && typeof value === 'string') {
       void changeAppLanguage(normalizeLanguage(value));
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!user?.id) return;
 
-    setIsLoading(true);
     setSaveStatus('saving');
     setSaveError('');
 
@@ -252,89 +255,128 @@ const AppearanceSettings: React.FC = () => {
           : 'Nie udało się zapisać ustawień wyglądu.';
       setSaveError(message);
       setSaveStatus('error');
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const languages = [
-    { code: 'pl' as const, name: t('common.polish'), flag: '🇵🇱' },
-    { code: 'en' as const, name: t('common.english'), flag: '🇺🇸' },
+    { code: 'pl' as const, name: t('common.polish') },
+    { code: 'en' as const, name: t('common.english') },
   ];
 
+  if (loadError)
+    return (
+      <div className="settings__retry" role="alert">
+        <span>{loadError}</span>
+        <button
+          type="button"
+          className="pp-btn pp-btn--outline"
+          onClick={() => setAttempt(n => n + 1)}
+        >
+          Spróbuj ponownie
+        </button>
+      </div>
+    );
+  if (isLoadingSettings)
+    return <p role="status">{t('settings.loadingSettings')}</p>;
+
+  const dateExample = {
+    'DD/MM/YYYY': '15/05/2027',
+    'MM/DD/YYYY': '05/15/2027',
+    'YYYY-MM-DD': '2027-05-15',
+  }[settings.dateFormat];
+
   return (
-    <div className="appearance-settings">
-      <PageHeader
-        title={t('settings.appearanceTitle')}
-        subtitle={t('settings.appearanceSubtitle')}
-        icon={Palette}
-        className="appearance-settings__page-header"
-      />
-
-      {loadError ? (
-        <div className="settings__retry" role="alert">
-          <span>{loadError}</span>
-          <button type="button" className="pp-btn pp-btn--outline" onClick={() => setAttempt(n => n + 1)}>
-            Spróbuj ponownie
-          </button>
-        </div>
-      ) : isLoadingSettings ? (
-        <div className="appearance-settings__loading">
-          <div className="appearance-settings__spinner" />
-          <span>{t('settings.loadingSettings')}</span>
-        </div>
-      ) : (
-        <>
-
-      <AccentColorSection
-        settings={settings}
-        onSettingChange={handleSettingChange}
-        applyCustomColor={applyCustomColor}
-        accentColors={accentColors}
-      />
-
-      {/* Language & Region */}
-      <div className="appearance-settings__section">
-        <div className="appearance-settings__section-header">
-          <div className="appearance-settings__section-icon">
-            <Globe size={20} />
+    <form className="appearance-settings" onSubmit={handleSave}>
+      <section className="settings-card appearance-settings__style">
+        <SectionHeading icon={Palette} title={t('settings.appearanceTitle')} />
+        <fieldset>
+          <legend>Motyw na tym urządzeniu</legend>
+          <div className="appearance-settings__themes">
+            {(
+              [
+                { id: 'light', icon: Sun, label: 'Jasny' },
+                { id: 'dark', icon: Moon, label: 'Ciemny' },
+                { id: 'system', icon: Monitor, label: 'Systemowy' },
+              ] as const
+            ).map(({ id, icon: Icon, label }) => (
+              <label key={id} className="appearance-settings__theme">
+                <input
+                  type="radio"
+                  name="theme"
+                  value={id}
+                  checked={theme === id}
+                  onChange={() => setTheme(id)}
+                />
+                <span
+                  className="appearance-settings__sample"
+                  data-theme={id}
+                  aria-hidden="true"
+                >
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span>
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                </span>
+              </label>
+            ))}
           </div>
-          <div>
-            <h3>{t('settings.languageRegion')}</h3>
-            <p>{t('settings.languageRegionHint')}</p>
-          </div>
-        </div>
+        </fieldset>
+        <AccentColorSection
+          settings={settings}
+          onSettingChange={handleSettingChange}
+          accentColors={accentColors}
+        />
+      </section>
 
-        <div className="appearance-settings__form-grid">
-          <div className="appearance-settings__field">
-            <label>{t('settings.interfaceLanguage')}</label>
+      <section className="settings-card appearance-settings__region">
+        <SectionHeading icon={Globe} title={t('settings.languageRegion')} />
+        <div className="settings-fields">
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="interfaceLanguage">
+              {t('settings.interfaceLanguage')}
+            </label>
             <select
+              id="interfaceLanguage"
+              className="pp-select"
               value={normalizeLanguage(settings.language)}
-              onChange={e => handleSettingChange('language', e.target.value as 'pl' | 'en')}
+              onChange={e =>
+                handleSettingChange('language', e.target.value as 'pl' | 'en')
+              }
             >
               {languages.map(lang => (
                 <option key={lang.code} value={lang.code}>
-                  {lang.flag} {lang.name}
+                  {lang.name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="appearance-settings__field">
-            <label>Format daty</label>
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="dateFormat">
+              Format daty
+            </label>
             <select
+              id="dateFormat"
+              className="pp-select"
               value={settings.dateFormat}
               onChange={e => handleSettingChange('dateFormat', e.target.value)}
             >
-              <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2024)</option>
-              <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2024)</option>
-              <option value="YYYY-MM-DD">YYYY-MM-DD (2024-12-31)</option>
+              <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+              <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
             </select>
           </div>
 
-          <div className="appearance-settings__field">
-            <label>Format czasu</label>
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="timeFormat">
+              Format czasu
+            </label>
             <select
+              id="timeFormat"
+              className="pp-select"
               value={settings.timeFormat}
               onChange={e => handleSettingChange('timeFormat', e.target.value)}
             >
@@ -343,9 +385,13 @@ const AppearanceSettings: React.FC = () => {
             </select>
           </div>
 
-          <div className="appearance-settings__field">
-            <label>Waluta</label>
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="currency">
+              Waluta
+            </label>
             <select
+              id="currency"
+              className="pp-select"
               value={settings.currency}
               onChange={e => handleSettingChange('currency', e.target.value)}
             >
@@ -356,196 +402,54 @@ const AppearanceSettings: React.FC = () => {
             </select>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Accessibility */}
-      <div className="appearance-settings__section">
-        <div className="appearance-settings__section-header">
-          <div className="appearance-settings__section-icon">
-            <Type size={20} />
-          </div>
-          <div>
-            <h3>Dostępność</h3>
-            <p>Opcje ułatwień dostępu i wygody użytkowania</p>
-          </div>
-        </div>
+      <section className="settings-card appearance-settings__access">
+        <SectionHeading icon={Type} title="Dostępność" />
+        <SettingsToggle
+          label="Tryb kompaktowy"
+          description="Mniejsze odstępy między elementami."
+          checked={settings.compactMode}
+          onChange={value => handleSettingChange('compactMode', value)}
+        />
+        <SettingsToggle
+          label="Ograniczone animacje"
+          description="Mniej ruchu podczas korzystania z aplikacji."
+          checked={settings.reducedMotion}
+          onChange={value => handleSettingChange('reducedMotion', value)}
+        />
+        <SettingsToggle
+          label="Wysoki kontrast"
+          description="Wyraźniejsze granice i tekst."
+          checked={settings.highContrast}
+          onChange={value => handleSettingChange('highContrast', value)}
+        />
+      </section>
 
-        <div className="appearance-settings__accessibility-options">
-          <div className="appearance-settings__option">
-            <div className="appearance-settings__option-info">
-              <span id="appearance-settings-1" className="appearance-settings__option-title">
-                Tryb kompaktowy
-              </span>
-              <span className="appearance-settings__option-description">
-                Zmniejsza odstępy i rozmiary elementów
-              </span>
-            </div>
-            <label className="appearance-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="appearance-settings-1"
-                checked={settings.compactMode}
-                onChange={e =>
-                  handleSettingChange('compactMode', e.target.checked)
-                }
-              />
-              <span className="appearance-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="appearance-settings__option">
-            <div className="appearance-settings__option-info">
-              <span id="appearance-settings-2" className="appearance-settings__option-title">
-                Ograniczone animacje
-              </span>
-              <span className="appearance-settings__option-description">
-                Redukuje ruchy i animacje w interfejsie
-              </span>
-            </div>
-            <label className="appearance-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="appearance-settings-2"
-                checked={settings.reducedMotion}
-                onChange={e =>
-                  handleSettingChange('reducedMotion', e.target.checked)
-                }
-              />
-              <span className="appearance-settings__slider"></span>
-            </label>
-          </div>
-
-          <div className="appearance-settings__option">
-            <div className="appearance-settings__option-info">
-              <span id="appearance-settings-3" className="appearance-settings__option-title">
-                Wysoki kontrast
-              </span>
-              <span className="appearance-settings__option-description">
-                Zwiększa kontrast dla lepszej czytelności
-              </span>
-            </div>
-            <label className="appearance-settings__toggle">
-              <input
-                type="checkbox"
-                aria-labelledby="appearance-settings-3"
-                checked={settings.highContrast}
-                onChange={e =>
-                  handleSettingChange('highContrast', e.target.checked)
-                }
-              />
-              <span className="appearance-settings__slider"></span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      {/* Preview */}
-      {(() => {
-        // Lokalne accentColors tylko dla podglądu
-        const accentColors = [
-          { id: 'blue', value: '#5b7fd4' },
-          { id: 'purple', value: '#8b7ab8' },
-          { id: 'green', value: '#5ba083' },
-          { id: 'orange', value: '#d4945b' },
-          { id: 'red', value: '#d4695b' },
-          { id: 'teal', value: '#5ba8a0' },
-          { id: 'slate', value: '#6b7a8f' },
-        ];
-
-        return (
-      <div className="appearance-settings__section">
-        <div className="appearance-settings__section-header">
-          <div className="appearance-settings__section-icon">
-            <Palette size={20} />
-          </div>
-          <div>
-            <h3>Podgląd</h3>
-            <p>Zobacz jak będzie wyglądać interfejs z wybranymi ustawieniami</p>
-          </div>
-        </div>
-
-        <div className="appearance-settings__preview">
-          <div className="appearance-settings__preview-window">
-            <div className="appearance-settings__preview-header">
-              <div className="appearance-settings__preview-buttons">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-              <span>PartyPass - Podgląd</span>
-            </div>
-            <div className="appearance-settings__preview-content">
-              <div className="appearance-settings__preview-sidebar">
-                <div className="appearance-settings__preview-nav">
-                  <div className="appearance-settings__preview-nav-item active">
-                    Dashboard
-                  </div>
-                  <div className="appearance-settings__preview-nav-item">
-                    Wydarzenia
-                  </div>
-                  <div className="appearance-settings__preview-nav-item">
-                    Goście
-                  </div>
-                </div>
-              </div>
-              <div className="appearance-settings__preview-main">
-                <div className="appearance-settings__preview-card">
-                  <div className="appearance-settings__preview-title">
-                    Urodziny Ani
-                  </div>
-                  <div className="appearance-settings__preview-subtitle">
-                    15 maja 2024, 19:00
-                  </div>
-                  <div
-                    className="appearance-settings__preview-button"
-                    style={{
-                      backgroundColor: accentColors.find(
-                        c => c.id === settings.accentColor
-                      )?.value,
-                    }}
-                  >
-                    Zobacz szczegóły
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      );
-      })()}
-
-      {/* Save Button */}
-      <div className="appearance-settings__actions">
-        <div className="appearance-settings__save-status">
-          {saveStatus === 'saved' && (
-            <Toast type="success" message="Zapisano ustawienia wyglądu." onClose={() => setSaveStatus('idle')} />
-          )}
-          {saveStatus === 'error' && (
-            <Feedback type="error">{saveError || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}</Feedback>
-          )}
-        </div>
-
-        <button
-          className="appearance-settings__save-btn"
-          onClick={handleSave}
-          disabled={isLoading || !user?.id}
-          type="button"
+      <section className="settings-card appearance-settings__preview">
+        <SectionHeading icon={CalendarDays} title="Podgląd wydarzenia" />
+        <div
+          className="appearance-settings__event"
+          data-compact={settings.compactMode}
+          data-contrast={settings.highContrast}
         >
-          {isLoading ? (
-            <div className="appearance-settings__spinner"></div>
-          ) : (
-            <>
-              <Palette size={16} />
-              Zapisz ustawienia
-            </>
-          )}
-        </button>
-      </div>
-        </>
-      )}
-    </div>
+          <div>
+            <strong>Urodziny Ani</strong>
+            <span>
+              {dateExample} ·{' '}
+              {settings.timeFormat === '24h' ? '19:00' : '7:00 PM'}
+            </span>
+          </div>
+        </div>
+      </section>
+      <SettingsActions
+        status={saveStatus}
+        error={saveError}
+        success="Zapisano ustawienia wyglądu."
+        dismiss={() => setSaveStatus('idle')}
+        disabled={!user?.id}
+      />
+    </form>
   );
 };
-
 export default AppearanceSettings;

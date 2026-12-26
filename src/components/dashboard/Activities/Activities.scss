@@ -10,13 +10,8 @@
   --pad: clamp(18px, 1.75vw, 32px);
   container: journal / inline-size;
   font-variant-numeric: tabular-nums;
-  .page-header {
-    margin-bottom: var(--gap);
-    align-items:center;
-  }
-  .page-header__title-row {margin-bottom:6px;}
   &__status {
-    display:inline-flex; align-items:center; gap:9px; font-size:13px;
+    display:flex; align-items:center; gap:9px;
     &::before {
       content:''; margin-left:3px; width:7px; height:7px; border-radius:50%;
       background:var(--muted);
@@ -261,25 +256,15 @@
   }
 
   @container journal (max-width:640px) {
-    .page-header {flex-direction:row;align-items:flex-start;gap:6px; margin-bottom:16px;}
-    .page-header__actions {width:auto;}
-    .page-header__title {font-size:26px;}
-    &__status {font-size:12px;}
     button.activities__inbox-button {
-      width:44px;height:44px;padding:0;position:relative;
-      span {display:none;}
-      b {position:absolute;top:-6px;right:-6px;background:#7351db;color:#fff;}
+      width:100%;
     }
     &__notices .activities__mark {margin:0 auto;}
   }
   @container journal (max-width:370px) {
-    .page-header__icon,.activities__toggle span {display:none;}
-    .page-header__title {font-size:22px;}
+    .activities__toggle span {display:none;}
   }
   @container journal (max-width:285px) {
-    .page-header {flex-wrap:wrap;}
-    .page-header__title {font-size:19px;}
-    .page-header__main {flex-basis:100%;}
     &__summary section {padding:10px;}
     &__month {flex-wrap:wrap;}
     &__grid {gap:2px;}

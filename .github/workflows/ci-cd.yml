@@ -1,4 +1,4 @@
-name: CI/CD Pipeline
+name: CI and manual release builds
 
 on:
   push:
@@ -142,7 +142,7 @@ jobs:
         path: .lighthouseci/
         retention-days: 14
 
-  deploy-staging:
+  prepare-staging:
     environment: staging
     env:
       REACT_APP_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
@@ -150,6 +150,14 @@ jobs:
       REACT_APP_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
       REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
       REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+      VITE_PAYMENTS_ENABLED: ${{ vars.VITE_PAYMENTS_ENABLED }}
+      REACT_APP_TURNSTILE_SITE_KEY: ${{ vars.REACT_APP_TURNSTILE_SITE_KEY }}
+      REACT_APP_GA_TRACKING_ID: ${{ vars.REACT_APP_GA_TRACKING_ID }}
+      REACT_APP_EMAILJS_SERVICE_ID: ${{ vars.REACT_APP_EMAILJS_SERVICE_ID }}
+      REACT_APP_EMAILJS_PUBLIC_KEY: ${{ vars.REACT_APP_EMAILJS_PUBLIC_KEY }}
+      REACT_APP_EMAILJS_CONTACT_TEMPLATE_ID: ${{ vars.REACT_APP_EMAILJS_CONTACT_TEMPLATE_ID }}
+      REACT_APP_EMAILJS_TEMPLATE_ID: ${{ vars.REACT_APP_EMAILJS_TEMPLATE_ID }}
+      REACT_APP_EMAILJS_RSVP_TEMPLATE_ID: ${{ vars.REACT_APP_EMAILJS_RSVP_TEMPLATE_ID }}
     runs-on: ubuntu-latest
     needs: [test, functions, e2e]
     if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
@@ -173,14 +181,20 @@ jobs:
       env:
         REACT_APP_ENV: staging
 
-    - name: Deploy to staging
+    - name: Record revision for manual hosting release
       if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: |
-        echo "🚀 Deploying to staging environment"
-        # Add your staging deployment commands here
-        # For example: Firebase hosting, Vercel, Netlify, etc.
+        printf '{"revision":"%s"}\n' "$GITHUB_SHA" > dist/version.json
+        echo "Prepared staging build $GITHUB_SHA. Publication is manual." >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
+      with:
+        name: hosting-staging-${{ github.sha }}
+        path: dist/
+        if-no-files-found: error
+        retention-days: 7
 
-  deploy-production:
+  prepare-production:
     environment: production
     env:
       REACT_APP_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
@@ -188,6 +202,14 @@ jobs:
       REACT_APP_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
       REACT_APP_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
       REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+      VITE_PAYMENTS_ENABLED: ${{ vars.VITE_PAYMENTS_ENABLED }}
+      REACT_APP_TURNSTILE_SITE_KEY: ${{ vars.REACT_APP_TURNSTILE_SITE_KEY }}
+      REACT_APP_GA_TRACKING_ID: ${{ vars.REACT_APP_GA_TRACKING_ID }}
+      REACT_APP_EMAILJS_SERVICE_ID: ${{ vars.REACT_APP_EMAILJS_SERVICE_ID }}
+      REACT_APP_EMAILJS_PUBLIC_KEY: ${{ vars.REACT_APP_EMAILJS_PUBLIC_KEY }}
+      REACT_APP_EMAILJS_CONTACT_TEMPLATE_ID: ${{ vars.REACT_APP_EMAILJS_CONTACT_TEMPLATE_ID }}
+      REACT_APP_EMAILJS_TEMPLATE_ID: ${{ vars.REACT_APP_EMAILJS_TEMPLATE_ID }}
+      REACT_APP_EMAILJS_RSVP_TEMPLATE_ID: ${{ vars.REACT_APP_EMAILJS_RSVP_TEMPLATE_ID }}
     runs-on: ubuntu-latest
     needs: [test, functions, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -211,9 +233,15 @@ jobs:
       env:
         REACT_APP_ENV: production
 
-    - name: Deploy to production
+    - name: Record revision for manual hosting release
       if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: |
-        echo "🚀 Deploying to production environment"
-        # Add your production deployment commands here
-        # For example: Firebase hosting, Vercel, Netlify, etc.
+        printf '{"revision":"%s"}\n' "$GITHUB_SHA" > dist/version.json
+        echo "Prepared production build $GITHUB_SHA. Publication is manual." >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
+      with:
+        name: hosting-production-${{ github.sha }}
+        path: dist/
+        if-no-files-found: error
+        retention-days: 7

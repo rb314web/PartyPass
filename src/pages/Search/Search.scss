@@ -1,7 +1,7 @@
 .search-page {
   display: flex;
   flex-direction: column;
-  gap: clamp(24px, 3vw, 40px);
+  gap: var(--dashboard-section-gap);
   min-height: 100vh;
   background: var(--bg-secondary);
   color: var(--text-primary);

@@ -14,19 +14,6 @@
   &__back {
     margin: 0 0 14px;
   }
-  .page-header__title {
-    font-size: clamp(28px, 3.2cqi, 46px);
-    letter-spacing: -0.045em;
-  }
-  .page-header__icon {
-    background: #886bff1a;
-    color: var(--edit-accent);
-    border: none;
-    flex: none;
-  }
-  .page-header__subtitle {
-    font-size: 15px;
-  }
   &__layout {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

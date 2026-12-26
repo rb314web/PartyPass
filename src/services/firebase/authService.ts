@@ -391,19 +391,40 @@ export class AuthService {
 
   // Auth state listener
   static onAuthStateChanged(callback: (user: User | null) => void): () => void {
-    return onAuthStateChanged(auth, async firebaseUser => {
-      if (firebaseUser) {
-        try {
-          const user = await this.getCurrentUser();
-          callback(user);
-        } catch (error) {
-          console.error('Error getting user data:', error);
-          callback(null);
-        }
-      } else {
+    let revision = 0;
+    let stopProfile: (() => void) | undefined;
+    const stopAuth = onAuthStateChanged(auth, async firebaseUser => {
+      const current = ++revision;
+      stopProfile?.();
+      stopProfile = undefined;
+      if (!firebaseUser) {
         callback(null);
+        return;
+      }
+      const uid = firebaseUser.uid;
+      const fail = (error: unknown) => {
+        if (revision !== current) return;
+        console.error('Error getting user data:', error);
+        callback(null);
+      };
+      try {
+        const { db, doc, onSnapshot } = await loadFirestore();
+        if (revision !== current) return;
+        stopProfile = onSnapshot(doc(db, COLLECTIONS.USERS, uid), { includeMetadataChanges: true }, snapshot => {
+          if (revision !== current || snapshot.metadata.hasPendingWrites) return;
+          const data = snapshot.data() as Omit<AppUser, 'uid'> | undefined;
+          if (!data && snapshot.metadata.fromCache) return;
+          callback(data ? this.convertFirebaseUserToUser(uid, data) : null);
+        }, fail);
+      } catch (error) {
+        fail(error);
       }
     });
+    return () => {
+      revision++;
+      stopProfile?.();
+      stopAuth();
+    };
   }
 
   // Convert Firebase user to app user

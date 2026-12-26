@@ -1,7 +1,7 @@
 // components/dashboard/Events/EventsList/EventsList.tsx
+import { useDateFormats } from '../../../../hooks/useAppearance';
 import React, { useState, useRef, useEffect } from 'react';
-import { format, isToday, isTomorrow, isPast } from 'date-fns';
-import { pl } from 'date-fns/locale';
+import { isToday, isTomorrow, isPast } from 'date-fns';
 import {
   MapPin,
   Users,
@@ -34,6 +34,7 @@ const EventsList: React.FC<EventsListProps> = ({
   getStatusColor,
   getStatusLabel,
 }) => {
+  const display = useDateFormats();
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
   const menuTriggerRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
@@ -74,7 +75,7 @@ const EventsList: React.FC<EventsListProps> = ({
     );
 
     if (diffDays <= 7) return `Za ${diffDays} dni`;
-    return format(date, 'd MMMM yyyy', { locale: pl });
+    return display.date(date);
   };
 
   const getGuestStats = (event: Event) => {
@@ -177,10 +178,10 @@ const EventsList: React.FC<EventsListProps> = ({
                   </div>
                   <div className="events-list__date-time">
                     <Clock size={14} />
-                    {format(event.date, 'HH:mm')}
+                    {display.time(event.date)}
                   </div>
                   <div className="events-list__date-full">
-                    {format(event.date, 'dd.MM.yyyy', { locale: pl })}
+                    {display.date(event.date)}
                   </div>
                 </div>
               </div>

@@ -5,27 +5,6 @@
   padding: var(--dashboard-page-padding);
   color: var(--text-primary);
   container: contact-import / inline-size;
-  .page-header {
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-bottom: 24px;
-  }
-  .page-header__title {
-    font-size: clamp(27px, 3vw, 40px);
-    letter-spacing: -0.04em;
-  }
-  .page-header__subtitle {
-    font-size: 14px;
-  }
-  .page-header__icon {
-    background: var(--tint);
-    color: var(--accent);
-    border: 0;
-  }
-  .page-header__actions {
-    width: auto;
-  }
   &__card,
   &__results {
     border: 1px solid var(--line);
@@ -47,7 +26,8 @@
     font-size: 14px;
     margin: 20px 0 8px;
   }
-  p {
+  &__card p,
+  &__results p {
     margin: 0;
     font-size: 14px;
     line-height: 1.55;
@@ -188,9 +168,6 @@
     }
   }
   @container contact-import (width < 660px) {
-    .page-header {
-      align-items: flex-start;
-    }
     &__card {
       grid-template-columns: minmax(0, 1fr);
       gap: 24px;

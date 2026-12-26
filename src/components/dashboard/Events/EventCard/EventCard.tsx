@@ -1,4 +1,5 @@
 // components/dashboard/Events/EventCard/EventCard.tsx
+import { useDateFormats } from '../../../../hooks/useAppearance';
 import React, { useState, useEffect, useRef, memo } from 'react';
 import { format, isToday, isTomorrow, isPast } from 'date-fns';
 import { pl } from 'date-fns/locale';
@@ -37,6 +38,7 @@ const EventCard: React.FC<EventCardProps> = ({
   getStatusColor,
   getStatusLabel,
 }) => {
+  const display = useDateFormats();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -62,7 +64,7 @@ const EventCard: React.FC<EventCardProps> = ({
     );
 
     if (diffDays <= 7) return `Za ${diffDays} dni`;
-    return format(date, 'd MMMM', { locale: pl });
+    return display.date(date);
   };
 
   const getGuestStats = () => {
@@ -112,12 +114,12 @@ const EventCard: React.FC<EventCardProps> = ({
     0
   );
   const dateLabel = getDateLabel(event.date);
-  const formattedDate = format(event.date, 'd MMMM yyyy', { locale: pl });
-  const formattedTime = format(event.date, 'HH:mm');
+  const formattedDate = display.date(event.date);
+  const formattedTime = display.time(event.date);
   const dateDay = format(event.date, 'd', { locale: pl });
   const dateMonth = format(event.date, 'LLL', { locale: pl }).toUpperCase();
   const rsvpDeadlineLabel = event.rsvpDeadline
-    ? `RSVP do ${format(new Date(event.rsvpDeadline), 'd MMM yyyy, HH:mm', { locale: pl })}`
+    ? `RSVP do ${[display.date(new Date(event.rsvpDeadline)), display.time(new Date(event.rsvpDeadline))].join(', ')}`
     : 'RSVP do dnia wydarzenia';
   
   // Skrócona lokalizacja - tylko pierwsze 2-3 elementy
@@ -316,7 +318,7 @@ const EventCard: React.FC<EventCardProps> = ({
 
       <footer className="event-card__footer">
         <span className="event-card__created">
-          Utworzono {format(event.createdAt, 'd MMM', { locale: pl })}
+          Utworzono {display.date(event.createdAt)}
         </span>
 
         {event.status === 'active' && !isPast(event.date) && (

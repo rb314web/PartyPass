@@ -223,26 +223,16 @@ async function getOrganizerEmail(userId: string): Promise<{
 
 async function shouldNotifyOrganizerByEmail(userId: string): Promise<boolean> {
   const settingsSnap = await db.collection('userSettings').doc(userId).get();
-  if (!settingsSnap.exists) return true;
+  return organizerEmailEnabled(settingsSnap.data()?.notifications?.email);
+}
 
-  const notifications = settingsSnap.data()?.notifications as
-    | {
-        email?: {
-          enabled?: boolean;
-          rsvpUpdates?: boolean;
-          guestResponses?: boolean;
-        };
-      }
-    | undefined;
-
-  const email = notifications?.email;
-  if (!email || email.enabled === false) return false;
-
-  if (email.guestResponses === false || email.rsvpUpdates === false) {
-    return false;
-  }
-
-  return true;
+export function organizerEmailEnabled(email?: {
+  enabled?: boolean;
+  rsvpUpdates?: boolean;
+  guestResponses?: boolean;
+}) {
+  return email?.enabled !== false && email?.guestResponses !== false &&
+    email?.rsvpUpdates !== false;
 }
 
 async function resolveGuestIdentity(

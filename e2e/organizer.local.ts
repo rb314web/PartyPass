@@ -59,6 +59,7 @@ test('Autopay lokalnie: odmowa, powrót przed ITN, zgodność kwoty i ponowne po
   );
   async function buyPro() {
     await page.goto('/dashboard/plan');
+    await page.getByRole('tab', { name: 'Porównaj plany' }).click();
     const form = page.waitForRequest(gateway);
     await page
       .locator('.plan-settings__plan-card')

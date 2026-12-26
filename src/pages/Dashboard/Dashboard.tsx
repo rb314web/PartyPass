@@ -7,6 +7,7 @@ import PageTransition from '../../components/common/PageTransition/PageTransitio
 import ErrorBoundary from '../../components/common/ErrorBoundary/ErrorBoundary';
 import DashboardRouteFallback from '../../components/dashboard/DashboardRouteFallback/DashboardRouteFallback';
 import usePageAnalytics from '../../hooks/usePageAnalytics';
+import { DashboardAppearance } from '../../hooks/useAppearance';
 import './Dashboard.scss';
 
 const DashboardHome = lazy(
@@ -45,6 +46,7 @@ const Dashboard: React.FC = () => {
   };
 
   return (
+    <DashboardAppearance>
     <div className="dashboard">
       <Sidebar
         isMobileOpen={isMobileOpen}
@@ -88,6 +90,7 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
     </div>
+    </DashboardAppearance>
   );
 };
 

@@ -110,3 +110,14 @@ test('owner only, individual links, partial failure and duplicate suppression', 
     code: 'failed-precondition',
   });
 });
+
+test('SMS availability reflects separate activation without sending a message', async () => {
+  const { smsAvailability } = require('./lib/sms');
+  process.env.SMS_CONFIG = JSON.stringify({
+    sid: 'AC' + 'a'.repeat(32), token: 'demo', from: 'PartyPass',
+    users: ['enabled'], origin: 'https://example.org',
+  });
+  const check = uid => smsAvailability.run({}, { auth: { uid } });
+  assert.deepEqual(await check('enabled'), { enabled: true });
+  assert.deepEqual(await check('other'), { enabled: false });
+});

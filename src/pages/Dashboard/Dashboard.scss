@@ -39,6 +39,7 @@
 
   &__content {
     --dashboard-page-padding: clamp(16px, 2vw, 32px);
+    --dashboard-section-gap: clamp(20px, 2vw, 32px);
     flex: 1;
     padding: 0;
     overflow-y: auto;
@@ -68,5 +69,44 @@
       margin-left: 0;
       min-height: calc(100vh - 70px);
     }
+  }
+}
+
+html.pp-compact .dashboard__content {
+  --dashboard-page-padding: 12px;
+  --dashboard-section-gap: 12px;
+  .settings {
+    --settings-gap: 12px;
+    --settings-pad: 14px;
+  }
+  .events.events-gallery {
+    .events__grid { gap: 12px; }
+    .event-card { --inset: 14px; gap: 10px; }
+  }
+}
+
+html.pp-contrast {
+  --dashboard-muted: var(--dashboard-ink);
+  --dashboard-line: #55607a;
+  --dashboard-line-strong: #35425e;
+  --text-secondary: var(--text-primary);
+  --border-primary: var(--dashboard-line);
+  &.dark {
+    --dashboard-line: #a7b3d2;
+    --dashboard-line-strong: #dce5fc;
+  }
+  .events.events-gallery { --line: var(--dashboard-line); }
+}
+
+html.pp-reduce-motion {
+  &, *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  &::view-transition-old(root), &::view-transition-new(root) {
+    animation: none !important;
   }
 }

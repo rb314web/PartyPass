@@ -1,9 +1,23 @@
-import Toast, { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/ProfileSettings/ProfileSettings.tsx
-import React, { useEffect, useState } from 'react';
-import { Save, User } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Building2,
+  ChevronRight,
+  Crown,
+  Globe2,
+  Link2,
+  LockKeyhole,
+  Mail,
+  Phone,
+  UserRound,
+} from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
-import PageHeader from '../../../common/PageHeader/PageHeader';
+import {
+  SectionHeading,
+  SettingsActions,
+  type SaveStatus,
+} from '../SettingsControls';
 import './ProfileSettings.scss';
 
 type ProfileFormData = {
@@ -18,49 +32,32 @@ type ProfileFormData = {
   language: 'pl' | 'en' | 'de' | 'fr';
 };
 
-const emptyForm = (): ProfileFormData => ({
-  firstName: '',
-  lastName: '',
-  email: '',
-  phone: '',
-  company: '',
-  website: '',
-  bio: '',
-  timezone: 'Europe/Warsaw',
-  language: 'pl',
-});
-
 const ProfileSettings: React.FC = () => {
   const { user, updateProfile } = useAuth();
-  const [formData, setFormData] = useState<ProfileFormData>(emptyForm);
-  const [isLoading, setIsLoading] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<
-    'idle' | 'saving' | 'saved' | 'error'
-  >('idle');
+  const [draft, setDraft] = useState<ProfileFormData | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveError, setSaveError] = useState('');
-  useEffect(() => {
-    if (!user) return;
-
-    setFormData({
-      firstName: user.firstName || '',
-      lastName: user.lastName || '',
-      email: user.email || '',
-      phone: user.phoneNumber || '',
-      company: user.company || '',
-      website: user.website || '',
-      bio: user.bio || '',
-      timezone: user.timezone || 'Europe/Warsaw',
-      language: (user.language as ProfileFormData['language']) || 'pl',
-    });
-  }, [user]);
+  const original: ProfileFormData = {
+    firstName: user?.firstName || '',
+    lastName: user?.lastName || '',
+    email: user?.email || '',
+    phone: user?.phoneNumber || '',
+    company: user?.company || '',
+    website: user?.website || '',
+    bio: user?.bio || '',
+    timezone: user?.timezone || 'Europe/Warsaw',
+    language: (user?.language as ProfileFormData['language']) || 'pl',
+  };
+  const formData = draft ?? original;
 
   const handleInputChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >
   ) => {
+    if (saveStatus === 'saving') return;
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setDraft({ ...formData, [name]: value });
     if (saveStatus === 'saved' || saveStatus === 'error') {
       setSaveStatus('idle');
       setSaveError('');
@@ -71,7 +68,6 @@ const ProfileSettings: React.FC = () => {
     e.preventDefault();
     if (!user) return;
 
-    setIsLoading(true);
     setSaveStatus('saving');
     setSaveError('');
 
@@ -86,6 +82,7 @@ const ProfileSettings: React.FC = () => {
         timezone: formData.timezone,
         language: formData.language,
       });
+      setDraft(null);
       setSaveStatus('saved');
     } catch (err: unknown) {
       const message =
@@ -94,118 +91,151 @@ const ProfileSettings: React.FC = () => {
           : 'Nie udało się zapisać profilu. Spróbuj ponownie.';
       setSaveError(message);
       setSaveStatus('error');
-    } finally {
-      setIsLoading(false);
     }
   };
 
+  const name = [formData.firstName, formData.lastName]
+    .map(part => part.trim())
+    .join(' ')
+    .trim();
+  const initials = [formData.firstName, formData.lastName]
+    .map(part => part.trim().charAt(0))
+    .join('')
+    .toLocaleUpperCase();
+  const plan = { starter: 'Starter', pro: 'Pro', enterprise: 'Enterprise' }[
+    user?.planType || 'starter'
+  ];
+  const dirty = (Object.keys(formData) as (keyof ProfileFormData)[]).some(
+    key => formData[key] !== original[key]
+  );
+
   return (
-    <div className="profile-settings">
-      <PageHeader
-        title="Informacje osobiste"
-        subtitle="Zaktualizuj swoje dane osobowe i informacje kontaktowe"
-        icon={User}
-        className="profile-settings__page-header"
-      />
+    <form className="profile-settings" onSubmit={handleSubmit}>
+      <section
+        className="settings-card settings-summary profile-settings__identity"
+        aria-label="Podgląd profilu"
+      >
+        <div className="settings-summary__avatar" aria-hidden="true">
+          {user?.avatar ? (
+            <img src={user.avatar} alt="" />
+          ) : (
+            initials || <UserRound size={30} />
+          )}
+        </div>
+        <h2>{name || user?.displayName || 'Twój profil'}</h2>
+        <p>{formData.email}</p>
+        <Link to="/dashboard/plan" className="settings-summary__action">
+          <Crown size={18} aria-hidden="true" />
+          Plan {plan}
+          <ChevronRight size={17} aria-hidden="true" />
+        </Link>
+      </section>
 
-      <form onSubmit={handleSubmit} className="profile-settings__form">
-        <div className="profile-settings__section">
-          <h3>Dane osobowe</h3>
-          <div className="profile-settings__grid">
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="firstName">
-                Imię *
-              </label>
-              <input
-                id="firstName"
-                type="text"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleInputChange}
-                className="pp-input"
-                required
-              />
-            </div>
+      <section className="settings-card profile-settings__personal">
+        <SectionHeading icon={UserRound} title="Dane osobowe" />
+        <div className="settings-fields">
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="firstName">
+              Imię *
+            </label>
+            <input
+              id="firstName"
+              type="text"
+              name="firstName"
+              autoComplete="given-name"
+              value={formData.firstName}
+              onChange={handleInputChange}
+              className="pp-input"
+              required
+            />
+          </div>
 
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="lastName">
-                Nazwisko *
-              </label>
-              <input
-                id="lastName"
-                type="text"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleInputChange}
-                className="pp-input"
-                required
-              />
-            </div>
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="lastName">
+              Nazwisko *
+            </label>
+            <input
+              id="lastName"
+              type="text"
+              name="lastName"
+              autoComplete="family-name"
+              value={formData.lastName}
+              onChange={handleInputChange}
+              className="pp-input"
+              required
+            />
+          </div>
 
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="email">
-                Email
-              </label>
+          <div className="pp-field">
+            <label className="pp-label" htmlFor="email">
+              Adres e-mail
+            </label>
+            <div
+              className="pp-input-wrap"
+              title="Adres e-mail przypisany do konta"
+            >
+              <Mail size={17} className="pp-input-icon" aria-hidden="true" />
               <input
                 id="email"
                 type="email"
                 name="email"
                 value={formData.email}
                 readOnly
-                className="pp-input"
+                className="pp-input pp-input--icon-left pp-input--icon-right"
               />
-              <span className="profile-settings__hint">
-                Adres e-mail przypisany do konta.
-              </span>
-            </div>
-
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="phone">
-                Telefon
-              </label>
-              <input
-                id="phone"
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleInputChange}
-                className="pp-input"
-                placeholder="+48 123 456 789"
-              />
-            </div>
-
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="company">
-                Firma
-              </label>
-              <input
-                id="company"
-                type="text"
-                name="company"
-                value={formData.company}
-                onChange={handleInputChange}
-                className="pp-input"
-                placeholder="Nazwa firmy"
-              />
-            </div>
-
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="website">
-                Strona WWW
-              </label>
-              <input
-                id="website"
-                type="url"
-                name="website"
-                value={formData.website}
-                onChange={handleInputChange}
-                className="pp-input"
-                placeholder="https://example.com"
+              <LockKeyhole
+                size={15}
+                className="pp-input-icon pp-input-icon--right"
+                aria-hidden="true"
               />
             </div>
           </div>
-
-          <div className="pp-field">
+          {(
+            [
+              {
+                name: 'phone',
+                label: 'Telefon',
+                type: 'tel',
+                autoComplete: 'tel',
+                icon: Phone,
+                placeholder: '+48 123 456 789',
+              },
+              {
+                name: 'company',
+                label: 'Firma',
+                type: 'text',
+                autoComplete: 'organization',
+                icon: Building2,
+                placeholder: 'Nazwa firmy',
+              },
+              {
+                name: 'website',
+                label: 'Strona internetowa',
+                type: 'url',
+                autoComplete: 'url',
+                icon: Link2,
+                placeholder: 'https://example.com',
+              },
+            ] as const
+          ).map(({ name, label, icon: Icon, ...input }) => (
+            <div key={name} className="pp-field">
+              <label className="pp-label" htmlFor={name}>
+                {label}
+              </label>
+              <div className="pp-input-wrap">
+                <Icon size={17} className="pp-input-icon" aria-hidden="true" />
+                <input
+                  id={name}
+                  name={name}
+                  {...input}
+                  value={formData[name]}
+                  onChange={handleInputChange}
+                  className="pp-input pp-input--icon-left"
+                />
+              </div>
+            </div>
+          ))}
+          <div className="pp-field profile-settings__bio">
             <label className="pp-label" htmlFor="bio">
               O mnie
             </label>
@@ -215,83 +245,72 @@ const ProfileSettings: React.FC = () => {
               value={formData.bio}
               onChange={handleInputChange}
               className="pp-textarea"
-              rows={4}
-              placeholder="Opowiedz coś o sobie..."
+              rows={3}
+              placeholder="Napisz kilka słów o sobie…"
             />
           </div>
         </div>
+      </section>
 
-        <div className="profile-settings__section">
-          <h3>Preferencje</h3>
-          <div className="profile-settings__grid">
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="timezone">
-                Strefa czasowa
-              </label>
-              <select
-                id="timezone"
-                name="timezone"
-                value={formData.timezone}
-                onChange={handleInputChange}
-                className="pp-select"
-              >
-                <option value="Europe/Warsaw">Europa/Warszawa (GMT+1)</option>
-                <option value="Europe/London">Europa/Londyn (GMT+0)</option>
-                <option value="America/New_York">
-                  Ameryka/Nowy Jork (GMT-5)
-                </option>
-                <option value="Asia/Tokyo">Azja/Tokio (GMT+9)</option>
-              </select>
-            </div>
-
-            <div className="pp-field">
-              <label className="pp-label" htmlFor="language">
-                Język
-              </label>
-              <select
-                id="language"
-                name="language"
-                value={formData.language}
-                onChange={handleInputChange}
-                className="pp-select"
-              >
-                <option value="pl">Polski</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="fr">Français</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="profile-settings__actions">
-          <div className="profile-settings__save-status">
-            {saveStatus === 'saved' && (
-            <Toast type="success" message="Zapisano profil." onClose={() => setSaveStatus('idle')} />
-          )}
-          {saveStatus === 'error' && (
-            <Feedback type="error">{saveError || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}</Feedback>
-          )}
-          </div>
-
-          <button
-            type="submit"
-            className="pp-btn pp-btn--primary profile-settings__save-btn"
-            disabled={isLoading}
+      <section className="settings-card profile-settings__preferences">
+        <SectionHeading icon={Globe2} title="Preferencje" />
+        <div className="pp-field">
+          <label className="pp-label" htmlFor="timezone">
+            Strefa czasowa
+          </label>
+          <select
+            id="timezone"
+            name="timezone"
+            value={formData.timezone}
+            onChange={handleInputChange}
+            className="pp-select"
           >
-            {isLoading ? (
-              <div className="profile-settings__spinner"></div>
-            ) : (
-              <>
-                <Save size={16} />
-                Zapisz zmiany
-              </>
-            )}
-          </button>
+            <option value="Europe/Warsaw">Europa / Warszawa</option>
+            <option value="Europe/London">Europa / Londyn</option>
+            <option value="America/New_York">Ameryka / Nowy Jork</option>
+            <option value="Asia/Tokyo">Azja / Tokio</option>
+          </select>
         </div>
-      </form>
 
-    </div>
+        <div className="pp-field">
+          <label className="pp-label" htmlFor="language">
+            Język profilu
+          </label>
+          <select
+            id="language"
+            name="language"
+            value={formData.language}
+            onChange={handleInputChange}
+            className="pp-select"
+          >
+            <option value="pl">Polski</option>
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+          </select>
+        </div>
+      </section>
+      <SettingsActions
+        status={saveStatus}
+        error={saveError}
+        success="Zapisano profil."
+        dismiss={() => setSaveStatus('idle')}
+      >
+        {dirty && (
+          <button
+            type="button"
+            className="pp-btn pp-btn--outline"
+            disabled={saveStatus === 'saving'}
+            onClick={() => {
+              setDraft(null);
+              setSaveStatus('idle');
+            }}
+          >
+            Cofnij zmiany
+          </button>
+        )}
+      </SettingsActions>
+    </form>
   );
 };
 

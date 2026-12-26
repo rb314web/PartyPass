@@ -6,51 +6,8 @@
   --accent: color-mix(in srgb, #846cff 58%, var(--text-primary));
   --tint: color-mix(in srgb, #846cff 9%, var(--bg-primary));
   color: var(--text-primary);
-
-  .page-header {
-    margin: 0 0 clamp(20px, 2vw, 30px);
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-  .page-header__main {
-    flex: 1 0 220px;
-  }
-  .page-header__title {
-    font-size: clamp(30px, 3.4vw, 46px);
-    letter-spacing: -0.05em;
-  }
-  .page-header__icon {
-    background: var(--tint);
-    color: var(--accent);
-    border: none;
-  }
-  .page-header__subtitle {
-    font-size: 14px;
-  }
-  .page-header__actions {
-    gap: 10px;
-  }
-  @media (max-width: 768px) {
-    .page-header {
-      align-items: stretch;
-    }
-    .page-header__main {
-      flex: auto;
-    }
-    .page-header__actions > * {
-      flex: 1 1 190px;
-    }
-    .plan-limit-popover__wrapper button {
-      width: 100%;
-    }
-  }
-
   min-height: 100vh;
-  .page-header__actions {
-    min-width: 0;
-    max-width: 100%;
-  }
+
   &__report {
     min-width: 0;
     font-variant-numeric: tabular-nums;
@@ -105,9 +62,6 @@
     }
     &__export-btn {
       flex: 1;
-    }
-    .page-header__actions {
-      width: 100%;
     }
   }
   &__chart-lazy {

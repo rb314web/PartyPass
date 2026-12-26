@@ -1,5 +1,6 @@
 // hooks/useTheme.tsx
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { prefersReducedMotion } from '../constants/languageMotion';
 import { safeStorage } from '../utils/safeStorage';
 
 export type Theme = 'light' | 'dark' | 'system';
@@ -32,11 +33,6 @@ const resolveIsDark = (currentTheme: Theme): boolean => {
   if (currentTheme === 'dark') return true;
   if (currentTheme === 'light') return false;
   return getSystemPreference();
-};
-
-const prefersReducedMotion = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 };
 
 export const useTheme = (): UseThemeReturn => {

@@ -1,4 +1,8 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { httpsCallable } from 'firebase/functions';
+import { getFirebaseFunctions } from '../../../../config/firebase';
+import { useAuth } from '../../../../hooks/useAuth';
 import {
   RefreshCw,
   Loader2,
@@ -69,6 +73,18 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
   phoneCount,
   onSend,
 }) => {
+  const { user } = useAuth();
+  const sms = useQuery({
+    queryKey: ['smsAvailability', user?.id],
+    enabled: !!user?.id,
+    retry: false,
+    queryFn: async () => {
+      const check = httpsCallable<void, { enabled: boolean }>(
+        await getFirebaseFunctions(), 'smsAvailability'
+      );
+      return (await check()).data.enabled;
+    },
+  });
   const summary =
     method === 'email'
       ? `${emailCount} z ${selectedCount} ma e-mail`
@@ -76,6 +92,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
         ? `${phoneCount} z ${selectedCount} ma telefon`
         : `${selectedCount} do wydruku`;
 
+  const smsUnavailable = method === 'sms' && !sms.data;
   const sendLabel =
     phase === 'sending'
       ? 'Wysyłanie…'
@@ -99,7 +116,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
             key={item.id}
             type="button"
             role="radio"
-            disabled={phase === 'sending'}
+            disabled={phase === 'sending' || (item.id === 'sms' && !sms.data)}
             aria-checked={method === item.id}
             className={`inv-modal__method${method === item.id ? ' is-active' : ''}`}
             onClick={() => onMethodChange(item.id)}
@@ -109,6 +126,14 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
           </button>
         ))}
       </div>
+
+      {!sms.data && (
+        <p role="status" className="inv-modal__hint">
+          {sms.isPending ? 'Sprawdzanie dostępności SMS…' : sms.isError ? (
+            <>Nie udało się sprawdzić dostępności SMS. <button type="button" onClick={() => void sms.refetch()}>Spróbuj ponownie</button></>
+          ) : 'Wysyłka SMS wymaga osobnej aktywacji na koncie.'}
+        </p>
+      )}
 
       {method === 'email' && (
         <p className="inv-modal__hint">
@@ -211,7 +236,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
               type="button"
               className="inv-modal__retry"
               onClick={onRetry}
-              disabled={phase === 'sending'}
+              disabled={phase === 'sending' || smsUnavailable}
             >
               <RefreshCw size={16} aria-hidden /> Ponów tylko nieudane (
               {retryCount})
@@ -230,7 +255,7 @@ const DeliveryPanel: React.FC<DeliveryPanelProps> = ({
           <button
             type="button"
             className={`inv-modal__submit inv-modal__submit--${phase === 'sending' ? 'sending' : 'idle'}`}
-            disabled={!canSend}
+            disabled={!canSend || smsUnavailable}
             onClick={onSend}
           >
             {phase === 'sending' && (

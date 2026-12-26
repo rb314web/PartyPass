@@ -142,6 +142,8 @@
       }
     }
 
+    &--review,
+    &--waiting,
     &--processing {
       background: var(--blue-600);
       color: white;

@@ -200,6 +200,10 @@ Zadania testowe używają identyfikatorów demo. Zadania staging i production po
 
 ## Deployment
 
+Zadania GitHub Actions `prepare-staging` i `prepare-production` przygotowują paczki hostingu po ustawieniu zmiennych środowiska w GitHub. Nie publikują ich automatycznie. Sprawdź zwłaszcza konfigurację Firebase, Turnstile, EmailJS, analityki i `VITE_PAYMENTS_ENABLED` w odpowiednim środowisku. Paczka `hosting-<środowisko>-<SHA>` jest dostępna przez 7 dni. Przy wydaniu tej paczki rozpakuj ją do pustego katalogu `dist` w kopii repozytorium z tej samej rewizji, pomiń ponowną kompilację i wybierz właściwy projekt Firebase. Po publikacji porównaj `/version.json` z SHA paczki. W rejestrze wydań zapisz środowisko, datę, SHA i wynik kontroli.
+
+Przed publikacją nowego panelu wdróż zaktualizowaną funkcję `processRSVPResponse` i nową `smsAvailability` na tym samym projekcie co `sendSmsInvitations`. Obie funkcje SMS korzystają z listy aktywowanych kont w `SMS_CONFIG`. Zakup Pro nie aktywuje SMS. Sprawdź działanie konta z aktywacją i bez niej oraz skrzynkę `support@partypass.pl` używaną dla płatności wymagających weryfikacji. Po rozliczeniu konfliktu uaktualnij status zamówienia i usuń oznaczenie `requiresReview`.
+
 Poniższe polecenia dotyczą wyłącznie hostingu. Zmiany backendu oraz reguł wprowadź zgodnie z [procedurą wdrożenia](WDROZENIE_NAPRAW.md).
 
 ```bash

@@ -4,7 +4,7 @@ import React, { Suspense, lazy } from 'react';
 import { differenceInCalendarDays } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MapPin, Calendar, ArrowRight, Users } from 'lucide-react';
+import { MapPin, Calendar, ArrowRight, Users, Home } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { Activity as ActivityType } from '../../../types';
 import EventArtwork from '../Events/shared/EventArtwork';
@@ -14,6 +14,7 @@ import DashboardAttention from './DashboardAttention';
 import EventReadinessPanel from './EventReadinessPanel';
 import FirstSteps from './FirstSteps';
 import QuickActions from '../QuickActions/QuickActions';
+import PageHeader from '../../common/PageHeader/PageHeader';
 import LoadingSpinner from '../../common/LoadingSpinner/LoadingSpinner';
 import { useDashboardViewMotion } from '../../../hooks/useDashboardViewMotion';
 import { useDashboardHomeData } from '../../../hooks/useDashboardHomeData';
@@ -166,26 +167,23 @@ const DashboardHome: React.FC = () => {
 
   return (
     <div className={viewClassName}>
+      <PageHeader
+        title={getGreeting(user?.firstName)}
+        subtitle={formatToday()}
+        icon={Home}
+        className="dashboard-home__header"
+        actions={
+          <nav aria-label={t('dashboardHome.quickActionsLabel')}>
+            <QuickActions />
+          </nav>
+        }
+      />
+
       <DashboardViewBody
         showLoader={showLoader}
         showContent={showContent}
         loader={<DashboardViewSkeleton variant="dashboard" />}
       >
-        <header className="dashboard-home__header">
-          <div className="dashboard-home__intro">
-            <p className="dashboard-home__eyebrow">
-              <Calendar size={16} aria-hidden />
-              {formatToday()}
-            </p>
-            <h1 className="dashboard-home__title">
-              {getGreeting(user?.firstName)}
-            </h1>
-          </div>
-          <nav aria-label={t('dashboardHome.quickActionsLabel')}>
-            <QuickActions />
-          </nav>
-        </header>
-
         {user && user.showOnboarding !== undefined && !isInitialLoading && (
           <FirstSteps
             key={user.id}

@@ -1,3 +1,4 @@
+import { queryKeys, queryClient } from '../../../config/queryClient';
 import DashboardRouteFallback from '../DashboardRouteFallback/DashboardRouteFallback';
 // components/dashboard/Events/Events.tsx
 import React, { useState, useMemo, useEffect, useCallback, Suspense, lazy } from 'react';
@@ -516,6 +517,7 @@ const Events: React.FC = () => {
     };
     try {
       return EventService.subscribeToUserEvents(user.id, (items, type, id) => {
+        queryClient.setQueryData(queryKeys.dashboardEvents(user.id), items);
         setEvents(items);
         setLoadFailed(false);
         if (initial) {

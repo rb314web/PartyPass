@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../constants/languageMotion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DASHBOARD_CONTENT_REVEAL_MS,
@@ -81,7 +82,7 @@ export function useDashboardViewMotion(
     if (isLoading === showLoader) return;
     if (
       !isLoading &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      prefersReducedMotion()
     ) {
       setShowLoader(false);
       return;

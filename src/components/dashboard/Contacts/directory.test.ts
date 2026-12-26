@@ -4,24 +4,16 @@ import { EventService } from '../../../services/firebase/eventService';
 import { EventGuestService } from '../../../services/firebase/eventGuestService';
 
 vi.mock('../../../services/firebase/eventService', () => ({
-  EventService: { getUserEvents: vi.fn() },
+  EventService: { getDashboardEvents: vi.fn() },
 }));
 vi.mock('../../../services/firebase/eventGuestService', () => ({
   EventGuestService: { getDirectoryLinks: vi.fn() },
 }));
 
-it('loads every event page and orders each contact history by date', async () => {
-  const getEvents = vi.mocked(EventService.getUserEvents);
+it('uses all dashboard events and orders each contact history by date', async () => {
+  const getEvents = vi.mocked(EventService.getDashboardEvents);
   const event = (id: string) => ({ id, date: new Date(Number(id)) });
-  const page = (id: string, hasMore: boolean) =>
-    ({
-      events: [event(id)],
-      hasMore,
-      lastDoc: hasMore ? { id } : null,
-    }) as Awaited<ReturnType<typeof EventService.getUserEvents>>;
-  getEvents
-    .mockResolvedValueOnce(page('1', true))
-    .mockResolvedValueOnce(page('2', false));
+  getEvents.mockResolvedValue([event('1'), event('2')] as Awaited<ReturnType<typeof getEvents>>);
   vi.mocked(EventGuestService.getDirectoryLinks).mockResolvedValue(
     new Map([
       [
@@ -44,7 +36,7 @@ it('loads every event page and orders each contact history by date', async () =>
     ])
   );
   const result = await loadDirectory('user');
-  expect(getEvents).toHaveBeenNthCalledWith(2, 'user', {}, 100, { id: '1' });
+  expect(getEvents).toHaveBeenCalledWith('user');
   expect(result.history.get('a')?.map(item => item.id)).toEqual(['2', '1']);
   expect(result.history.get('b')?.map(item => item.id)).toEqual(['1']);
 });

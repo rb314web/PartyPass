@@ -2,10 +2,11 @@
 
 .page-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-xl);
-  margin-bottom: var(--space-2xl);
+  gap: var(--space-lg);
+  margin-bottom: var(--dashboard-section-gap, var(--space-2xl));
 
   @media (max-width: 768px) {
     flex-direction: column;
@@ -13,7 +14,7 @@
   }
 
   &__main {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
@@ -54,6 +55,9 @@
   &__actions {
     display: flex;
     flex-wrap: wrap;
+    align-self: center;
+    min-width: 0;
+    max-width: 100%;
     gap: var(--space-sm);
     align-items: center;
     justify-content: flex-end;

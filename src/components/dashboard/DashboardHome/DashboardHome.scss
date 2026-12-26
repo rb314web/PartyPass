@@ -1,11 +1,9 @@
 .dashboard-home {
-  --dashboard-accent: color-mix(in srgb, #846cff 68%, var(--dashboard-ink));
   --dashboard-accent-soft: #886bff1a;
   --dashboard-radius: 20px;
   --dashboard-radius-md: 16px;
   --dashboard-radius-sm: 11px;
   --dashboard-elevation: 0 4px 16px #00000008;
-  --dashboard-line: color-mix(in srgb, var(--dashboard-ink) 12%, transparent);
   --home-gap: clamp(18px, 1.6vw, 28px);
   --home-pad: clamp(16px, 2vw, 26px);
   container: home / inline-size;
@@ -14,48 +12,26 @@
   background: var(--dashboard-canvas-bg);
   overflow-wrap: anywhere;
 
+  .dashboard-view__body,
+  .quick-actions {
+    --dashboard-accent: color-mix(in srgb, #846cff 68%, var(--dashboard-ink));
+    --dashboard-line: color-mix(in srgb, var(--dashboard-ink) 12%, transparent);
+  }
   .dashboard-view__content {
     display: flex;
     flex-direction: column;
     gap: var(--home-gap);
   }
-  &__header,
   &__spotlight-footer,
   &__spotlight-meta,
   &__spotlight-meta span,
-  &__spotlight-cta,
-  &__eyebrow {
+  &__spotlight-cta {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  &__header {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 20px;
-    padding: 6px 0;
-    nav {
-      max-width: 100%;
-    }
-  }
-  &__intro {
-    min-width: 0;
-  }
-  &__title {
-    margin: 8px 0 0;
-    font-size: clamp(28px, 3.2cqi, 46px);
-    line-height: 1.15;
-    font-weight: 720;
-    letter-spacing: -0.045em;
-    color: var(--dashboard-ink);
-  }
-  &__eyebrow {
-    margin: 0;
-    font-size: 14px;
-    color: var(--dashboard-muted);
-    svg {
-      color: var(--dashboard-accent);
-    }
+  &__header nav {
+    max-width: 100%;
   }
   .quick-actions {
     display: flex;

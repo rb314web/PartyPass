@@ -1,16 +1,15 @@
+import { queryClient, queryKeys } from '../../../config/queryClient';
 import { EventService } from '../../../services/firebase/eventService';
 import { EventGuestService } from '../../../services/firebase/eventGuestService';
 import type { Event } from '../../../types';
 
 export async function loadEvents(userId: string) {
-  const events: Event[] = [];
-  let cursor;
-  do {
-    const page = await EventService.getUserEvents(userId, {}, 100, cursor);
-    events.push(...page.events);
-    cursor = page.hasMore ? (page.lastDoc ?? undefined) : undefined;
-  } while (cursor);
-  return events.sort((a, b) => b.date.getTime() - a.date.getTime());
+  const events = await queryClient.fetchQuery({
+    queryKey: queryKeys.dashboardEvents(userId),
+    queryFn: () => EventService.getDashboardEvents(userId),
+    retry: false,
+  });
+  return [...events].sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
 export type HistoryEntry = Event & {

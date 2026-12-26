@@ -25,13 +25,8 @@ export function normalizePhone(value: unknown): string | null {
   return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
 }
 
-export async function sendSms(
-  data: Request,
-  context: functions.https.CallableContext
-) {
-  const uid = context.auth?.uid;
+function smsConfig(uid: string) {
   const ErrorType = functions.https.HttpsError;
-  if (!uid) throw new ErrorType('unauthenticated', 'Zaloguj się');
   const config = JSON.parse(process.env.SMS_CONFIG || '{}');
   const { sid, token, from, origin, users } = config;
   if (
@@ -44,6 +39,30 @@ export async function sendSms(
     throw new ErrorType('failed-precondition', 'Brak konfiguracji SMS');
   if (!users.includes(uid))
     throw new ErrorType('permission-denied', 'SMS nieaktywny dla konta');
+  return { sid, token, from, origin };
+}
+
+export const smsAvailability = functions.runWith({ secrets: ['SMS_CONFIG'] })
+  .https.onCall((_data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Zaloguj się');
+    try {
+      smsConfig(context.auth.uid);
+      return { enabled: true };
+    } catch (error) {
+      if (error instanceof functions.https.HttpsError && error.code === 'permission-denied')
+        return { enabled: false };
+      throw error;
+    }
+  });
+
+export async function sendSms(
+  data: Request,
+  context: functions.https.CallableContext
+) {
+  const uid = context.auth?.uid;
+  const ErrorType = functions.https.HttpsError;
+  if (!uid) throw new ErrorType('unauthenticated', 'Zaloguj się');
+  const { sid, token, from, origin } = smsConfig(uid);
   const { eventId, kind, recipients } = data || {};
   if (
     !validId(eventId) ||

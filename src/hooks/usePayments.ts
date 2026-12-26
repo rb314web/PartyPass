@@ -7,10 +7,12 @@ export const usePayments = (user?: User) => {
   const [isLoading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const history = useQuery({
-    queryKey: ['payments', user?.id],
+    queryKey: ['payments', user?.id, user?.planType],
     enabled: !!user?.id,
     queryFn: () => payments.history(user!.id),
     retry: 1,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
   const isConfigured = payments.isConfigured();
   const initiatePlanPayment = async (

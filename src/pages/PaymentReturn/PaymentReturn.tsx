@@ -10,6 +10,7 @@ type PaymentStatus =
   | 'success'
   | 'failed'
   | 'cancelled'
+  | 'review'
   | 'waiting';
 
 const PaymentReturn: React.FC = () => {
@@ -20,6 +21,9 @@ const PaymentReturn: React.FC = () => {
   const [paymentDetails, setPaymentDetails] = useState<Payment | null>(null);
 
   useEffect(() => {
+    setPaymentDetails(null);
+    setStatus('processing');
+    setMessage('');
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     let attempts = 0;
@@ -47,6 +51,10 @@ const PaymentReturn: React.FC = () => {
           case 'failed':
             setStatus('failed');
             setMessage('Płatność nie powiodła się. Spróbuj ponownie.');
+            break;
+          case 'review':
+            setStatus('review');
+            setMessage('Sprawdzimy tę wpłatę. Nie płać ponownie. W kontakcie z obsługą podaj identyfikator zamówienia.');
             break;
           case 'pending':
             setStatus('processing');
@@ -90,6 +98,7 @@ const PaymentReturn: React.FC = () => {
         return <Check size={64} className="payment-return__icon--success" />;
       case 'failed':
         return <X size={64} className="payment-return__icon--error" />;
+      case 'review':
       case 'waiting':
       case 'cancelled':
         return (
@@ -105,6 +114,8 @@ const PaymentReturn: React.FC = () => {
 
   const getStatusTitle = () => {
     switch (status) {
+      case 'review':
+        return 'Płatność wymaga weryfikacji';
       case 'waiting':
         return 'Oczekiwanie na potwierdzenie';
       case 'success':
@@ -155,6 +166,9 @@ const PaymentReturn: React.FC = () => {
             </div>
           )}
 
+          {status === 'review' && paymentDetails && (
+            <a href={'mailto:support@partypass.pl?subject=PartyPass%20' + encodeURIComponent(paymentDetails.id)}>Napisz do obsługi</a>
+          )}
           <div className="payment-return__actions">
             <button
               onClick={handleContinue}

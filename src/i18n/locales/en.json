@@ -279,7 +279,7 @@
       "guestManagementTitle": "Guest management",
       "guestManagementDesc": "Add guests, track responses, and manage your attendee list",
       "emailInvitesTitle": "Email invitations",
-      "emailInvitesDesc": "Send personalized invitations — SMS available on the Pro plan",
+      "emailInvitesDesc": "Send personalized invitations. Paid SMS requires separate activation.",
       "analyticsTitle": "Analytics",
       "analyticsDesc": "RSVP, attendance, and event activity statistics",
       "rsvpLinkTitle": "RSVP link",
@@ -324,7 +324,7 @@
             "Up to 500 guests total",
             "Up to 1,000 contacts",
             "Personalized invitations",
-            "SMS notifications",
+            "Paid SMS with separate activation",
             "Advanced analytics",
             "QR codes for guests",
             "Priority support"
@@ -361,7 +361,7 @@
         },
         "emailInvites": {
           "question": "Can I send email invitations?",
-          "answer": "Yes. From your dashboard you can send email invitations with an RSVP link. The Pro plan also includes SMS notifications and more personalized invites."
+          "answer": "Yes. You can email invitations with an RSVP link from the dashboard. Paid SMS requires separate activation, including on Pro."
         },
         "changePlan": {
           "question": "Can I change my plan later?",

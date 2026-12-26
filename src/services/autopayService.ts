@@ -21,7 +21,7 @@ function payment(snapshot: DocumentSnapshot) {
     amount: data.amount as string,
     currency: 'PLN',
     plan: data.plan as string,
-    status: data.status as 'confirmed' | 'failed' | 'pending',
+    status: (data.requiresReview ? 'review' : data.status) as 'confirmed' | 'failed' | 'pending' | 'review',
     created_at: data.createdAt.toMillis() as number,
   };
 }

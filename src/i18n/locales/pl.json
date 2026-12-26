@@ -279,7 +279,7 @@
       "guestManagementTitle": "Zarządzanie gośćmi",
       "guestManagementDesc": "Dodawaj gości, śledź odpowiedzi i zarządzaj listą uczestników",
       "emailInvitesTitle": "Zaproszenia e-mail",
-      "emailInvitesDesc": "Wysyłaj spersonalizowane zaproszenia — SMS dostępny w planie Pro",
+      "emailInvitesDesc": "Wysyłaj spersonalizowane zaproszenia. Płatne SMS-y wymagają osobnej aktywacji.",
       "analyticsTitle": "Analityka",
       "analyticsDesc": "Statystyki RSVP, frekwencji i aktywności wydarzeń",
       "rsvpLinkTitle": "Link RSVP",
@@ -324,7 +324,7 @@
             "Do 500 gości łącznie",
             "Do 1000 kontaktów",
             "Spersonalizowane zaproszenia",
-            "Powiadomienia SMS",
+            "Płatne SMS-y po osobnej aktywacji",
             "Zaawansowana analityka",
             "Kody QR dla gości",
             "Priorytetowe wsparcie"
@@ -361,7 +361,7 @@
         },
         "emailInvites": {
           "question": "Czy mogę wysłać zaproszenia e-mailem?",
-          "answer": "Tak. Z panelu wyślesz zaproszenia e-mail z linkiem RSVP. W planie Pro dostępne są też powiadomienia SMS i bardziej spersonalizowane zaproszenia."
+          "answer": "Tak. Z panelu wyślesz zaproszenia e-mail z linkiem RSVP. Wysyłka SMS jest płatna i wymaga osobnej aktywacji konta, również w planie Pro."
         },
         "changePlan": {
           "question": "Czy mogę zmienić plan później?",

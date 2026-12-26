@@ -1,4 +1,5 @@
 // services/firebase/userSettingsService.ts
+import { queryClient } from '../../config/queryClient';
 import { safeStorage } from '../../utils/safeStorage';
 
 export interface UserNotificationSettings {
@@ -177,7 +178,19 @@ export class UserSettingsService {
   /**
    * Pobiera ustawienia wyglądu użytkownika
    */
-  static async getAppearanceSettings(
+  static appearanceQuery(userId: string) {
+    return {
+      queryKey: ['appearance', userId] as const,
+      queryFn: () => this.readAppearanceSettings(userId),
+      retry: false,
+    };
+  }
+
+  static getAppearanceSettings(userId: string) {
+    return queryClient.fetchQuery(this.appearanceQuery(userId));
+  }
+
+  private static async readAppearanceSettings(
     userId: string
   ): Promise<UserAppearanceSettings> {
     try {
@@ -244,6 +257,7 @@ export class UserSettingsService {
         { merge: true }
       );
 
+      queryClient.setQueryData(this.appearanceQuery(userId).queryKey, settings);
       safeStorage.setItem('accentColor', settings.accentColor);
       if (settings.accentColor === 'custom') {
         safeStorage.setItem('customAccentColor', settings.customColor);

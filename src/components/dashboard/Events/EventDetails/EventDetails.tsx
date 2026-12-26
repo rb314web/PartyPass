@@ -1,4 +1,5 @@
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
+import { useDateFormats } from '../../../../hooks/useAppearance';
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -74,6 +75,7 @@ const AddContactsToEvent = lazy(
 const EventDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const display = useDateFormats();
   const { user } = useAuth();  const [event, setEvent] = useState<Event | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -580,8 +582,8 @@ const EventDetails: React.FC = () => {
           </div>
           <h1>{event.title}</h1>
           <div className="occasion-when">
-            <span><Calendar />{format(event.date, 'EEEE, d MMMM yyyy', { locale: pl })}</span>
-            <span><Clock />{format(event.date, 'HH:mm')}</span>
+            <span><Calendar />{display.date(event.date)}</span>
+            <span><Clock />{display.time(event.date)}</span>
             <span><MapPin />{event.location}</span>
           </div>
         </div>
@@ -598,7 +600,7 @@ const EventDetails: React.FC = () => {
           <div className="occasion-deadline">
             <Clock size={18} />
             <div>Termin RSVP<strong>{event.rsvpDeadline
-              ? format(new Date(event.rsvpDeadline), 'd MMMM yyyy, HH:mm', { locale: pl })
+              ? [display.date(new Date(event.rsvpDeadline)), display.time(new Date(event.rsvpDeadline))].join(', ')
               : 'Do dnia wydarzenia'}</strong></div>
           </div>
         </section>

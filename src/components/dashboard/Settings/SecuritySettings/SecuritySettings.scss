@@ -1,84 +1,71 @@
-// components/dashboard/Settings/SecuritySettings/SecuritySettings.scss
-@use '../../../../styles/globals/mixins' as *;
-
 .security-settings {
-  padding: 2rem;
-
-  @media (max-width: 768px) {
-    padding: 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: var(--settings-gap);
+  @container settings (max-width: 930px) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  @media (max-width: 480px) {
-    padding: 1rem;
-  }
-
-  &__page-header {
-    margin-bottom: 1.5rem;
-  }
-
-  &__section-header,
-  &__warning {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.875rem;
-    margin-bottom: 1.25rem;
-    svg {
-      flex: none;
-    }
-    h3 {
-      margin: 0 0 0.25rem;
-      font-size: 1rem;
-    }
-    p,
-    ul {
-      color: var(--dashboard-muted);
-      font-size: 0.875rem;
-      margin: 0.25rem 0;
-    }
-    ul {
-      padding-left: 1rem;
-    }
-  }
-  &__section-icon {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    flex: none;
-    color: var(--dashboard-accent);
-    background: var(--dashboard-accent-soft);
-    border-radius: 10px;
-  }
   &__form {
-    row-gap: 1.125rem;
-
     > .pp-field:first-child,
     > .pp-field-error,
     > .security-settings__save-btn {
       grid-column: 1 / -1;
     }
-
-    .pp-input-wrap {
-      position: relative;
-    }
   }
   &__save-btn {
-    justify-self: start;
+    justify-self: end;
+    margin-top: 6px;
   }
-  &__danger-section {
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--dashboard-line);
+  &__danger {
+    --danger: #be243c;
+    html.dark & {
+      --danger: #ff939f;
+    }
+    border-color: color-mix(in srgb, var(--danger) 36%, var(--dashboard-line));
+    .settings-heading h2,
+    .settings-heading svg {
+      color: var(--danger);
+    }
+    font-size: 14px;
+    p {
+      margin: 0;
+    }
+    ul {
+      padding-left: 1.25rem;
+      margin: 8px 0 22px;
+      color: var(--dashboard-muted);
+      line-height: 1.8;
+    }
   }
-  &__danger-icon,
-  &__warning {
-    background: color-mix(in srgb, var(--color-error, #dc2626) 8%, transparent);
-    color: var(--color-error, #dc2626);
+  &__delete-trigger {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 48%, transparent);
+    background: color-mix(in srgb, var(--danger) 7%, transparent);
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 15%, transparent);
+    }
   }
-  &__warning {
-    padding: 1rem;
-    border-radius: 12px;
-    font-size: 0.875rem;
+  &__final-warning {
+    display: flex;
+    gap: 12px;
+    color: var(--text-primary);
+    margin-bottom: 20px;
+    font-size: 14px;
+    svg {
+      flex: none;
+      color: var(--color-error);
+    }
+    p {
+      margin: 0;
+    }
+  }
+  @container settings (max-width: 480px) {
+    &__save-btn,
+    &__delete-trigger {
+      width: 100%;
+    }
   }
   &__strength-bar {
     height: 4px;
@@ -106,20 +93,6 @@
     color: var(--text-secondary);
     &:hover {
       color: var(--dashboard-accent);
-    }
-  }
-  &__spinner {
-    width: 16px;
-    height: 16px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    border-top-color: white;
-    border-radius: 50%;
-    animation: spin 0.6s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
     }
   }
 }

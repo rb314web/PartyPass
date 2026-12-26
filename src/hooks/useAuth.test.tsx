@@ -1,11 +1,11 @@
 import { renderHook } from '@testing-library/react';
-import { AuthProvider } from './useAuth';
+import { AuthProvider, useAuth } from './useAuth';
 import { auth } from '../config/firebase';
 
 // Mock Firebase Auth
 vi.mock('../config/firebase', () => ({
   auth: {
-    onAuthStateChanged: vi.fn(),
+    onAuthStateChanged: vi.fn(() => vi.fn()),
     currentUser: null,
   },
 }));
@@ -20,12 +20,8 @@ describe('useAuth', () => {
   });
 
   it('provides auth context', () => {
-    const { result } = renderHook(() => {
-      // We can't directly test the hook without proper mocking
-      // This is a placeholder test structure
-      return { user: null, logout: vi.fn() };
-    }, { wrapper });
-
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    expect(result.current.user).toBeNull();
     expect(result.current).toBeDefined();
   });
 
@@ -34,4 +30,33 @@ describe('useAuth', () => {
 
     expect(auth.onAuthStateChanged).toHaveBeenCalled();
   });
+});
+vi.mock('../config/firestore', () => ({ db: {} }));
+const listener = vi.hoisted(() => ({ subscribe: vi.fn(), stop: vi.fn() }));
+vi.mock('firebase/firestore', () => ({
+  doc: vi.fn(),
+  onSnapshot: listener.subscribe,
+}));
+
+it('follows changes to the active plan and ignores the previous account after logout', async () => {
+  const {AuthService} = await import('../services/firebase/authService');
+  listener.subscribe.mockReturnValue(listener.stop);
+  const receive = vi.fn();
+  const stop = AuthService.onAuthStateChanged(receive);
+  const change = vi.mocked(auth.onAuthStateChanged).mock.lastCall![0] as unknown as (user: {uid: string} | null) => Promise<void>;
+  await change({ uid: 'owner' });
+  const publish = listener.subscribe.mock.lastCall![2];
+  const send = (planType: string) => publish({
+    metadata: { hasPendingWrites: false },
+    data: () => ({ createdAt: { toDate: () => new Date() }, planType }),
+  });
+  send('pro');
+  expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({planType:'pro'}));
+  send('starter');
+  expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({planType:'starter'}));
+  await change(null);
+  send('enterprise');
+  expect(receive).toHaveBeenLastCalledWith(null);
+  expect(listener.stop).toHaveBeenCalledTimes(1);
+  stop();
 });

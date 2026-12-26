@@ -29,7 +29,6 @@ import {
 import { Event, Activity } from '../../types';
 import { AnalyticsService } from './analyticsService';
 import { notificationService } from '../notificationService';
-import SearchService from '../searchService';
 import { eventCommand, refreshDashboard } from './eventCommand';
 
 export type EventStatus = 'active' | 'completed' | 'cancelled';
@@ -229,7 +228,6 @@ export class EventService {
         );
       }
 
-      SearchService.clearCache();
       const created = await this.getEventById(docRef.id, userId);
       if (!created)
         throw new Error('Nie udało się odczytać zapisanego wydarzenia.');
@@ -371,10 +369,6 @@ export class EventService {
       );
 
       const updatedEvent = this.convertFirebaseEventToEvent(eventId, eventData);
-
-      // Clear search cache after updating event
-      SearchService.clearCache();
-
       return updatedEvent;
     } catch (error: any) {
       throw new Error(`Błąd podczas aktualizacji wydarzenia: ${error.message}`);
@@ -444,8 +438,6 @@ export class EventService {
         );
       }
 
-      // Clear search cache after deleting event
-      SearchService.clearCache();
     } catch (error: any) {
       throw new Error(`Błąd podczas usuwania wydarzenia: ${error.message}`);
     }
@@ -469,7 +461,6 @@ export class EventService {
       date: duplicateData.date.getTime(),
       includeGuests: duplicateData.includeGuests,
     });
-    SearchService.clearCache();
     if (
       !seats ||
       !duplicateData.includeGuests ||
