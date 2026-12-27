@@ -53,7 +53,9 @@ export class ContactService {
     userId: string,
     data: UpdateContactData,
     contactId?: string,
-    version?: number
+    version?: number,
+    samePerson?: boolean,
+    keepPartner = false
   ): Promise<Contact> {
     const command = httpsCallable<
       unknown,
@@ -72,6 +74,11 @@ export class ContactService {
       ),
       contactId: contactId ?? null,
       version: version ?? null,
+      ...(samePerson !== undefined && { samePerson }),
+      ...(samePerson === false && {
+        keepPartner,
+        replacementDetails: {phone:data.phone ?? '',notes:data.notes ?? '',tags:data.tags ?? [],dietaryRestrictions:data.dietaryRestrictions ?? ''},
+      }),
     });
     refreshContacts(userId, action === 'create');
     return {
@@ -179,11 +186,13 @@ export class ContactService {
   static async updateContact(
     contactId: string,
     data: UpdateContactData,
-    version?: number
+    version?: number,
+    samePerson?: boolean,
+    keepPartner = false
   ) {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error('Zaloguj się ponownie.');
-    return this.save('update', uid, data, contactId, version);
+    return this.save('update', uid, data, contactId, version, samePerson, keepPartner);
   }
 
   static async deleteContact(contactId: string, version?: number) {

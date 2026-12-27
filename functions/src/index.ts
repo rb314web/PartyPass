@@ -1,3 +1,4 @@
+import { getEmailJsConfig } from './emailjsClient';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import axios from 'axios';
@@ -7,11 +8,6 @@ export { contactCommand } from './contacts';
 
 export { readInvitation, processRSVPResponse } from './rsvp';
 export { sendInvitations } from './invitations';
-
-// EmailJS Configuration - ustaw w Firebase Functions config:
-// firebase functions:config:set emailjs.service_id="YOUR_SERVICE_ID"
-// firebase functions:config:set emailjs.template_id="YOUR_TEMPLATE_ID"
-// firebase functions:config:set emailjs.public_key="YOUR_PUBLIC_KEY"
 
 interface ContactFormData {
   name: string;
@@ -43,19 +39,16 @@ export const sendContactFormEmail = functions.https.onCall(
     }
 
     // Pobierz konfigurację EmailJS
-    const config = functions.config();
-    const serviceId = config.emailjs?.service_id;
-    const templateId = config.emailjs?.template_id;
-    const publicKey = config.emailjs?.public_key;
-
-    if (!serviceId || !templateId || !publicKey) {
+    const config = getEmailJsConfig();
+    if (!config) {
       console.error('EmailJS nie jest skonfigurowany');
       throw new functions.https.HttpsError(
         'failed-precondition',
-        'Konfiguracja EmailJS nie jest ustawiona. Sprawdź firebase functions:config:get'
+        'Konfiguracja EmailJS nie jest ustawiona. Sprawdź zmienne EMAILJS_*'
       );
     }
 
+    const { serviceId, templateId, publicKey } = config;
     // Przygotuj parametry szablonu
     const templateParams = {
       to_name: 'Administrator PartyPass',

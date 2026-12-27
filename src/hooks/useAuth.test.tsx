@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { AuthProvider, useAuth } from './useAuth';
 import { auth } from '../config/firebase';
 
@@ -59,4 +59,22 @@ it('follows changes to the active plan and ignores the previous account after lo
   expect(receive).toHaveBeenLastCalledWith(null);
   expect(listener.stop).toHaveBeenCalledTimes(1);
   stop();
+});
+
+it('expires a paid profile locally without waiting for another snapshot', async () => {
+  const {AuthService}=await import('../services/firebase/authService');
+  vi.useFakeTimers();
+  const subscribe=vi.spyOn(AuthService,'onAuthStateChanged').mockImplementation(receive=>{
+    receive({id:'owner',planType:'pro',paidUntil:new Date(Date.now()+1500)} as import('../types').User);
+    return vi.fn();
+  });
+  try {
+    const {result}=renderHook(()=>useAuth(),{wrapper:AuthProvider});
+    expect(result.current.user?.planType).toBe('pro');
+    act(()=>{vi.advanceTimersByTime(1500);});
+    expect(result.current.user?.planType).toBe('starter');
+  } finally {
+    subscribe.mockRestore();
+    vi.useRealTimers();
+  }
 });

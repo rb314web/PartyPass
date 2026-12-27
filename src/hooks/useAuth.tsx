@@ -51,6 +51,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const end = user?.paidUntil?.getTime();
+    if (!user || user.planType === 'starter' || !end) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      clearTimeout(timer);
+      const remaining = end - Date.now();
+      if (remaining > 0) timer = setTimeout(check, Math.min(remaining, 2147483647));
+      else setUser(current => current === user ? { ...user, planType: 'starter' } : current);
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [user]);
+
   // Initialize auth state with Firebase
   useEffect(() => {
     const unsubscribe = AuthService.onAuthStateChanged(user => {

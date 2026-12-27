@@ -18,7 +18,7 @@ import { identifyInvitation, saveArrival, watchArrivals } from './arrivalService
 import './GuestCheckIn.scss';
 
 type Guest = EventGuest & { contact: Contact };
-type Props = { event: Event; guests: Guest[]; onClose: () => void };
+type Props = { event: Event; guests: Guest[]; onGuests: (guests: Guest[]) => void; onClose: () => void };
 const name = (g: Guest) =>
   getPartyDisplayLabel(g) ||
   [g.contact.firstName, g.contact.lastName].join(' ');
@@ -96,8 +96,8 @@ function CameraReader({
   return <video muted playsInline ref={ref} aria-label="Podgląd aparatu" />;
 }
 
-export default function GuestCheckIn({ event, guests, onClose }: Props) {
-  const [counts, setCounts] = useState<Map<string, number>>();
+export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props) {
+  const [ready, setReady] = useState(false);
   const [selected, setSelected] = useState('');
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState('all');
@@ -107,15 +107,20 @@ export default function GuestCheckIn({ event, guests, onClose }: Props) {
   const [failed, setFailed] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(
-    () => watchArrivals(event.id, setCounts, () => setFailed(true)),
-    [event.id]
+    () => watchArrivals(event.id, rows => {
+      onGuests(rows);
+      setSelected(id => rows.some(row => row.id === id) ? id : '');
+      setReady(true);
+      setFailed(false);
+    }, () => setFailed(true)),
+    [event.id, onGuests]
   );
-  const roster = guests.filter(g => counts?.has(g.id));
-  const total = roster.reduce((n, g) => n + (counts?.get(g.id) ?? 0), 0);
+  const roster = guests;
+  const total = roster.reduce((n, g) => n + (g.checkedInCount ?? 0), 0);
   const seats = roster.reduce((n, g) => n + getInvitedSeatCount(g), 0);
   const visible = roster.filter(g => {
     if (selected) return g.id === selected;
-    const n = counts?.get(g.id) ?? 0;
+    const n = g.checkedInCount ?? 0;
     if (filter === 'in' && !n) return false;
     if (filter === 'out' && n >= getInvitedSeatCount(g)) return false;
     return [name(g), g.contact.email, g.contact.phone]
@@ -151,7 +156,7 @@ export default function GuestCheckIn({ event, guests, onClose }: Props) {
       }
       setSelected(id);
       setMessage(
-        (counts?.get(id) ?? 0) > 0
+        (roster.find(g => g.id === id)?.checkedInCount ?? 0) > 0
           ? 'Wejście już odnotowane. Sprawdź liczbę osób.'
           : 'Znaleziono zaproszenie. Potwierdź liczbę osób na miejscu.'
       );
@@ -168,7 +173,7 @@ export default function GuestCheckIn({ event, guests, onClose }: Props) {
   async function change(g: Guest, old: number, n: number) {
     setBusy(true);
     try {
-      const ok = await saveArrival(event.id, g.id, old, n);
+      const ok = await saveArrival(event.id, g.id, old, n, g.partyVersion ?? 0);
       setMessage(
         ok
           ? `${name(g)} · na miejscu: ${n}`
@@ -204,7 +209,7 @@ export default function GuestCheckIn({ event, guests, onClose }: Props) {
         </p>
         {failed ? (
           <p role="alert">Nie można odświeżyć listy. Otwórz ją ponownie.</p>
-        ) : !counts ? (
+        ) : !ready ? (
           <p role="status">Ładowanie listy…</p>
         ) : (
           <>
@@ -296,7 +301,7 @@ export default function GuestCheckIn({ event, guests, onClose }: Props) {
             <div role="status">{message}</div>
             {!visible.length && <p>Brak pasujących gości.</p>}
             {visible.map(g => {
-              const n = counts.get(g.id) ?? 0;
+              const n = g.checkedInCount ?? 0;
               const max = getInvitedSeatCount(g);
               return (
                 <div key={g.id} className="guest-entry__row">

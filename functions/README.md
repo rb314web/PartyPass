@@ -19,19 +19,22 @@ npm install
 3. Utwórz Email Template dla formularza kontaktowego
 4. Skopiuj Service ID, Template ID i Public Key (User ID)
 
-#### Krok 2: Ustaw konfigurację Firebase Functions
+#### Krok 2. Konfiguracja wdrożenia
 
-```bash
-firebase functions:config:set emailjs.service_id="YOUR_SERVICE_ID"
-firebase functions:config:set emailjs.template_id="YOUR_TEMPLATE_ID"
-firebase functions:config:set emailjs.public_key="YOUR_PUBLIC_KEY"
-```
+Przed wdrożeniem przenieś wartości z konfiguracji danego projektu do pliku
+functions/.env.<projectId>. Dla lokalnego emulatora użyj functions/.env.local.
 
-#### Krok 3: Sprawdź konfigurację
+    EMAILJS_SERVICE_ID=...
+    EMAILJS_PUBLIC_KEY=...
+    EMAILJS_TEMPLATE_ID=...
+    EMAILJS_INVITATION_TEMPLATE_ID=...
+    EMAILJS_RSVP_NOTIFICATION_TEMPLATE_ID=...
+    APP_BASE_URL=https://partypass.pl
 
-```bash
-firebase functions:config:get
-```
+Dwa dedykowane szablony są opcjonalne i domyślnie używają EMAILJS_TEMPLATE_ID.
+W APP_BASE_URL ustaw adres odpowiedni dla środowiska. Nie umieszczaj kluczy
+prywatnych w pliku. Sprawdź formularz kontaktowy, zaproszenie, przypomnienie
+i powiadomienie RSVP na koncie testowym przed przełączeniem produkcji.
 
 ## Development
 
@@ -99,19 +102,14 @@ await sendContactFormEmail({
 
 ## Wymagania
 
-- Node.js 18
+- Node.js 22
 - Firebase CLI
 - EmailJS konto (darmowy plan: 200 emaili/miesiąc)
 
 ## Troubleshooting
 
 ### Błąd: "EmailJS nie jest skonfigurowany"
-Upewnij się, że ustawiłeś wszystkie wymagane konfiguracje:
-```bash
-firebase functions:config:set emailjs.service_id="YOUR_SERVICE_ID"
-firebase functions:config:set emailjs.template_id="YOUR_TEMPLATE_ID"
-firebase functions:config:set emailjs.public_key="YOUR_PUBLIC_KEY"
-```
+Sprawdź zmienne EMAILJS_* z kroku 2.
 
 ### Błąd: "Unauthorized" lub "Invalid template"
 - Sprawdź czy Service ID, Template ID i Public Key są poprawne

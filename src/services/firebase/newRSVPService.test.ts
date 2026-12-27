@@ -65,6 +65,7 @@ it('reads links and deadline once and reuses the latest valid invitation per gue
     }));
   vi.spyOn(NewRSVPService, 'generateQRCode').mockResolvedValue('qr');
   const result = await NewRSVPService.generateInvitationsForEvent('event');
+  expect(NewRSVPService.generateQRCode).not.toHaveBeenCalled();
   expect(result.map(item => item.rsvpToken)).toEqual([
     'newest',
     'new-b',

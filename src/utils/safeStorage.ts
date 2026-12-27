@@ -15,6 +15,16 @@ function getStorage(): Storage | null {
 }
 
 export const safeStorage = {
+  keysWithPrefix(prefix: string): string[] {
+    try {
+      const storage = getStorage();
+      if (!storage) return [];
+      return Object.keys(storage).filter(key => key.startsWith(prefix));
+    } catch {
+      return [];
+    }
+  },
+
   getItem(key: string): string | null {
     try {
       return getStorage()?.getItem(key) ?? null;

@@ -176,18 +176,15 @@ jobs:
       run: npm ci
 
     - name: Build for staging
-      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: npm run build
       env:
         REACT_APP_ENV: staging
 
     - name: Record revision for manual hosting release
-      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: |
         printf '{"revision":"%s"}\n' "$GITHUB_SHA" > dist/version.json
         echo "Prepared staging build $GITHUB_SHA. Publication is manual." >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-artifact@v4
-      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       with:
         name: hosting-staging-${{ github.sha }}
         path: dist/
@@ -228,18 +225,15 @@ jobs:
       run: npm ci
 
     - name: Build for production
-      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: npm run build
       env:
         REACT_APP_ENV: production
 
     - name: Record revision for manual hosting release
-      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       run: |
         printf '{"revision":"%s"}\n' "$GITHUB_SHA" > dist/version.json
         echo "Prepared production build $GITHUB_SHA. Publication is manual." >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-artifact@v4
-      if: env.REACT_APP_FIREBASE_PROJECT_ID != ''
       with:
         name: hosting-production-${{ github.sha }}
         path: dist/

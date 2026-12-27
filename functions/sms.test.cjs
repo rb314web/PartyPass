@@ -5,7 +5,8 @@ const axios = require('axios');
 const { sendSms, normalizePhone } = require('./lib/sms');
 
 test('Polish and international numbers', () => {
-  assert.equal(normalizePhone('501 222-333'), '+48501222333');
+  for (const phone of ['501 222-333', '501.222.333', '+48 (501) 222 333'])
+    assert.equal(normalizePhone(phone), '+48501222333');
   assert.equal(normalizePhone('00447911123456'), '+447911123456');
   assert.equal(normalizePhone('abc'), null);
 });
@@ -56,7 +57,7 @@ test('owner only, individual links, partial failure and duplicate suppression', 
   };
   t.mock.method(db, 'runTransaction', fn =>
     fn({
-      get: ref => get(ref.key),
+      get: ref => ref.get(),
       set: write,
       create: write,
     })
@@ -70,7 +71,9 @@ test('owner only, individual links, partial failure and duplicate suppression', 
   const request = {
     eventId: 'e',
     kind: 'reminder',
-    recipients: [...'abcd'].map(id => ({ eventGuestId: id, rsvpToken: id })),
+    recipients: [...'abcd'].map((id,i) => ({
+      eventGuestId: id, rsvpToken: id, expectedPhone: '+4850122233' + (i+3),
+    })),
   };
   await assert.rejects(sendSms(request, {}), { code: 'unauthenticated' });
   await assert.rejects(sendSms(request, { auth: { uid: 'other' } }), {
@@ -93,7 +96,7 @@ test('owner only, individual links, partial failure and duplicate suppression', 
   assert.match(duplicate.results[0].error, /już próbę/);
   docs['guests/d'].phone = 'incorrect';
   const corrected = { ...request, recipients: [request.recipients[3]] };
-  assert.equal((await sendSms(corrected, owner)).results[0].retryable, true);
+  assert.equal((await sendSms(corrected, owner)).results[0].retryable, false);
   docs['guests/d'].phone = '501222336';
   const usage = Object.keys(docs).find(key => key.startsWith('smsUsage/'));
   docs[usage].count = 100;

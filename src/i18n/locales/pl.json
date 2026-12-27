@@ -615,6 +615,10 @@
       "tokenNotFound": "Sprawdź, czy link jest kompletny, lub poproś organizatora o nowe zaproszenie.",
       "loadFailed": "Nie udało się otworzyć zaproszenia. Spróbuj ponownie za chwilę. Jeśli problem wróci, skontaktuj się z organizatorem.",
       "retry": "Spróbuj ponownie",
+      "replyChanged": "Odpowiedź zmieniła się w innym oknie. Odśwież zaproszenie i sprawdź aktualną odpowiedź przed zapisem.",
+      "textTooLong": "Przekroczono limit {{limit}} znaków. Skróć tekst i spróbuj ponownie.",
+      "partyChanged": "Skład zaproszenia się zmienił. Odpowiedź nie została zapisana. Odśwież zaproszenie i sprawdź listę osób.",
+      "refreshParty": "Odśwież zaproszenie",
       "submitFailed": "Nie udało się wysłać odpowiedzi",
       "genericTitle": "Ups! Coś poszło nie tak"
     },
@@ -657,6 +661,7 @@
         "notes": "Masz pytanie albo prośbę? Napisz tutaj..."
       },
       "labels": {
+        "groupDietary": "Wspólne uwagi dietetyczne dla całej grupy (opcjonalne)",
         "dietaryRestrictions": "Ograniczenia dietetyczne (opcjonalne)",
         "notes": "Dodatkowe uwagi (opcjonalne)"
       },

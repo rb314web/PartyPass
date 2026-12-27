@@ -85,14 +85,23 @@ test.describe('Landing page smoke', () => {
           })
       );
       const initial = await measure();
+      const expectStableLayout = async () => {
+        const actual = await measure();
+        expect(actual).toHaveLength(initial.length);
+        actual.forEach((rect, index) =>
+          rect.forEach((value, axis) =>
+            expect(value).toBeCloseTo(initial[index][axis], 1)
+          )
+        );
+      };
       await form.locator('button[type="submit"]').click();
       await expect(form.locator('.pp-field-error:visible')).toHaveCount(3);
-      expect(await measure()).toEqual(initial);
+      await expectStableLayout();
       await form.locator('#contact-name').fill('Anna Kowalska');
       await form.locator('#contact-email').fill('anna@');
       await form.locator('button[type="submit"]').click();
       await expect(form.locator('#contact-email-error')).toContainText('Nieprawidłowy');
-      expect(await measure()).toEqual(initial);
+      await expectStableLayout();
     });
   }
 

@@ -37,8 +37,13 @@ export function resolvePartyMembers(guest: Partial<EventGuest>): PartyMember[] {
       ? guest.invitedSeatCount
       : 0;
 
+  const hasSecondSeat = invited > 1 || (!invited && (
+    guest.plusOneType === 'withDetails' || guest.plusOneType === 'withoutDetails' ||
+    (!guest.plusOneType && (details?.firstName || details?.lastName))
+  ));
+
   const primaryFromGuest: PartyMember = {
-    id: guest.contactId ? `primary-${guest.contactId}` : 'primary',
+    id: 'primary',
     role: 'primary',
     contactId: guest.contactId,
     firstName: guest.firstName || '',
@@ -63,15 +68,15 @@ export function resolvePartyMembers(guest: Partial<EventGuest>): PartyMember[] {
       return members;
     }
 
-    if (invited > 1 && details && (details.firstName || details.lastName)) {
-      return [members[0], buildSecondMemberFromDetails(guest, details)];
+    if (hasSecondSeat) {
+      return [members[0], buildSecondMemberFromDetails(guest, details ?? {})];
     }
 
     return members;
   }
 
-  if (details && (details.firstName || details.lastName)) {
-    return [primaryFromGuest, buildSecondMemberFromDetails(guest, details)];
+  if (hasSecondSeat) {
+    return [primaryFromGuest, buildSecondMemberFromDetails(guest, details ?? {})];
   }
 
   return [primaryFromGuest];
@@ -374,7 +379,7 @@ export function applyMemberDietaryUpdates(
   if (!Object.keys(updates).length) return members;
   return members.map(member => {
     const dietary = updates[member.id];
-    if (!dietary?.trim()) return member;
+    if (typeof dietary !== 'string') return member;
     return { ...member, dietaryRestrictions: dietary.trim() };
   });
 }

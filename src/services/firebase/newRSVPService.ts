@@ -34,7 +34,7 @@ import {
   parseFirestoreDate,
 } from '../../utils/rsvpTokenUtils';
 
-import QRCode from 'qrcode';
+import { eventZone } from '../../utils/eventWallTime';
 
 export type InvitationEvent = Pick<
   Event,
@@ -54,6 +54,9 @@ export type InvitationEvent = Pick<
   | 'allowPlusOne'
   | 'requireRSVP'
 >;
+
+export class InvitationChangedError extends Error {}
+export class ReplyChangedError extends Error {}
 
 export class NewRSVPService {
   private static readonly RSVP_TOKENS_COLLECTION = 'rsvpTokens';
@@ -277,6 +280,10 @@ export class NewRSVPService {
 
       await callable({ token, response });
     } catch (error: unknown) {
+      const reason = (error as { details?: { reason?: string } })?.details?.reason;
+      if (reason === 'reply-changed') throw new ReplyChangedError();
+      if (reason === 'party-changed')
+        throw new InvitationChangedError('Skład zaproszenia się zmienił.');
       throw new Error(this.formatRsvpError(error));
     }
   }
@@ -325,6 +332,7 @@ export class NewRSVPService {
   static async generateQRCode(token: string): Promise<string> {
     try {
       const url = this.generateRSVPUrl(token);
+      const { default: QRCode } = await import('qrcode');
       const qrCodeDataUrl = await QRCode.toDataURL(url, {
         width: 640,
         margin: 4,
@@ -416,19 +424,19 @@ export class NewRSVPService {
           (await this.generateRSVPToken(eventGuest.id, eventId, deadline));
 
         const rsvpUrl = this.generateRSVPUrl(rsvpToken.token);
-        const qrCode = await this.generateQRCode(rsvpToken.token);
 
         invitations.push({
           eventGuestId: eventGuest.id,
           contactId: eventGuest.contactId,
           email: eventGuest.contact?.email ?? eventGuest.email ?? '',
           phone: eventGuest.contact?.phone ?? eventGuest.phone,
+          phoneConflict: eventGuest.phoneConflict,
           firstName: eventGuest.contact?.firstName ?? eventGuest.firstName,
           lastName: eventGuest.contact?.lastName ?? eventGuest.lastName,
           status: eventGuest.status,
           rsvpToken: rsvpToken.token,
           rsvpUrl,
-          qrCode,
+          manualEmail: eventGuest.manualEmail,
         });
       }
 
@@ -527,7 +535,7 @@ export class NewRSVPService {
    * Generuje wiadomość SMS
    */
   static generateSMSMessage(invitation: GuestInvitation, event: Event): string {
-    return `Cześć ${invitation.firstName}! Zapraszamy na "${event.title}" ${event.date.toLocaleDateString('pl-PL')}. Potwierdź obecność: ${invitation.rsvpUrl}`;
+    return `Cześć ${invitation.firstName}! Zapraszamy na "${event.title}" ${event.date.toLocaleDateString('pl-PL', { timeZone: eventZone(event.timeZone) })}. Potwierdź obecność: ${invitation.rsvpUrl}`;
   }
 
   /**

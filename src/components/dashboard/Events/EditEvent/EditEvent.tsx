@@ -1,3 +1,4 @@
+import {eventZone, wallTime, fromWallTime} from '../../../../utils/eventWallTime';
 import ReminderOptions from '../shared/ReminderOptions';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 // components/dashboard/Events/EditEvent/EditEvent.tsx
@@ -58,6 +59,7 @@ const EditEvent: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [event, setEvent] = useState<Event | null>(null);
+  const zone = eventZone(event?.timeZone);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState<EventFormData>({
@@ -217,9 +219,10 @@ const EditEvent: React.FC = () => {
         const eventData = await EventService.getEventById(id, user.id);
         if (eventData) {
           setEvent(eventData);
-          const eventDate = new Date(eventData.date);
+          const zone = eventZone(eventData.timeZone);
+          const start = wallTime(new Date(eventData.date), zone);
           const deadline = eventData.rsvpDeadline
-            ? new Date(eventData.rsvpDeadline)
+            ? wallTime(new Date(eventData.rsvpDeadline), zone)
             : null;
           const initialData: EventFormData = {
             coverPattern: resolveEventCover(
@@ -232,10 +235,10 @@ const EditEvent: React.FC = () => {
                 : 'pattern',
             title: eventData.title,
             description: eventData.description,
-            date: format(eventDate, 'yyyy-MM-dd'),
-            time: format(eventDate, 'HH:mm'),
-            rsvpDeadlineDate: deadline ? format(deadline, 'yyyy-MM-dd') : '',
-            rsvpDeadlineTime: deadline ? format(deadline, 'HH:mm') : '',
+            date: start.slice(0,10),
+            time: start.slice(11),
+            rsvpDeadlineDate: deadline ? deadline.slice(0,10) : '',
+            rsvpDeadlineTime: deadline ? deadline.slice(11) : '',
             location: eventData.location,
             latitude: eventData.latitude, longitude: eventData.longitude,
             allowPlusOne: eventData.allowPlusOne ?? false, requireRSVP: eventData.requireRSVP ?? true,
@@ -310,6 +313,8 @@ const EditEvent: React.FC = () => {
 
     if (!formData.time) {
       newErrors.time = 'Godzina wydarzenia jest wymagana';
+    } else if (formData.date && Number.isNaN(fromWallTime(formData.date + 'T' + formData.time, zone, event?.date).getTime())) {
+      newErrors.time = 'Ta godzina nie istnieje w strefie ' + zone;
     }
 
     if (!formData.location.trim()) {
@@ -326,13 +331,11 @@ const EditEvent: React.FC = () => {
       } else if (!formData.rsvpDeadlineTime) {
         newErrors.rsvpDeadlineTime = 'Uzupełnij godzinę terminu RSVP';
       } else {
-        const deadline = new Date(
-          `${formData.rsvpDeadlineDate}T${formData.rsvpDeadlineTime}`
-        );
+        const deadline = fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event?.rsvpDeadline ?? undefined);
         if (Number.isNaN(deadline.getTime())) {
           newErrors.rsvpDeadlineDate = 'Nieprawidłowy termin RSVP';
         } else if (formData.date && formData.time) {
-          const eventDateTime = new Date(`${formData.date}T${formData.time}`);
+          const eventDateTime = fromWallTime(formData.date + 'T' + formData.time, zone, event?.date ?? undefined);
           if (
             !Number.isNaN(eventDateTime.getTime()) &&
             deadline.getTime() > eventDateTime.getTime()
@@ -356,12 +359,10 @@ const EditEvent: React.FC = () => {
     setSaving(true);
 
     try {
-      const eventDateTime = new Date(`${formData.date}T${formData.time}`);
+      const eventDateTime = fromWallTime(formData.date + 'T' + formData.time, zone, event?.date ?? undefined);
       const rsvpDeadline =
         formData.rsvpDeadlineDate && formData.rsvpDeadlineTime
-          ? new Date(
-              `${formData.rsvpDeadlineDate}T${formData.rsvpDeadlineTime}`
-            )
+          ? fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event?.rsvpDeadline ?? undefined)
           : null;
 
       const updateData = {
@@ -644,7 +645,7 @@ const EditEvent: React.FC = () => {
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="date">
                   <Calendar size={20} />
-                  Data wydarzenia *
+                  Data wydarzenia * ({zone})
                 </label>
                 <input
                   type="date"

@@ -1,7 +1,7 @@
+import { eventZone, daysUntilEvent } from '../../../../utils/eventWallTime';
 // components/dashboard/Events/EventsList/EventsList.tsx
 import { useDateFormats } from '../../../../hooks/useAppearance';
 import React, { useState, useRef, useEffect } from 'react';
-import { isToday, isTomorrow, isPast } from 'date-fns';
 import {
   MapPin,
   Users,
@@ -64,18 +64,13 @@ const EventsList: React.FC<EventsListProps> = ({
     };
   }, [activeMenu]);
 
-  const getDateLabel = (date: Date) => {
-    if (isToday(date)) return 'Dzisiaj';
-    if (isTomorrow(date)) return 'Jutro';
-    if (isPast(date)) return 'Minęło';
-
-    const now = new Date();
-    const diffDays = Math.ceil(
-      (date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
-    );
-
-    if (diffDays <= 7) return `Za ${diffDays} dni`;
-    return display.date(date);
+  const getDateLabel = (item: Event) => {
+    const zone = eventZone(item.timeZone);
+    const days = daysUntilEvent(item.date, zone);
+    if (days === 0) return 'Dzisiaj';
+    if (days === 1) return 'Jutro';
+    if (days < 0) return 'Minęło';
+    return days <= 7 ? 'Za ' + days + ' dni' : display.date(item.date, zone);
   };
 
   const getGuestStats = (event: Event) => {
@@ -174,14 +169,14 @@ const EventsList: React.FC<EventsListProps> = ({
               <div className="events-list__cell events-list__cell--date">
                 <div className="events-list__date-info">
                   <div className="events-list__date-label">
-                    {getDateLabel(event.date)}
+                    {getDateLabel(event)}
                   </div>
                   <div className="events-list__date-time">
                     <Clock size={14} />
-                    {display.time(event.date)}
+                    {display.time(event.date, eventZone(event.timeZone))}
                   </div>
                   <div className="events-list__date-full">
-                    {display.date(event.date)}
+                    {display.date(event.date, eventZone(event.timeZone))}
                   </div>
                 </div>
               </div>

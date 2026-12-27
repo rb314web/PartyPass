@@ -1,3 +1,4 @@
+import { effectivePlan } from './effectivePlan';
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
@@ -46,7 +47,7 @@ export const beginPayment = secure.https.onCall(async (data, context) => {
   const order = db.collection('payments').doc();
   await db.runTransaction(async tx => {
     const profile = await tx.get(db.doc('users/' + uid));
-    if (!profile.exists || profile.get('planType') !== 'starter')
+    if (!profile.exists || effectivePlan(profile.data()) !== 'starter')
       throw new HttpsError(
         'failed-precondition',
         'Płatny plan jest już aktywny lub profil jest niedostępny.'
@@ -155,7 +156,7 @@ export async function settle(fields: Record<string, string>) {
       const account = db.doc('users/' + payment.userId);
       const profile = await tx.get(account);
       if (!profile.exists) return false;
-      const active = profile.get('planType');
+      const active = effectivePlan(profile.data());
       if (active !== 'starter' && active !== payment.plan) {
         tx.update(order, { requiresReview: true, remoteId: fields.remoteID });
         functions.logger.error('Konflikt opłaconych planów', {

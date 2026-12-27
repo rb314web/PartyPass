@@ -1,19 +1,30 @@
 import { test, expect } from '@playwright/test';
 
-for (const scenario of ['active', 'expired', 'retry']) {
+for (const scenario of ['active', 'expired', 'retry', 'changed']) {
   const expired = scenario === 'expired';
   test(
-    scenario === 'retry'
-      ? 'guest can reopen the same invitation after a missing callable'
-      : expired
-        ? 'expired invitation hides details'
-        : 'RSVP uses only the invitation preview and accepts a companion',
+    scenario === 'changed'
+      ? 'stale RSVP requires a refreshed guest list and clears the old form'
+      : scenario === 'retry'
+        ? 'guest can reopen the same invitation after a missing callable'
+        : expired
+          ? 'expired invitation hides details'
+          : 'RSVP uses only the invitation preview and accepts a companion',
     async ({ page }) => {
+      if (scenario === 'changed')
+        await page.setViewportSize({ width: 360, height: 800 });
       const token = 'example-invitation-id';
       const date = Date.now() + 86400000;
       let failRead = scenario === 'retry';
+      let changed = false;
       let response:
-        | { status: string; plusOne: boolean; attendingMemberIds?: string[] }
+        | {
+            status: string;
+            plusOne: boolean;
+            attendingMemberIds?: string[];
+            partyVersion: number;
+            memberDietary?: Record<string, string>;
+          }
         | undefined;
       const external: string[] = [];
       if (!expired)
@@ -72,9 +83,10 @@ for (const scenario of ['active', 'expired', 'retry']) {
                         firstName: 'Ala',
                         lastName: 'Test',
                         email: 'ala@example.org',
-                        ...(response
+                        partyVersion: response || changed ? 1 : 0,
+                        ...(response || changed
                           ? {
-                              status: 'accepted',
+                              status: changed ? 'pending' : 'accepted',
                               invitedSeatCount: 2,
                               invitationKind: 'individual_with_companion',
                               attendingMemberIds: ['a', 'b'],
@@ -89,6 +101,7 @@ for (const scenario of ['active', 'expired', 'retry']) {
                                   id: 'b',
                                   role: 'companion',
                                   firstName: 'Jan',
+                                  dietaryRestrictions: 'Poprzednia dieta',
                                   lastName: 'Test',
                                 },
                               ],
@@ -101,6 +114,21 @@ for (const scenario of ['active', 'expired', 'retry']) {
             });
           }
           if (url.pathname === '/processRSVPResponse') {
+            if (scenario === 'changed' && !changed) {
+              expect(data.response.partyVersion).toBe(0);
+              changed = true;
+              return route.fulfill({
+                status: 400,
+                headers,
+                json: {
+                  error: {
+                    status: 'FAILED_PRECONDITION',
+                    message: 'Skład się zmienił',
+                    details: { reason: 'party-changed' },
+                  },
+                },
+              });
+            }
             response = data.response;
             return route.fulfill({
               headers,
@@ -135,14 +163,56 @@ for (const scenario of ['active', 'expired', 'retry']) {
           page.getByText('Odpowiedź jest opcjonalna.')
         ).toBeVisible();
         const artwork = page.locator('.invite-pass__art');
-        await expect(artwork).toHaveAttribute('data-pattern', 'occasion-wedding');
-        await expect(artwork).toHaveCSS('background-image', /occasions\/wedding\.svg/);
+        await expect(artwork).toHaveAttribute(
+          'data-pattern',
+          'occasion-wedding'
+        );
+        await expect(artwork).toHaveCSS(
+          'background-image',
+          /occasions\/wedding\.svg/
+        );
         await page.locator('.rsvp-option--accepted').click();
         await page.getByText('Przyjdę z osobą towarzyszącą (+1)').click();
         await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
+        if (scenario === 'changed') {
+          await expect(page.getByRole('alert')).toContainText(
+            'Skład zaproszenia się zmienił'
+          );
+          const submit = page.locator('.rsvp-form-card button[type=submit]');
+          await expect(submit).toBeDisabled();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth)
+          ).toBeLessThanOrEqual(360);
+          await page
+            .getByRole('button', { name: 'Odśwież zaproszenie' })
+            .click();
+          await expect(
+            page.getByText('Skład zaproszenia się zmienił')
+          ).toHaveCount(0);
+          await expect(submit).toBeDisabled();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth)
+          ).toBeLessThanOrEqual(360);
+          await page.locator('.rsvp-option--accepted').click();
+          await page.getByRole('checkbox', { name: 'Ala Test' }).uncheck();
+          const diet = page.locator('.rsvp-party__dietary');
+          await expect(diet).toHaveValue('Poprzednia dieta');
+          await diet.fill('');
+          await page.locator('#invite-notes').focus();
+          await expect(diet).toHaveValue('');
+          await submit.click();
+          await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
+          expect(response).toMatchObject({
+            partyVersion: 1,
+            attendingMemberIds: ['b'],
+            memberDietary: { b: '' },
+          });
+          return;
+        }
         await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
         await expect(page.locator('.invite-confirmation')).toHaveAttribute(
-          'data-pattern', 'occasion-wedding'
+          'data-pattern',
+          'occasion-wedding'
         );
         expect(response).toMatchObject({ status: 'accepted', plusOne: true });
         await page.getByRole('button', { name: 'Zmień odpowiedź' }).click();
@@ -153,6 +223,7 @@ for (const scenario of ['active', 'expired', 'retry']) {
         await expect(
           page.getByRole('button', { name: 'Zmień odpowiedź' })
         ).toBeVisible();
+        expect(response?.partyVersion).toBe(1);
         expect(response?.attendingMemberIds).toEqual(['a']);
       }
       expect(

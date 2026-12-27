@@ -129,7 +129,7 @@ Opcjonalne:
 
 ## Wysyłka zaproszeń po aktualizacji
 
-Zaproszenia i przypomnienia e-mail przechodzą przez funkcję `sendInvitations` (do 100 adresatów w jednej wysyłce). Przed aktualizacją klienta skonfiguruj w Functions `emailjs.service_id`, `emailjs.public_key` i `emailjs.invitation_template_id` oraz zezwól w EmailJS na wywołania serwerowe. Wdróż Functions razem z zależnościami z katalogu `functions`. Same zmienne w przeglądarce nie wystarczą.
+Zaproszenia i przypomnienia e-mail przechodzą przez funkcję `sendInvitations` (do 100 adresatów w panelu, partie po 10). Przed aktualizacją klienta skonfiguruj [zmienne środowiskowe Functions](functions/README.md) oraz zezwól w EmailJS na wywołania serwerowe. Wdróż Functions razem z zależnościami z katalogu `functions`. Same zmienne w przeglądarce nie wystarczą.
 
 W szablonie zaproszenia zachowaj link `{{rsvp_url}}`. Opcja QR przekazuje do `qr_code` obraz PNG jako data URL lub pusty ciąg. Dodaj do szablonu HTML poniższy fragment i sprawdź oba warianty na skrzynce testowej. Część programów pocztowych ukrywa obrazy osadzone w ten sposób.
 
@@ -145,7 +145,7 @@ Strefę czasową wydarzenia ustala urządzenie organizatora podczas zapisu termi
 
 W kreatorze i edytorze wydarzenia można zaznaczyć oba terminy lub jeden z nich. Są liczone jako 168 i 24 godziny przed rozpoczęciem. Domyślnie oba są wyłączone, również dla starszych wydarzeń i kopii. Odznaczenie opcji i zapis wyłącza kolejne wysyłki.
 
-Funkcja `sendScheduledReminders` działa co 5 minut przez Cloud Scheduler. Potrzebuje konfiguracji EmailJS opisanej powyżej i publicznego adresu HTTPS aplikacji w `app.base_url` lub `APP_BASE_URL` po stronie Functions. Wdróż ją razem z `eventCommand`, `sendInvitations` i nowym klientem. Sprawdź harmonogram i logi na projekcie testowym.
+Funkcja `sendScheduledReminders` działa co 5 minut przez Cloud Scheduler. Potrzebuje konfiguracji EmailJS opisanej powyżej i publicznego adresu HTTPS aplikacji w `APP_BASE_URL` po stronie Functions. Wdróż ją razem z `eventCommand`, `sendInvitations` i nowym klientem. Sprawdź harmonogram i logi na projekcie testowym.
 
 Wiadomość otrzyma tylko gość bez odpowiedzi, z aktywnym linkiem i wcześniejszym zaproszeniem e-mail zarejestrowanym przez PartyPass na ten sam adres. Po zamknięciu RSVP wysyłka jest pomijana. Po opóźnieniu harmonogram nadrabia do godziny. Historia rezerwuje jedną próbę na gościa, termin i datę wydarzenia. Przy braku potwierdzenia sprawdź EmailJS przed ręczną wysyłką. Wiadomości korzystają z limitu konta EmailJS.
 
@@ -177,6 +177,10 @@ npx firebase emulators:exec --project demo-partypass --only firestore 'node --te
 
 Po zatrzymaniu podglądu uruchom `npm run test:rsvp`. Polecenie samo uruchamia i zatrzymuje lokalne emulatory. Przed pierwszym testem zainstaluj przeglądarkę poleceniem `npx playwright install chromium`.
 
+Na czas testów Playwright tworzy w `functions/.secret.local` demonstracyjną konfigurację SMS z pustą listą aktywnych kont. Po zakończeniu usuwa tylko własny, niezmieniony plik. Jeśli plik już istnieje, Playwright pozostawia go bez zmian. W takim przypadku emulator użyje lokalnego `SMS_CONFIG` i testowe konto organizatora powinno mieć wyłączone SMS. Testy wysyłki do Twilio korzystają z atrapy.
+
+Scenariusz z dwoma oknami przeglądarki sprawdza zmianę partnera w trakcie wypełniania RSVP. Stara odpowiedź ma zostać odrzucona bez zmiany liczników. Po odświeżeniu gość wybiera nową osobę, a poprzednia dieta nie może zostać do niej przypisana.
+
 Testy w Chromium obejmują tworzenie wydarzenia i kontaktu, otwarcie linku przez gościa bez konta, odpowiedź z osobą towarzyszącą, wygaśnięcie zaproszenia, duplikowanie wydarzenia oraz usuwanie konta z plikami. Test usuwania sprawdza działanie funkcji po skasowaniu użytkownika w Auth. Emulator Storage korzysta z domyślnych reguł projektu demonstracyjnego. Uprawnienia do plików w docelowym projekcie wymagają osobnego sprawdzenia.
 
 W teście zakupu Playwright przechwytuje formularz przed wysłaniem do Autopay. Lokalne funkcje obsługują zamówienie i symulowane powiadomienia ITN z jednorazowym kluczem testowym. Test sprawdza powrót do aplikacji, zmianę planu i historię zamówień. Instrukcje dotyczące rzeczywistej bramki testowej znajdziesz w [planie wdrożenia](WDROZENIE_NAPRAW.md).
@@ -202,7 +206,7 @@ Zadania testowe używają identyfikatorów demo. Zadania staging i production po
 
 Zadania GitHub Actions `prepare-staging` i `prepare-production` przygotowują paczki hostingu po ustawieniu zmiennych środowiska w GitHub. Nie publikują ich automatycznie. Sprawdź zwłaszcza konfigurację Firebase, Turnstile, EmailJS, analityki i `VITE_PAYMENTS_ENABLED` w odpowiednim środowisku. Paczka `hosting-<środowisko>-<SHA>` jest dostępna przez 7 dni. Przy wydaniu tej paczki rozpakuj ją do pustego katalogu `dist` w kopii repozytorium z tej samej rewizji, pomiń ponowną kompilację i wybierz właściwy projekt Firebase. Po publikacji porównaj `/version.json` z SHA paczki. W rejestrze wydań zapisz środowisko, datę, SHA i wynik kontroli.
 
-Przed publikacją nowego panelu wdróż zaktualizowaną funkcję `processRSVPResponse` i nową `smsAvailability` na tym samym projekcie co `sendSmsInvitations`. Obie funkcje SMS korzystają z listy aktywowanych kont w `SMS_CONFIG`. Zakup Pro nie aktywuje SMS. Sprawdź działanie konta z aktywacją i bez niej oraz skrzynkę `support@partypass.pl` używaną dla płatności wymagających weryfikacji. Po rozliczeniu konfliktu uaktualnij status zamówienia i usuń oznaczenie `requiresReview`.
+Przed publikacją nowego panelu wdróż aktualne funkcje `processRSVPResponse`, `smsAvailability` i `sendSmsInvitations` w tym samym projekcie. Funkcja wysyłająca SMS pomija odbiorców ze starszego klienta bez potwierdzonego numeru (`expectedPhone`). Obie funkcje SMS korzystają z listy aktywowanych kont w `SMS_CONFIG`. Zakup Pro nie aktywuje SMS. Sprawdź działanie konta z aktywacją i bez niej oraz skrzynkę `support@partypass.pl` używaną dla płatności wymagających weryfikacji. Po rozliczeniu konfliktu uaktualnij status zamówienia i usuń oznaczenie `requiresReview`.
 
 Poniższe polecenia dotyczą wyłącznie hostingu. Zmiany backendu oraz reguł wprowadź zgodnie z [procedurą wdrożenia](WDROZENIE_NAPRAW.md).
 

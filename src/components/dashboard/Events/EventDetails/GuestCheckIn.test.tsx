@@ -1,0 +1,97 @@
+import React, { useState } from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Contact, Event, EventGuest } from '../../../../types';
+import GuestCheckIn from './GuestCheckIn';
+
+const mock = vi.hoisted(() => ({
+  stop: vi.fn(),
+  update: vi.fn(),
+  count: 2,
+  version: 0,
+}));
+vi.mock('../../../../config/firestore', () => ({ db: {} }));
+vi.mock('../../../../services/firebase/newRSVPService', () => ({
+  NewRSVPService: {},
+}));
+vi.mock('../../../../services/firebase/eventGuestService', () => ({
+  EventGuestService: {
+    fromGuestSnapshot: async () => [
+      {
+        id: 'a',
+        status: 'accepted',
+        checkedInCount: 1,
+        invitedSeatCount: 2,
+        firstName: 'Anna',
+        lastName: 'Test',
+        contact: {
+          firstName: 'Anna',
+          lastName: 'Test',
+          email: 'anna@example.test',
+        },
+      },
+    ],
+  },
+}));
+vi.mock('firebase/firestore', () => ({
+  collection: vi.fn(),
+  where: vi.fn(),
+  query: vi.fn(),
+  doc: vi.fn(),
+  onSnapshot: (_query: unknown, next: (value: object) => void) => {
+    next({});
+    return mock.stop;
+  },
+  runTransaction: (_db: unknown, run: (tx: object) => Promise<boolean>) =>
+    run({
+      get: async () => ({
+        exists: () => true,
+        get: (key: string) =>
+          key === 'eventId'
+            ? 'event'
+            : key === 'checkedInCount'
+              ? mock.count
+              : key === 'partyVersion'
+                ? mock.version
+                : undefined,
+      }),
+      update: mock.update,
+    }),
+}));
+function Entry() {
+  const [guests, setGuests] = useState<(EventGuest & { contact: Contact })[]>(
+    []
+  );
+  return (
+    <GuestCheckIn
+      event={{ id: 'event', title: 'Test' } as Event}
+      guests={guests}
+      onGuests={setGuests}
+      onClose={vi.fn()}
+    />
+  );
+}
+it('shows live RSVP and rejects an outdated entry count without overwriting it', async () => {
+  const user = userEvent.setup();
+  const view = render(<Entry />);
+  expect(await screen.findByText('anna@example.test')).toBeVisible();
+  expect(screen.getByText(/Potwierdził/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '2 osoby' }));
+  expect(await screen.findByText(/Lista się zmieniła/)).toBeVisible();
+  expect(mock.update).not.toHaveBeenCalled();
+  view.unmount();
+  expect(mock.stop).toHaveBeenCalledTimes(1);
+});
+
+it('rejects a stale party at the same arrival count', async () => {
+  const user = userEvent.setup();
+  mock.count = 1;
+  mock.version = 2;
+  const view = render(<Entry />);
+  await user.click(await screen.findByRole('button', { name: '2 osoby' }));
+  expect(await screen.findByText(/Lista się zmieniła/)).toBeVisible();
+  expect(mock.update).not.toHaveBeenCalled();
+  view.unmount();
+  mock.count = 2;
+  mock.version = 0;
+});

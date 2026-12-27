@@ -3,6 +3,7 @@ import {
   collection,
   doc,
   documentId,
+  type QuerySnapshot,
   getDocs,
   runTransaction,
   query,
@@ -25,11 +26,17 @@ import {
   getAttendingCountFromGuest,
   getInvitedSeatCount,
   getStatusSeatContribution,
+  resolvePartyMembers,
   isLegacyCompanionDocument,
   aggregateRsvpCountsFromGuests,
   type EventRsvpCounts,
 } from '../../utils/partyInvitationUtils';
 import { eventCommand, refreshDashboard } from './eventCommand';
+import {
+  groupDiet,
+  invitationDiet,
+} from '../../../functions/src/invitationDiet';
+import { normalizePhone, standalonePhone } from '../../../functions/src/phone';
 
 export class EventGuestService {
   /**
@@ -73,6 +80,9 @@ export class EventGuestService {
     const invitedAt = (eventGuestData.invitedAt as Timestamp).toDate();
     const baseFields = {
       id: eventGuestDoc.id,
+      partyVersion: Number(eventGuestData.partyVersion ?? 0),
+      replyVersion: Number(eventGuestData.replyVersion ?? 0),
+      manualEmail: eventGuestData.manualEmail as EventGuest['manualEmail'],
       checkedInCount: Number(eventGuestData.checkedInCount ?? 0),
       eventId: eventGuestData.eventId as string,
       contactId: eventGuestData.contactId as string | undefined,
@@ -126,8 +136,14 @@ export class EventGuestService {
         lastName: contactData.lastName as string,
         email: contactData.email as string,
         phone: contactData.phone as string | undefined,
-        dietaryRestrictions: (eventGuestData.rsvpDietaryRestrictions ??
-          contactData.dietaryRestrictions) as string | undefined,
+        dietaryRestrictions:
+          getInvitedSeatCount(baseFields) > 1
+            ? groupDiet(
+                eventGuestData,
+                contactData.dietaryRestrictions as string | undefined
+              )
+            : ((eventGuestData.rsvpDietaryRestrictions ??
+                contactData.dietaryRestrictions) as string | undefined),
         notes: eventGuestData.rsvpNotes as string | undefined,
         contact: {
           id: eventGuestData.contactId as string,
@@ -149,16 +165,22 @@ export class EventGuestService {
       };
     }
 
+    const phone = standalonePhone(eventGuestData);
     return {
       ...baseFields,
+      phoneConflict: phone === null,
       firstName: (eventGuestData.firstName as string) || '',
       lastName: (eventGuestData.lastName as string) || '',
       email: (eventGuestData.email as string) || '',
-      phone: (eventGuestData.phone || eventGuestData.phoneNumber) as
-        | string
-        | undefined,
-      dietaryRestrictions: (eventGuestData.rsvpDietaryRestrictions ??
-        eventGuestData.dietaryRestrictions) as string | undefined,
+      phone: phone ?? undefined,
+      dietaryRestrictions:
+        getInvitedSeatCount(baseFields) > 1
+          ? groupDiet(
+              eventGuestData,
+              eventGuestData.dietaryRestrictions as string | undefined
+            )
+          : ((eventGuestData.rsvpDietaryRestrictions ??
+              eventGuestData.dietaryRestrictions) as string | undefined),
       notes: (eventGuestData.rsvpNotes ?? eventGuestData.notes) as
         | string
         | undefined,
@@ -168,9 +190,7 @@ export class EventGuestService {
         email: (eventGuestData.email as string) || '',
         firstName: (eventGuestData.firstName as string) || '',
         lastName: (eventGuestData.lastName as string) || '',
-        phone: (eventGuestData.phone || eventGuestData.phoneNumber) as
-          | string
-          | undefined,
+        phone: phone ?? undefined,
         dietaryRestrictions: eventGuestData.dietaryRestrictions as
           | string
           | undefined,
@@ -200,54 +220,61 @@ export class EventGuestService {
 
       const snapshot = await getDocs(eventGuestsQuery);
 
-      // Pobierz wszystkie powiązane kontakty jednym zestawem zapytań
-      // Firestore 'in' obsługuje max 30 wartości – dzielimy na partie po 10.
-      const contactIds = Array.from(
-        new Set(
-          snapshot.docs
-            .map(d => d.data().contactId)
-            .filter((cid): cid is string => Boolean(cid))
-        )
-      );
-      const contactsMap = new Map<string, any>();
-      if (contactIds.length) {
-        const batchSize = 10;
-        const batches: string[][] = [];
-        for (let i = 0; i < contactIds.length; i += batchSize) {
-          batches.push(contactIds.slice(i, i + batchSize));
-        }
-        await Promise.all(
-          batches.map(async batch => {
-            const contactsQuery = query(
-              collection(db, COLLECTIONS.CONTACTS),
-              where('userId', '==', auth.currentUser?.uid ?? ''),
-              where(documentId(), 'in', batch)
-            );
-            const contactsSnapshot = await getDocs(contactsQuery);
-            contactsSnapshot.docs.forEach(c => contactsMap.set(c.id, c.data()));
-          })
-        );
-      }
-
-      const rawGuests: (EventGuest & { contact: Contact })[] = [];
-
-      for (const eventGuestDoc of snapshot.docs) {
-        const mapped = this.mapGuestDocument(eventGuestDoc, contactsMap);
-        if (mapped) rawGuests.push(mapped);
-      }
-
-      const eventGuests = rawGuests.filter(
-        guest => !isLegacyCompanionDocument(guest, rawGuests)
-      );
-
-      eventGuests.sort((a, b) => b.invitedAt.getTime() - a.invitedAt.getTime());
-
-      return eventGuests;
-    } catch (error: any) {
+      return await this.fromGuestSnapshot(snapshot);
+    } catch (error: unknown) {
       throw new Error(
-        `Błąd podczas pobierania gości wydarzenia: ${error.message}`
+        'Błąd podczas pobierania gości wydarzenia: ' + String(error)
       );
     }
+  }
+
+  static async fromGuestSnapshot(
+    snapshot: QuerySnapshot,
+    contactsMap = new Map<string, Record<string, unknown>>()
+  ) {
+    const uid = auth.currentUser?.uid;
+    const ids = [
+      ...new Set(
+        snapshot.docs
+          .map(row => row.get('contactId'))
+          .filter(
+            (id): id is string =>
+              typeof id === 'string' && !!id && !contactsMap.has(id)
+          )
+      ),
+    ];
+    // Up to four queries in flight, each with at most 30 distinct document IDs.
+    const load = async () => {
+      while (ids.length) {
+        const batch = ids.splice(0, 30);
+        const contacts = await getDocs(
+          query(
+            collection(db, COLLECTIONS.CONTACTS),
+            where('userId', '==', uid ?? ''),
+            where(documentId(), 'in', batch)
+          )
+        );
+        contacts.docs.forEach(row => contactsMap.set(row.id, row.data()));
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(4, Math.ceil(ids.length / 30)) }, load)
+    );
+
+    const rawGuests: (EventGuest & { contact: Contact })[] = [];
+
+    for (const eventGuestDoc of snapshot.docs) {
+      const mapped = this.mapGuestDocument(eventGuestDoc, contactsMap);
+      if (mapped) rawGuests.push(mapped);
+    }
+
+    const eventGuests = rawGuests.filter(
+      guest => !isLegacyCompanionDocument(guest, rawGuests)
+    );
+
+    eventGuests.sort((a, b) => b.invitedAt.getTime() - a.invitedAt.getTime());
+
+    return eventGuests;
   }
 
   /**
@@ -293,10 +320,23 @@ export class EventGuestService {
                 : 1;
         }
 
+        const members = resolvePartyMembers(eventGuestData as EventGuest);
+        const selected = members.filter(m =>
+          eventGuestData.attendingMemberIds?.includes(m.id)
+        );
+        const attendingMemberIds =
+          newAttending === 0
+            ? []
+            : (selected.length === newAttending
+                ? selected
+                : members.slice(0, newAttending)
+              ).map(member => member.id);
         tx.update(eventGuestRef, {
           status: newStatus,
+          replyVersion: increment(1),
+          attendingMemberIds,
           attendingCount: newAttending,
-          respondedAt: Timestamp.now(),
+          respondedAt: newStatus === 'pending' ? null : Timestamp.now(),
           updatedAt: Timestamp.now(),
         });
 
@@ -331,6 +371,29 @@ export class EventGuestService {
     }
   }
 
+  static async confirmGuestPhone(
+    eventId: string,
+    guestId: string,
+    value: string
+  ) {
+    const phone = value.trim();
+    if (phone && !normalizePhone(phone))
+      throw new Error('Sprawdź numer telefonu.');
+    const ref = doc(db, COLLECTIONS.GUESTS, guestId);
+    await runTransaction(db, async tx => {
+      const guest = (await tx.get(ref)).data();
+      if (
+        !guest ||
+        guest.eventId !== eventId ||
+        guest.contactId ||
+        standalonePhone(guest) !== null
+      )
+        throw new Error('Dane gościa zmieniły się. Odśwież listę.');
+      tx.update(ref, { phone, phoneNumber: phone, updatedAt: Timestamp.now() });
+    });
+    refreshDashboard();
+  }
+
   /**
    * Usuwa gościa z wydarzenia
    */
@@ -352,12 +415,17 @@ export class EventGuestService {
       firstName?: string;
       lastName?: string;
       dietaryRestrictions?: string;
+      dietaryConfirmed?: boolean;
     },
     invitationKind:
       | 'couple'
-      | 'individual_with_companion' = 'individual_with_companion'
+      | 'individual_with_companion' = 'individual_with_companion',
+    version?: Pick<EventGuest, 'id' | 'partyVersion' | 'replyVersion'>
   ): Promise<void> {
     await eventCommand('changeParty', {
+      ...(version && { guestId: version.id }),
+      partyVersion: version?.partyVersion ?? 0,
+      replyVersion: version?.replyVersion ?? 0,
       eventId,
       contactId,
       kind: plusOneType === 'none' ? 'individual' : invitationKind,
@@ -397,7 +465,7 @@ export class EventGuestService {
           respondedAt: data.respondedAt?.toDate(),
           sentAt: data.lastInvitationSentAt?.toDate(),
           reply: data.rsvpNotes,
-          diet: data.rsvpDietaryRestrictions,
+          diet: invitationDiet(data),
           eventNotes: data.eventSpecificNotes,
         });
         links.set(data.eventId, ids);

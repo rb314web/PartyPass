@@ -1,3 +1,4 @@
+import {eventZone} from '../../../../utils/eventWallTime';
 import { Feedback } from '../../../common/Toast/Toast';
 import React, { useState, useEffect } from 'react';
 import { CalendarPlus } from 'lucide-react';
@@ -309,7 +310,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
                   value={event.id}
                   disabled={availableSeats(event) === 0}
                 >
-                  {event.title} — {event.date.toLocaleDateString('pl-PL')}{' '}
+                  {event.title} — {event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone)})}{' '}
                   {event.maxGuests > 0
                     ? ` · wolne: ${availableSeats(event)}`
                     : ''}

@@ -1,3 +1,4 @@
+import RouteMetadata from './components/RouteMetadata';
 // App.tsx
 import React, { useEffect, Suspense, lazy } from 'react';
 import {
@@ -53,6 +54,7 @@ function AppContent() {
           <AuthProvider>
             <LanguageProvider>
             <Router>
+              <RouteMetadata />
               <AnalyticsListener />
               <ScrollToTop />
               <LanguageContentTransition>

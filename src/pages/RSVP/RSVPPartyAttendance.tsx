@@ -54,8 +54,9 @@ const RSVPPartyAttendance: React.FC<RSVPPartyAttendanceProps> = ({
                 <input
                   type="text"
                   className="rsvp-input rsvp-party__dietary"
-                  placeholder={t('rsvp.form.placeholders.plusOneDietary')}
-                  value={memberDietary[member.id] || member.dietaryRestrictions || ''}
+                  aria-label={name + ' — ' + t('rsvp.form.labels.dietaryRestrictions')}
+                  placeholder={t('rsvp.form.labels.dietaryRestrictions')}
+                  value={memberDietary[member.id] ?? member.dietaryRestrictions ?? ''}
                   disabled={disabled}
                   onChange={e => onDietaryChange(member.id, e.target.value)}
                 />

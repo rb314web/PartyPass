@@ -4,7 +4,14 @@ import { assertOpen } from './delivery';
 import axios from 'axios';
 import { createHash } from 'crypto';
 
-type Recipient = { eventGuestId: string; rsvpToken: string };
+import { normalizePhone, standalonePhone } from './phone';
+export { normalizePhone } from './phone';
+
+type Recipient = {
+  eventGuestId: string;
+  rsvpToken: string;
+  expectedPhone: string;
+};
 type SmsOutcome = {
   status: 'failed' | 'sent' | 'skipped';
   retryable?: boolean;
@@ -17,13 +24,6 @@ type Request = {
 };
 const validId = (id: unknown) =>
   typeof id === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(id);
-
-export function normalizePhone(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const number = value.replace(/[\s()-]/g, '').replace(/^00/, '+');
-  if (/^[1-9]\d{8}$/.test(number)) return '+48' + number;
-  return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
-}
 
 function smsConfig(uid: string) {
   const ErrorType = functions.https.HttpsError;
@@ -42,14 +42,19 @@ function smsConfig(uid: string) {
   return { sid, token, from, origin };
 }
 
-export const smsAvailability = functions.runWith({ secrets: ['SMS_CONFIG'] })
+export const smsAvailability = functions
+  .runWith({ secrets: ['SMS_CONFIG'] })
   .https.onCall((_data, context) => {
-    if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Zaloguj się');
+    if (!context.auth)
+      throw new functions.https.HttpsError('unauthenticated', 'Zaloguj się');
     try {
       smsConfig(context.auth.uid);
       return { enabled: true };
     } catch (error) {
-      if (error instanceof functions.https.HttpsError && error.code === 'permission-denied')
+      if (
+        error instanceof functions.https.HttpsError &&
+        error.code === 'permission-denied'
+      )
         return { enabled: false };
       throw error;
     }
@@ -90,51 +95,14 @@ export async function sendSms(
   async function deliver({
     eventGuestId,
     rsvpToken,
+    expectedPhone,
   }: Recipient): Promise<SmsOutcome> {
-    const guest = (
-      await db.collection('guests').doc(eventGuestId).get()
-    ).data();
-    if (!guest || guest.eventId !== eventId)
-      return failed('Gość nie należy do wydarzenia.');
-    if (kind === 'reminder' && guest.status && guest.status !== 'pending')
-      return { status: 'skipped', error: 'Gość już odpowiedział.' };
-    let phone = guest.phone;
-    if (guest.contactId) {
-      if (!validId(guest.contactId)) return failed('Nieprawidłowy kontakt.');
-      const contact = (
-        await db.collection('contacts').doc(guest.contactId).get()
-      ).data();
-      if (!contact || contact.userId !== uid)
-        return failed('Kontakt jest niedostępny.');
-      phone = contact.phone ?? phone;
-    }
-    const to = normalizePhone(phone);
-    if (!to)
-      return phone
-        ? failed('Popraw numer telefonu w kontaktach.', true)
-        : { status: 'skipped', error: 'Brak numeru telefonu.' };
-    const match = await db
-      .collection('rsvpTokens')
-      .where('token', '==', rsvpToken)
-      .limit(1)
-      .get();
-    const link = match.docs[0]?.data();
-    if (
-      !link ||
-      link.eventId !== eventId ||
-      (link.eventGuestId || link.guestId) !== eventGuestId ||
-      (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
-    )
-      return failed('Link RSVP jest nieaktywny. Przygotuj nowe zaproszenie.');
-
-    const current = (await db.collection('events').doc(eventId).get()).data();
-    if (!current || current.userId !== uid)
-      return failed('Wydarzenie niedostępne.');
-    try {
-      assertOpen(current);
-    } catch {
-      return failed('Termin RSVP minął.');
-    }
+    const expected = normalizePhone(expectedPhone);
+    if (!expected)
+      return {
+        status: 'skipped',
+        error: 'Odśwież listę i potwierdź numer telefonu.',
+      };
     // Reserve before POST. A timeout can mean Twilio already accepted the SMS.
     const day = new Date().toISOString().slice(0, 10);
     const key = createHash('sha256')
@@ -142,25 +110,86 @@ export async function sendSms(
       .digest('hex');
     const lock = db.collection('smsDispatches').doc(key);
     const quota = db.collection('smsUsage').doc(day + '-' + uid);
-    const reserved = await db.runTransaction(async tx => {
-      if ((await tx.get(lock)).exists) return 'duplicate';
-      const count = (await tx.get(quota)).data()?.count || 0;
-      if (count >= 100) return 'limit';
-      tx.set(quota, { userId: uid, count: count + 1 });
-      tx.create(lock, { userId: uid, status: 'pending', day });
-      return 'reserved';
-    });
-    if (reserved === 'duplicate')
-      return {
-        status: 'skipped',
-        error: 'Dziś podjęto już próbę wysyłki tego SMS-a.',
-      };
-    if (reserved === 'limit')
-      return failed('Osiągnięto dzienny limit 100 prób wysyłki SMS.');
+    const reserved = await db.runTransaction<SmsOutcome | { to: string }>(
+      async tx => {
+        const guest = (
+          await tx.get(db.collection('guests').doc(eventGuestId))
+        ).data();
+        if (!guest || guest.eventId !== eventId)
+          return failed('Gość nie należy do wydarzenia.');
+        if (kind === 'reminder' && guest.status && guest.status !== 'pending')
+          return { status: 'skipped', error: 'Gość już odpowiedział.' };
+        let phone: unknown;
+        if (guest.contactId) {
+          if (!validId(guest.contactId))
+            return failed('Nieprawidłowy kontakt.');
+          const contact = (
+            await tx.get(db.collection('contacts').doc(guest.contactId))
+          ).data();
+          if (!contact || contact.userId !== uid)
+            return failed('Kontakt jest niedostępny.');
+          phone = contact.phone;
+        } else {
+          phone = standalonePhone(guest);
+          if (phone === null)
+            return {
+              status: 'skipped',
+              error:
+                'Rozbieżne numery telefonu. Potwierdź numer na liście gości.',
+            };
+        }
+        const to = normalizePhone(phone);
+        if (!to)
+          return phone
+            ? failed('Popraw numer telefonu w kontaktach.')
+            : { status: 'skipped', error: 'Brak numeru telefonu.' };
+        if (to !== expected)
+          return {
+            status: 'skipped',
+            error: 'Numer zmienił się. Odśwież listę i potwierdź odbiorcę.',
+          };
+        const match = await tx.get(
+          db.collection('rsvpTokens').where('token', '==', rsvpToken).limit(1)
+        );
+        const link = match.docs[0]?.data();
+        if (
+          !link ||
+          link.eventId !== eventId ||
+          (link.eventGuestId || link.guestId) !== eventGuestId ||
+          (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
+        )
+          return failed(
+            'Link RSVP jest nieaktywny. Przygotuj nowe zaproszenie.'
+          );
+
+        const current = (
+          await tx.get(db.collection('events').doc(eventId))
+        ).data();
+        if (!current || current.userId !== uid)
+          return failed('Wydarzenie niedostępne.');
+        try {
+          assertOpen(current);
+        } catch {
+          return failed('Termin RSVP minął.');
+        }
+        if ((await tx.get(lock)).exists)
+          return {
+            status: 'skipped',
+            error: 'Dziś podjęto już próbę wysyłki tego SMS-a.',
+          };
+        const count = (await tx.get(quota)).data()?.count || 0;
+        if (count >= 100)
+          return failed('Osiągnięto dzienny limit 100 prób wysyłki SMS.');
+        tx.set(quota, { userId: uid, count: count + 1 });
+        tx.create(lock, { userId: uid, status: 'pending', day });
+        return { to };
+      }
+    );
+    if (!('to' in reserved)) return reserved;
     const label = kind === 'reminder' ? 'Przypomnienie' : 'Zaproszenie';
     const body = new URLSearchParams({
       From: from,
-      To: to,
+      To: reserved.to,
       Body: 'PartyPass: ' + label + '. RSVP: ' + origin + '/rsvp/' + rsvpToken,
     });
     const response = await axios

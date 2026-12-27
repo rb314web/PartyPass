@@ -1,3 +1,4 @@
+import {eventZone} from '../../../utils/eventWallTime';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
@@ -205,7 +206,7 @@ export default function ContactDetails({
                   >
                     {event.title}
                   </button>
-                  <time>{event.date.toLocaleDateString('pl-PL')}</time>
+                  <time>{event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone)})}</time>
                 </div>
                 {event.response && (
                   <p>

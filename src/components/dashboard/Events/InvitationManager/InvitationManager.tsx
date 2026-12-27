@@ -28,7 +28,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
         title="Zaproszenia"
         icon={<Send size={20} />}
         size="lg"
-        closeDisabled={!!vm.previewToken}
+        closeDisabled={!!vm.previewToken || vm.phase === 'sending'}
         ariaLabel="Zaproszenia"
       >
         <div className="inv-modal inv-modal--embedded">
@@ -66,6 +66,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
             </button>
           </div>
 
+          {vm.resume && vm.method === 'email' && <p role="status">Przywrócono odbiorców przerwanej wysyłki. Sprawdź ponownie temat i treść przed wznowieniem.</p>}
           {vm.historyError && <p role="alert">Nie udało się odczytać historii. Sprawdź poprzednie wysyłki przed ponowieniem.</p>}
           {vm.loading ? (
             <div className="inv-modal__loading">
@@ -90,12 +91,15 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
           ) : (
             <div className="inv-modal__layout">
               <GuestListPanel
+                sms={vm.method === 'sms'}
+                emailKind={vm.method === 'email' ? vm.kind : undefined}
                 sending={vm.phase === 'sending'}
                 visible={vm.visible}
                 selectedIds={vm.selectedIds}
                 totalCount={vm.filterCounts.all}
                 filter={vm.filter}
                 filterCounts={vm.filterCounts}
+                hasSelectable={vm.hasSelectable}
                 allVisibleSelected={vm.allVisibleSelected}
                 onFilterChange={vm.setFilter}
                 onToggleGuest={vm.toggleGuest}

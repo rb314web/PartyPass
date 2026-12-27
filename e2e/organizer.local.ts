@@ -134,6 +134,7 @@ test('usunięcie konta w panelu uruchamia sprzątanie Firestore i Storage tylko 
   const removed = await db.collection('events').add({
     userId: uid,
     title: 'Wydarzenie z okładką',
+    timeZone: 'Asia/Tokyo',
     description: 'Test',
     location: 'Warszawa',
     date: new Date(Date.now() + 86400000),
@@ -154,8 +155,10 @@ test('usunięcie konta w panelu uruchamia sprzątanie Firestore i Storage tylko 
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
     await expect(page).toHaveURL('/dashboard/events/' + removed.id);
     const url = new URL((await removed.get()).get('imageUrl'));
+    expect((await removed.get()).get('timeZone')).toBe('Asia/Tokyo');
     const file = bucket.file(decodeURIComponent(url.pathname.split('/o/')[1]));
     expect((await file.exists())[0]).toBe(true);
+    if (covers.length) expect((await covers[0].exists())[0]).toBe(false);
     covers.push(file);
   }
   await page.getByRole('button', { name: 'Usuń wydarzenie' }).click();
@@ -532,6 +535,15 @@ test('pierwsze kroki po rejestracji, pominięcie i powrót do przewodnika', asyn
   await expect(
     page.getByRole('heading', { name: 'Zaproszenia', exact: true })
   ).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'SMS' })).toBeDisabled();
+  await expect(
+    page.getByText('Wysyłka SMS wymaga osobnej aktywacji na koncie.')
+  ).toBeVisible();
+  await page.getByTitle('Podgląd QR').click();
+  await expect(page.getByAltText('Kod QR dla Jan')).toHaveAttribute('src', /^data:image\/png/);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Pobierz QR', exact: true }).last().click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
   // Zasymuluj potwierdzenie wysyłki, bez kontaktowania się z gościem.
   await db.collection('invitationLogs').add({
     eventId,
@@ -544,4 +556,339 @@ test('pierwsze kroki po rejestracji, pominięcie i powrót do przewodnika', asyn
   await expect(guide).toContainText('Wszystko gotowe');
   await guide.getByText('Zakończ').click();
   await expect(guide).toHaveCount(0);
+});
+
+test('Storage pozwala właścicielowi zarządzać obrazami i odrzuca obce konto', async () => {
+  const { initializeApp, deleteApp } = await import('firebase/app');
+  const { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut } = await import('firebase/auth');
+  const { getStorage, connectStorageEmulator, ref, uploadBytes, deleteObject, getMetadata } = await import('firebase/storage');
+  const client = initializeApp({projectId:'demo-partypass', apiKey:'demo', storageBucket:'demo-partypass.appspot.com'}, 'storage-test');
+  try {
+    const auth = getAuth(client);
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099');
+    const storage = getStorage(client);
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    const owner = await createOwner();
+    const other = await createOwner();
+    const file = ref(storage, 'avatars/' + owner.uid + '/test.png');
+    const upload = (contentType: string) => uploadBytes(file, new Uint8Array([1]), {contentType});
+    const denied = {code:'storage/unauthorized'};
+    await signInWithEmailAndPassword(auth, owner.email, owner.password);
+    await expect(upload('text/plain')).rejects.toMatchObject(denied);
+    await upload('image/png');
+    await signOut(auth);
+    await expect(getMetadata(file)).rejects.toMatchObject(denied);
+    await signInWithEmailAndPassword(auth, other.email, other.password);
+    await expect(getMetadata(file)).rejects.toMatchObject(denied);
+    await expect(upload('image/png')).rejects.toMatchObject(denied);
+    await expect(deleteObject(file)).rejects.toMatchObject(denied);
+    await signInWithEmailAndPassword(auth, owner.email, owner.password);
+    await deleteObject(file);
+  } finally {
+    await deleteApp(client);
+  }
+});
+
+test('wejście aktualizuje listę po dodaniu gościa na drugim stanowisku', async ({page}) => {
+  const {uid} = await login(page);
+  const event = await db.collection('events').add({
+    userId:uid, title:'Lista na żywo', date:new Date(Date.now()+86400000),
+    location:'Warszawa', description:'Test', createdAt:new Date(), updatedAt:new Date(),
+    status:'active', maxGuests:10, guestCount:1, pendingCount:1,
+  });
+  const add = (firstName:string) => db.collection('guests').add({
+    eventId:event.id, userId:uid, firstName, lastName:'Test', status:'pending',
+    invitedAt:new Date(), createdAt:new Date(), invitedSeatCount:1,
+  });
+  await add('Jan');
+  await page.goto('/dashboard/events/'+event.id);
+  await page.getByRole('button',{name:'Wejście i QR'}).click();
+  const entry=page.locator('.guest-entry');
+  await expect(entry).toContainText('Jan Test');
+  const second=await add('Anna');
+  await expect(entry).toContainText('Anna Test');
+  await second.update({status:'accepted', checkedInCount:1});
+  await expect(entry.locator('header b')).toHaveText('1 / 2');
+  await second.delete();
+  await expect(entry.locator('header b')).toHaveText('0 / 1');
+  await expect(entry).not.toContainText('Anna Test');
+});
+
+test('potwierdzenie telefonu i ręczne zmiany statusu pary w panelu organizatora', async ({
+  page,
+}) => {
+  const { uid } = await login(page);
+  const event = await db.collection('events').add({
+    userId: uid,
+    title: 'Zaproszenie dla pary',
+    date: new Date(Date.now() + 86400000),
+    location: 'Poznań',
+    description: 'Test',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    status: 'active',
+    maxGuests: 10,
+    guestCount: 2,
+    acceptedCount: 1,
+    declinedCount: 1,
+    pendingCount: 0,
+    maybeCount: 0,
+  });
+  const guest = await db.collection('guests').add({
+    eventId: event.id,
+    userId: uid,
+    firstName: 'Ala',
+    lastName: 'Test',
+    email: 'ala@example.test',
+    phone: '501222333',
+    phoneNumber: '',
+    invitedAt: new Date(),
+    createdAt: new Date(),
+    status: 'accepted',
+    invitedSeatCount: 2,
+    attendingCount: 1,
+    attendingMemberIds: ['b'],
+    invitationKind: 'couple',
+    partyMembers: [
+      { id: 'a', role: 'primary', firstName: 'Ala', lastName: 'Test' },
+      { id: 'b', role: 'partner', firstName: 'Jan', lastName: 'Test' },
+    ],
+  });
+  await page.goto('/dashboard/events/' + event.id);
+  const confirm = page.getByRole('button', { name: 'Potwierdź telefon' });
+  await confirm.click();
+  await page.getByLabel('Numer telefonu', { exact: true }).fill('501222399');
+  await page.getByRole('button', { name: 'Zapisz telefon' }).click();
+  await expect(confirm).toHaveCount(0);
+  expect((await guest.get()).data()).toMatchObject({
+    phone: '501222399',
+    phoneNumber: '501222399',
+    attendingMemberIds: ['b'],
+  });
+
+  const statusButton = page.locator('.event-details__guest-status-button');
+  const setStatus = async (status: string) => {
+    await statusButton.click();
+    await page
+      .locator(`.event-details__status-dropdown-item[data-status="${status}"]`)
+      .click();
+    await expect(statusButton).toBeEnabled();
+    await expect(statusButton).toHaveAttribute('data-status', status);
+  };
+  await setStatus('pending');
+  expect((await guest.get()).data()).toMatchObject({
+    attendingCount: 0,
+    attendingMemberIds: [],
+    respondedAt: null,
+  });
+  expect((await event.get()).data()).toMatchObject({
+    acceptedCount: 0,
+    declinedCount: 0,
+    pendingCount: 2,
+  });
+  await setStatus('accepted');
+  expect((await guest.get()).data()).toMatchObject({
+    attendingCount: 2,
+    attendingMemberIds: ['a', 'b'],
+  });
+  expect((await event.get()).data()).toMatchObject({
+    acceptedCount: 2,
+    declinedCount: 0,
+    pendingCount: 0,
+  });
+});
+
+test('zmiana partnera w drugim oknie blokuje stare RSVP i pozwala wybrać nowego uczestnika', async ({
+  page,
+  browser,
+}) => {
+  const { uid } = await login(page);
+  const event = db.collection('events').doc();
+  const contact = db.collection('contacts').doc();
+  const invitation = db.collection('guests').doc();
+  const link = db.collection('rsvpTokens').doc();
+  const now = new Date();
+  const date = new Date(Date.now() + 86400000);
+  const batch = db.batch();
+  batch.set(event, {
+    userId: uid,
+    title: 'Zmiana składu pary',
+    date,
+    location: 'Poznań',
+    description: 'Test',
+    createdAt: now,
+    updatedAt: now,
+    status: 'active',
+    maxGuests: 2,
+    guestCount: 2,
+    pendingCount: 2,
+    acceptedCount: 0,
+    declinedCount: 0,
+  });
+  const primary = { firstName: 'Ala', lastName: 'Test' };
+  const partner = {
+    firstName: 'Jan',
+    lastName: 'Test',
+    dietaryRestrictions: 'bez mleka',
+  };
+  batch.set(contact, {
+    ...primary,
+    userId: uid,
+    email: 'ala@example.test',
+    createdAt: now,
+  });
+  batch.set(invitation, {
+    userId: uid,
+    eventId: event.id,
+    contactId: contact.id,
+    invitedAt: now,
+    createdAt: now,
+    status: 'pending',
+    invitedSeatCount: 2,
+    attendingCount: 0,
+    attendingMemberIds: [],
+    invitationKind: 'couple',
+    plusOneType: 'withDetails',
+    plusOneDetails: partner,
+    partyMembers: [
+      { id: 'a', role: 'primary', ...primary },
+      { id: 'b', role: 'partner', ...partner },
+    ],
+  });
+  batch.set(link, {
+    eventId: event.id,
+    eventGuestId: invitation.id,
+    token: link.id,
+    createdAt: now,
+    expiresAt: date,
+  });
+  await batch.commit();
+  const guest = await browser.newPage({ locale: 'pl-PL' });
+  try {
+    await localOnly(guest);
+    await guest.goto(new URL('/rsvp/' + link.id + '?lang=pl', page.url()).href);
+    await guest.locator('.rsvp-option--accepted').click();
+    await guest.getByRole('checkbox', { name: 'Ala Test' }).uncheck();
+    const diet = guest.locator('.rsvp-party__dietary');
+    await expect(diet).toHaveValue('bez mleka');
+    await diet.fill('bez jajek');
+
+    await page.goto('/dashboard/events/' + event.id);
+    await page.getByTitle('Edytuj informacje o osobie towarzyszącej').click();
+    await page.locator('#edit-plusone-firstname').fill('Piotr');
+    await expect(page.locator('#edit-plusone-dietary')).toHaveValue('');
+    await page.locator('button[form="plus-one-form"]').click();
+    await expect(page.locator('#plus-one-form')).toHaveCount(0);
+    const edited = (await invitation.get()).data()!;
+    const partnerId = edited.partyMembers[1].id;
+    expect(partnerId).not.toBe('b');
+    expect(edited.partyVersion).toBe(1);
+
+    const submit = guest.getByRole('button', { name: 'Wyślij odpowiedź' });
+    await submit.click();
+    await expect(guest.getByRole('alert')).toContainText(
+      'Skład zaproszenia się zmienił'
+    );
+    await expect(submit).toBeDisabled();
+    expect((await invitation.get()).data()).toEqual(edited);
+    expect((await event.get()).data()).toMatchObject({
+      pendingCount: 2,
+      acceptedCount: 0,
+    });
+
+    await guest.getByRole('button', { name: 'Odśwież zaproszenie' }).click();
+    await guest.locator('.rsvp-option--accepted').click();
+    await guest.getByRole('checkbox', { name: 'Ala Test' }).uncheck();
+    await expect(
+      guest.getByRole('checkbox', { name: 'Piotr Test' })
+    ).toBeChecked();
+    await expect(diet).toHaveValue('');
+    await page.getByTitle('Edytuj informacje o osobie towarzyszącej').click();
+    await expect(page.locator('#edit-plusone-firstname')).toHaveValue('Piotr');
+    await guest.getByRole('checkbox', { name: 'Ala Test' }).check();
+    await diet.first().fill('ukryta');
+    await guest.getByRole('checkbox', { name: 'Ala Test' }).uncheck();
+    await diet.fill('bez jajek');
+    const sent = guest.waitForRequest(
+      r => r.url().endsWith('/processRSVPResponse') && r.method() === 'POST'
+    );
+    await submit.click();
+    expect((await sent).postDataJSON().data.response.memberDietary).toEqual({
+      [partnerId]: 'bez jajek',
+    });
+    await expect(
+      guest.getByRole('button', { name: 'Zmień odpowiedź' })
+    ).toBeVisible();
+    expect((await invitation.get()).data()).toMatchObject({
+      attendingMemberIds: [partnerId],
+      attendingCount: 1,
+      plusOneDetails: { firstName: 'Piotr', dietaryRestrictions: 'bez jajek' },
+    });
+    await page.locator('button[form="plus-one-form"]').click();
+    await expect(page.locator('#plus-one-form')).toHaveCount(0);
+    await expect(page.locator('.event-details__guest-diet')).toContainText(
+      'Piotr Test — bez jajek'
+    );
+    expect((await invitation.get()).get('plusOneDetails.dietaryRestrictions')).toBe('bez jajek');
+    expect((await event.get()).data()).toMatchObject({
+      pendingCount: 0,
+      acceptedCount: 1,
+      declinedCount: 1,
+    });
+  } finally {
+    await guest.close();
+  }
+});
+
+test('wymiana adresata aktualizuje otwarte stanowisko wejścia', async ({ page }) => {
+  const { uid } = await login(page);
+  const event = db.collection('events').doc();
+  const contact = db.collection('contacts').doc();
+  const guest = db.collection('guests').doc();
+  const now = new Date();
+  const batch = db.batch();
+  batch.set(event, {
+    userId: uid, title: 'Wejście', location: 'Poznań', description: 'Test',
+    date: new Date(Date.now() + 86400000), createdAt: now, updatedAt: now,
+    status: 'active', maxGuests: 10, guestCount: 1, pendingCount: 1,
+  });
+  batch.set(contact, {
+    userId: uid, firstName: 'Ala', lastName: 'Test', createdAt: now,
+    email: 'ala@example.test', phone: '501222333', notes: 'prywatne',
+    dietaryRestrictions: 'bez mleka', tags: ['Rodzina'],
+  });
+  batch.set(guest, {
+    eventId: event.id, userId: uid, contactId: contact.id, createdAt: now,
+    invitedAt: now, status: 'pending', invitedSeatCount: 1,
+  });
+  await batch.commit();
+  await page.goto('/dashboard/events/' + event.id);
+  await page.getByRole('button', { name: 'Wejście i QR' }).click();
+  const entry = page.locator('.guest-entry');
+  await expect(entry).toContainText('ala@example.test');
+  const editor = await page.context().newPage();
+  try {
+    await localOnly(editor);
+    await editor.goto('/dashboard/contacts');
+    await editor.getByRole('button', { name: 'Edytuj kontakt: Ala Test' }).click();
+    await editor.locator('#edit-contact-modal-email').fill('ewa@example.test');
+    const save = editor.getByRole('button', { name: 'Zapisz zmiany' });
+    await expect(save).toBeDisabled();
+    await editor.getByRole('radio', { name: /Nie, zmieniam/ }).check();
+    await expect(editor.locator('#edit-contact-modal-phone')).toHaveValue('');
+    await expect(editor.locator('#edit-contact-modal-notes')).toHaveValue('');
+    await editor.locator('#edit-contact-modal-firstName').fill('Ewa');
+    await save.click();
+    await expect(entry).toContainText('ewa@example.test');
+    await expect(entry).toContainText('Ewa Test');
+    await expect(entry).not.toContainText('ala@example.test');
+    expect((await guest.get()).exists).toBe(false);
+    expect((await contact.get()).data()).toMatchObject({
+      phone: '', notes: '', dietaryRestrictions: '', tags: [],
+    });
+    await entry.getByRole('button', { name: 'Na miejscu', exact: true }).click();
+    await expect(entry.locator('header b')).toHaveText('1 / 1');
+  } finally {
+    await editor.close();
+  }
 });

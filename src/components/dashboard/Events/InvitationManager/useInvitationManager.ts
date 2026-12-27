@@ -1,3 +1,9 @@
+import {
+  beginProgress,
+  readProgress,
+  settleProgress,
+  MailProgress,
+} from './mailProgress';
 import { httpsCallable } from 'firebase/functions';
 import { getFirebaseFunctions } from '../../../../config/firebase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,10 +24,48 @@ import {
   getDefaultSubject,
   GuestFilter,
   matchesGuestFilter,
+  normalizePhone,
   SendPhase,
 } from './invitationManagerUtils';
 
+function defaultRecipients(
+  guests: GuestInvitation[],
+  kind: InvitationKind,
+  historyAvailable: boolean,
+  progress: MailProgress | null
+) {
+  return guests
+    .filter(guest => {
+      if (!historyAvailable || guest.status !== 'pending') return false;
+      const state = guest.manualEmail?.[kind];
+      if (state?.status === 'sent' || state?.status === 'pending') return false;
+      if (progress)
+        return (
+          progress.ids.includes(guest.eventGuestId) &&
+          !state &&
+          (kind === 'reminder' ||
+            (!guest.latestAttempt && !guest.lastInvitationSentAt))
+        );
+      if (kind === 'reminder') return !state;
+      return !guest.lastInvitationSentAt && !guest.latestAttempt;
+    })
+    .map(guest => guest.eventGuestId);
+}
+
 export function useInvitationManager(event: Event) {
+  const progressKey = 'partypass:mail:' + event.userId + ':' + event.id;
+  const [resume, setResume] = useState(false);
+  const qrCache = useRef(new Map<string, Promise<string>>());
+  function ensureQr(token: string) {
+    const cached = qrCache.current.get(token);
+    if (cached) return cached;
+    const job = NewRSVPService.generateQRCode(token).catch(error => {
+      qrCache.current.delete(token);
+      throw error;
+    });
+    qrCache.current.set(token, job);
+    return job;
+  }
   const [invitations, setInvitations] = useState<GuestInvitation[]>([]);
   const [closed, setClosed] = useState(false);
   useEffect(() => {
@@ -69,10 +113,12 @@ export function useInvitationManager(event: Event) {
       let logs: Awaited<
         ReturnType<typeof InvitationService.getInvitationLogsForEvent>
       > = [];
+      let historyAvailable = true;
       try {
         setHistoryError(false);
         logs = await InvitationService.getInvitationLogsForEvent(event.id);
       } catch {
+        historyAvailable = false;
         setHistoryError(true);
       }
 
@@ -93,9 +139,16 @@ export function useInvitationManager(event: Event) {
       setInvitations(enriched);
       setFilter('pending');
 
-      const pendingIds = enriched
-        .filter(i => i.status === 'pending')
-        .map(i => i.eventGuestId);
+      const progress = readProgress(progressKey);
+      const currentKind = progress?.kind ?? 'invitation';
+      setKind(currentKind);
+      const pendingIds = defaultRecipients(
+        enriched,
+        currentKind,
+        historyAvailable,
+        progress
+      );
+      setResume(!!progress && pendingIds.length > 0);
       setSelectedIds(pendingIds);
     } catch (err) {
       console.error(err);
@@ -107,7 +160,7 @@ export function useInvitationManager(event: Event) {
     } finally {
       setLoading(false);
     }
-  }, [event.id]);
+  }, [event.id, progressKey]);
 
   useEffect(() => {
     reload();
@@ -140,26 +193,33 @@ export function useInvitationManager(event: Event) {
     [eligible]
   );
 
-  const selected = useMemo(
-    () => visible.filter(inv => selectedIds.includes(inv.eventGuestId)),
-    [visible, selectedIds]
+  const selectable = visible.filter(guest =>
+    method === 'sms'
+      ? !!normalizePhone(guest.phone)
+      : method !== 'email' || guest.manualEmail?.[kind]?.status !== 'pending'
+  );
+  const selected = selectable.filter(guest =>
+    selectedIds.includes(guest.eventGuestId)
   );
 
   const emailCount = selected.filter(inv => inv.email?.trim()).length;
-  const phoneCount = selected.filter(inv => inv.phone?.trim()).length;
+  const phoneCount = selected.filter(inv => normalizePhone(inv.phone)).length;
 
   const allVisibleSelected =
-    visible.length > 0 &&
-    visible.every(inv => selectedIds.includes(inv.eventGuestId));
+    selectable.length > 0 &&
+    selectable.every(inv => selectedIds.includes(inv.eventGuestId));
 
   const toggleGuest = (id: string) => {
+    if (sending.current || !selectable.some(guest => guest.eventGuestId === id))
+      return;
     setSelectedIds(prev =>
       prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
     );
   };
 
   const toggleAllVisible = () => {
-    const ids = visible.map(v => v.eventGuestId);
+    if (sending.current) return;
+    const ids = selectable.map(v => v.eventGuestId);
     if (allVisibleSelected) {
       setSelectedIds(prev => prev.filter(id => !ids.includes(id)));
     } else {
@@ -175,20 +235,53 @@ export function useInvitationManager(event: Event) {
     }
   };
 
-  const downloadQr = (inv: GuestInvitation) => {
-    if (!inv.qrCode) return;
-    const link = document.createElement('a');
-    link.download = `qr-${inv.firstName}-${inv.lastName}.png`;
-    link.href = inv.qrCode;
-    link.click();
+  const downloadQr = async (inv: GuestInvitation) => {
+    try {
+      const link = document.createElement('a');
+      link.download = 'qr-' + inv.firstName + '-' + inv.lastName + '.png';
+      link.href = await ensureQr(inv.rsvpToken);
+      link.click();
+    } catch {
+      setSendError('Nie udało się wygenerować kodu QR.');
+    }
   };
 
-  const openPrint = (items: GuestInvitation[]) => {
+  const previewQr = async (token: string | null) => {
+    setPreviewToken(token);
+    if (!token) return;
+    try {
+      const qrCode = await ensureQr(token);
+      setInvitations(rows =>
+        rows.map(row => (row.rsvpToken === token ? { ...row, qrCode } : row))
+      );
+    } catch {
+      setPreviewToken(current => (current === token ? null : current));
+      setSendError('Nie udało się wygenerować kodu QR.');
+    }
+  };
+
+  const openPrint = async (items: GuestInvitation[]) => {
     const win = window.open('', '_blank');
-    if (!win) return;
-    win.document.write(buildPrintHtml(event, items));
-    win.document.close();
-    win.print();
+    if (!win) throw new Error('Zezwól na otwarcie okna wydruku.');
+    try {
+      win.opener = null;
+      win.document.body.textContent = 'Przygotowuję kody QR…';
+      const cards = [];
+      for (const guest of items) {
+        if (win.closed) throw new Error('Zamknięto okno wydruku.');
+        cards.push({ ...guest, qrCode: await ensureQr(guest.rsvpToken) });
+      }
+      win.document.open();
+      win.document.write(buildPrintHtml(event, cards));
+      win.document.close();
+      await Promise.all(
+        Array.from(win.document.images, image => image.decode())
+      );
+      win.print();
+    } catch (error) {
+      win.close();
+      throw error;
+    }
   };
 
   const guestById = new Map(
@@ -222,6 +315,42 @@ export function useInvitationManager(event: Event) {
       setClosed(true);
       return;
     }
+    const previous = readProgress(progressKey, kind);
+    if (method === 'email') {
+      if (batch.some(g => g.manualEmail?.[kind]?.status === 'pending')) {
+        setSendError(
+          'Wysyłka trwa lub wynik jest nieznany. Sprawdź historię u dostawcy.'
+        );
+        return;
+      }
+      const repeat = batch.filter(
+        g =>
+          previous?.unknownIds.includes(g.eventGuestId) ||
+          (!retry && previous?.failedIds.includes(g.eventGuestId)) ||
+          g.manualEmail?.[kind]?.status === 'sent' ||
+          (kind === 'invitation' &&
+            (g.lastInvitationSentAt ||
+              (g.latestAttempt?.status === 'failed' && !retry)))
+      );
+      if (
+        repeat.length &&
+        !window.confirm(
+          'Ponownie wysłać wiadomość do ' +
+            repeat.length +
+            ' wcześniej obsłużonych odbiorców? Sprawdź historię, aby uniknąć duplikatów.'
+        )
+      )
+        return;
+    }
+    const dispatchId =
+      method !== 'email'
+        ? ''
+        : resume &&
+            previous &&
+            batch.every(g => previous.ids.includes(g.eventGuestId))
+          ? previous.id
+          : crypto.randomUUID();
+    let attempt: MailProgress | undefined;
     sending.current = true;
     setPhase('sending');
     setSendError(null);
@@ -255,6 +384,13 @@ export function useInvitationManager(event: Event) {
           if (!outcome) return guest;
           return {
             ...guest,
+            ...(method === 'email' &&
+              outcome.status === 'sent' && {
+                manualEmail: {
+                  ...guest.manualEmail,
+                  [kind]: { id: dispatchId, status: 'sent' as const },
+                },
+              }),
             latestAttempt: {
               channel: method,
               status: outcome.status,
@@ -269,7 +405,18 @@ export function useInvitationManager(event: Event) {
 
     try {
       if (method === 'email') {
+        attempt = {
+          id: dispatchId,
+          attempt: crypto.randomUUID(),
+          kind,
+          ids: batch.map(g => g.eventGuestId),
+          unknownIds: [],
+          failedIds: [],
+          expires: Date.now() + 86400000,
+        };
         const delivery: InvitationDelivery = {
+          onBatchStart: beginProgress(progressKey, attempt),
+          dispatchId,
           method,
           recipients: batch.map(guest => guest.email),
           subject,
@@ -277,15 +424,24 @@ export function useInvitationManager(event: Event) {
           includeQR: includeQr,
           kind,
         };
-        finish(
-          await NewRSVPService.sendEmailInvitations(batch, event, delivery)
+        const result = await NewRSVPService.sendEmailInvitations(
+          batch,
+          event,
+          delivery
         );
+        settleProgress(progressKey, attempt, batch, result);
+        finish(result);
+        setResume(false);
       } else if (method === 'sms') {
         const sendSms = httpsCallable<
           {
             eventId: string;
             kind: InvitationKind;
-            recipients: { eventGuestId: string; rsvpToken: string }[];
+            recipients: {
+              eventGuestId: string;
+              rsvpToken: string;
+              expectedPhone: string;
+            }[];
           },
           InvitationSendResult
         >(await getFirebaseFunctions(), 'sendSmsInvitations', {
@@ -294,19 +450,22 @@ export function useInvitationManager(event: Event) {
         const { data } = await sendSms({
           eventId: event.id,
           kind,
-          recipients: batch.map(({ eventGuestId, rsvpToken }) => ({
-            eventGuestId,
-            rsvpToken,
-          })),
+          recipients: batch.flatMap(({ eventGuestId, rsvpToken, phone }) => {
+            const expectedPhone = normalizePhone(phone);
+            return expectedPhone
+              ? [{ eventGuestId, rsvpToken, expectedPhone }]
+              : [];
+          }),
         });
         finish(data);
       } else {
-        openPrint(batch);
+        await openPrint(batch);
         setPhase('success');
       }
     } catch (err) {
       const partial = (err as { sendResult?: InvitationSendResult } | null)
         ?.sendResult;
+      if (attempt) settleProgress(progressKey, attempt, batch, partial);
       if (partial) finish(partial);
       else {
         setSelectedIds([]);
@@ -352,17 +511,14 @@ export function useInvitationManager(event: Event) {
     setKind: (next: InvitationKind) => {
       if (next === kind || sending.current) return;
       clearFeedback();
-      if (next === 'reminder')
-        setSelectedIds(ids =>
-          ids.filter(id =>
-            invitations.some(
-              inv => inv.eventGuestId === id && inv.status === 'pending'
-            )
-          )
-        );
+      const progress = readProgress(progressKey, next);
+      const ids = defaultRecipients(invitations, next, !historyError, progress);
+      setResume(!!progress && ids.length > 0);
+      setSelectedIds(ids);
       setKind(next);
     },
-    selectedIds,
+    selectedIds: selected.map(guest => guest.eventGuestId),
+    hasSelectable: selectable.length > 0,
     toggleGuest,
     toggleAllVisible,
     allVisibleSelected,
@@ -373,6 +529,16 @@ export function useInvitationManager(event: Event) {
     setMethod: (next: DeliveryMethod) => {
       if (next === method || phase === 'sending') return;
       clearFeedback();
+      if (next === 'sms')
+        setSelectedIds(ids =>
+          ids.filter(id => normalizePhone(guestById.get(id)?.phone))
+        );
+      if (next === 'email')
+        setSelectedIds(ids =>
+          ids.filter(
+            id => guestById.get(id)?.manualEmail?.[kind]?.status !== 'pending'
+          )
+        );
       setMethod(next);
     },
     subject,
@@ -393,7 +559,8 @@ export function useInvitationManager(event: Event) {
     },
     canSend,
     previewToken,
-    setPreviewToken,
+    setPreviewToken: previewQr,
+    resume,
     previewGuest,
     copyLink,
     downloadQr,

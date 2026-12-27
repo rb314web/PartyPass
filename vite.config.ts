@@ -22,16 +22,28 @@ export default defineConfig(({ mode, command }) => {
       }
     }
   }
-  for (const name of Object.keys(env)) {
-    if (/AUTOPAY.*(SECRET|SHARED_KEY)/i.test(name)) delete env[name];
-  }
+  // The client uses dynamic lookups with both legacy and Vite names.
+  const publicKeys = [
+    'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID', 'FIREBASE_APP_ID',
+    'FIREBASE_AUTH_DOMAIN', 'FIREBASE_STORAGE_BUCKET', 'FIREBASE_MEASUREMENT_ID',
+    'FIREBASE_MESSAGING_SENDER_ID', 'GA_TRACKING_ID', 'PAYMENTS_ENABLED',
+    'TURNSTILE_SITE_KEY', 'BASE_URL', 'OPENWEATHER_API_KEY',
+    'EMAILJS_CONTACT_TEMPLATE_ID', 'EMAILJS_PUBLIC_KEY', 'EMAILJS_SERVICE_ID',
+    'EMAILJS_REMINDER_GUEST_TEMPLATE_ID', 'EMAILJS_REMINDER_ORG_TEMPLATE_ID',
+    'EMAILJS_RSVP_TEMPLATE_ID', 'EMAILJS_TEMPLATE_ID',
+  ];
   const processEnv: Record<string, string> = {
     NODE_ENV: mode === 'production' ? 'production' : 'development',
-    ...env,
   };
+  for (const key of publicKeys) {
+    for (const prefix of ['REACT_APP_', 'VITE_']) {
+      const name = prefix + key;
+      if (env[name] !== undefined) processEnv[name] = env[name];
+    }
+  }
 
   return {
-    envPrefix: 'VITE_PUBLIC_',
+    envPrefix: [],
     plugins: [react()],
     define: {
       'process.env': JSON.stringify(processEnv),

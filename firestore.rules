@@ -44,8 +44,14 @@ service cloud.firestore {
       // Publiczne RSVP przechodzi przez readInvitation i processRSVPResponse.
       allow read: if isAuthenticated() && (resource.data.get('userId', '') == request.auth.uid || ownsEvent(resource.data.eventId));
       allow update: if ownsEvent(resource.data.eventId)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['checkedInCount'])
+          || (request.resource.data.checkedInCount is int
+            && request.resource.data.checkedInCount >= 0
+            && request.resource.data.checkedInCount <= resource.data.get('invitedSeatCount',
+              resource.data.get('partyMembers', []).size() >= 2 ||
+              resource.data.get('plusOneType', '') in ['withDetails', 'withoutDetails'] ? 2 : 1)))
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(
-          ['contactId','userId','eventId','invitedSeatCount','partyMembers','invitationKind','plusOneType','plusOne','plusOneDetails']);
+          ['partyVersion','manualEmail','contactId','userId','eventId','invitedSeatCount','partyMembers','invitationKind','plusOneType','plusOne','plusOneDetails']);
     }
 
     // Aktywności

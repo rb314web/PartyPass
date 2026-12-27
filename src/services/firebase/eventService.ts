@@ -5,6 +5,7 @@ import {
   addDoc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   getCountFromServer,
   updateDoc,
   query,
@@ -100,7 +101,39 @@ async function uploadEventImage(userId: string, image: File) {
   ]);
   const file = ref(storage, `events/${userId}/${crypto.randomUUID()}_${image.name}`);
   await uploadBytes(file, image);
-  return getDownloadURL(file);
+  try {
+    return await getDownloadURL(file);
+  } catch (error) {
+    // No event write has started for this unique object.
+    const { deleteObject } = await import('firebase/storage');
+    await deleteObject(file).catch(() => console.warn('Nie usunięto przesłanej okładki.'));
+    throw error;
+  }
+}
+
+async function releaseCover(owner: string, url?: string) {
+  if (!url || auth.currentUser?.uid !== owner) return;
+  try {
+    const [{ ref, deleteObject }, storage] = await Promise.all([
+      import('firebase/storage'), getFirebaseStorage(),
+    ]);
+    const file = ref(storage, url);
+    if (file.bucket !== ref(storage).bucket || file.parent?.fullPath !== 'events/' + owner) return;
+    const refs = await getDocsFromServer(query(
+      collection(db, COLLECTIONS.EVENTS),
+      where('userId', '==', owner), where('imageUrl', '==', url), limit(1)
+    ));
+    if (refs.empty) await deleteObject(file);
+  } catch {
+    console.warn('Nie udało się potwierdzić usunięcia nieużywanej okładki.');
+  }
+}
+
+// A lost acknowledgement may still mean the write committed.
+function rejectedWrite(error: unknown) {
+  const code = (error as {code?: string})?.code?.replace(/^functions\//, '');
+  return ['invalid-argument','permission-denied','unauthenticated','not-found',
+    'resource-exhausted','failed-precondition'].includes(code ?? '');
 }
 
 export function summarizeEvents(events: Event[], now = new Date()): EventStats {
@@ -186,6 +219,9 @@ export class EventService {
         dresscode: eventData.dresscode ?? '',
         additionalInfo: eventData.additionalInfo ?? '',
         imageUrl: imageUrl ?? null,
+      }).catch(async error => {
+        if (imageUrl && rejectedWrite(error)) await releaseCover(userId, imageUrl);
+        throw error;
       });
 
       // Track analytics for event creation
@@ -256,7 +292,6 @@ export class EventService {
         updateFields.description = updateData.description;
       if (updateData.date) {
         updateFields.date = Timestamp.fromDate(updateData.date);
-        updateFields.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       }
       if (updateData.rsvpDeadline !== undefined)
         updateFields.rsvpDeadline = updateData.rsvpDeadline
@@ -332,7 +367,16 @@ export class EventService {
           reminderDays: days,
         };
       }
-      await updateDoc(eventRef, { ...updateFields, ...coordinates });
+      const owner = existingSnap.data()?.userId;
+      try {
+        await updateDoc(eventRef, { ...updateFields, ...coordinates });
+      } catch (error) {
+        if (owner && updateFields.imageUrl && rejectedWrite(error))
+          await releaseCover(owner, updateFields.imageUrl);
+        throw error;
+      }
+      if (owner && updateFields.imageUrl)
+        await releaseCover(owner, existingSnap.data()?.imageUrl);
       refreshDashboard();
 
       // Track analytics for event update
@@ -387,20 +431,7 @@ export class EventService {
       const eventData = eventDoc.data() as FirebaseEvent;
       await eventCommand('delete', { eventId });
 
-      // 1. Usuń obrazy z Firebase Storage
-      if (eventData.imageUrl) {
-        try {
-          const [{ ref, deleteObject }, storage] = await Promise.all([
-            import('firebase/storage'),
-            getFirebaseStorage(),
-          ]);
-          const imageRef = ref(storage, eventData.imageUrl);
-          await deleteObject(imageRef);
-        } catch (error) {
-          console.warn('Błąd podczas usuwania obrazu:', error);
-          // Kontynuuj usuwanie nawet jeśli obraz nie może zostać usunięty
-        }
-      }
+      await releaseCover(eventData.userId, eventData.imageUrl);
 
       // Track analytics for event deletion
       try {

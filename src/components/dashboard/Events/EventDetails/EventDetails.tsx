@@ -1,5 +1,7 @@
+import { eventZone } from '../../../../utils/eventWallTime';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 import { useDateFormats } from '../../../../hooks/useAppearance';
+import { invitationDiet } from '../../../../../functions/src/invitationDiet';
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -26,7 +28,6 @@ import {
   QrCode, ScanLine
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { EventService } from '../../../../services/firebase/eventService';
 import { EventGuestService } from '../../../../services/firebase/eventGuestService';
 import { Event, Contact, EventGuest, GuestStatus } from '../../../../types';
@@ -73,6 +74,12 @@ const AddContactsToEvent = lazy(
 );
 
 const EventDetails: React.FC = () => {
+  const { id } = useParams();
+  const { user } = useAuth();
+  return <EventDetailsView key={JSON.stringify([user?.id, id])} />;
+};
+
+const EventDetailsView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const display = useDateFormats();
@@ -98,12 +105,16 @@ const EventDetails: React.FC = () => {
   const [selectedGuestForRSVP, setSelectedGuestForRSVP] = useState<(EventGuest & { contact: Contact }) | null>(null);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState<string | null>(null);
   const [statusUpdatingGuestId, setStatusUpdatingGuestId] = useState<string | null>(null);
+  const [phoneGuest, setPhoneGuest] = useState<EventGuest | null>(null);
+  const [phoneError, setPhoneError] = useState('');
+  const [editingInvitation, setEditingInvitation] = useState<EventGuest | null>(null);
   const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
   const [editPlusOneType, setEditPlusOneType] = useState<'none' | 'spouse' | 'companion'>('none');
   const [editPlusOneDetails, setEditPlusOneDetails] = useState<{
     firstName?: string;
     lastName?: string;
     dietaryRestrictions?: string;
+    dietaryConfirmed?: boolean;
   }>({});
   const [timeUntilEvent, setTimeUntilEvent] = useState<{
     days: number;
@@ -411,11 +422,12 @@ const EventDetails: React.FC = () => {
       lastName: partner.lastName || '',
       dietaryRestrictions: partner.dietaryRestrictions || '',
     } : {});
+    setEditingInvitation(eventGuest);
     setEditingGuestId(eventGuest.contactId);
   };
 
   const handleSavePlusOne = async () => {
-    if (!event || !editingGuestId) return;
+    if (!event || !editingGuestId || !editingInvitation) return;
 
     // Walidacja: dla opcji "Z mężem/żoną" imię i nazwisko są wymagane
     if (editPlusOneType === 'spouse') {
@@ -438,7 +450,8 @@ const EventDetails: React.FC = () => {
         editingGuestId,
         plusOneType,
         plusOneDetails,
-        editPlusOneType === 'spouse' ? 'couple' : 'individual_with_companion'
+        editPlusOneType === 'spouse' ? 'couple' : 'individual_with_companion',
+        editingInvitation
       );
       
       // Przeładuj listę gości
@@ -447,6 +460,10 @@ const EventDetails: React.FC = () => {
       setEditPlusOneType('none');
       setEditPlusOneDetails({});
     } catch (error) {
+      if ((error as { code?: string }).code === 'functions/aborted') {
+        setEditingGuestId(null);
+        await handleGuestAdded();
+      }
       console.error('Błąd podczas aktualizacji informacji o osobie towarzyszącej:', error);
       showToast(error instanceof Error ? error.message : 'Wystąpił błąd podczas aktualizacji informacji');
     } finally {
@@ -568,9 +585,9 @@ const EventDetails: React.FC = () => {
       </div>
       <header className="occasion-banner">
         <time className="occasion-date" dateTime={new Date(event.date).toISOString()} aria-hidden="true">
-          <span>{format(event.date, 'LLL', { locale: pl })}</span>
-          <strong>{format(event.date, 'dd')}</strong>
-          <span>{format(event.date, 'yyyy')}</span>
+          <span>{event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),month:'short'})}</span>
+          <strong>{event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),day:'2-digit'})}</strong>
+          <span>{event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),year:'numeric'})}</span>
         </time>
         <div className="occasion-heading">
           <div className="occasion-status">
@@ -582,8 +599,8 @@ const EventDetails: React.FC = () => {
           </div>
           <h1>{event.title}</h1>
           <div className="occasion-when">
-            <span><Calendar />{display.date(event.date)}</span>
-            <span><Clock />{display.time(event.date)}</span>
+            <span><Calendar />{display.date(event.date, eventZone(event.timeZone))}</span>
+            <span><Clock />{display.time(event.date, eventZone(event.timeZone))} ({eventZone(event.timeZone)})</span>
             <span><MapPin />{event.location}</span>
           </div>
         </div>
@@ -600,7 +617,7 @@ const EventDetails: React.FC = () => {
           <div className="occasion-deadline">
             <Clock size={18} />
             <div>Termin RSVP<strong>{event.rsvpDeadline
-              ? [display.date(new Date(event.rsvpDeadline)), display.time(new Date(event.rsvpDeadline))].join(', ')
+              ? [display.date(new Date(event.rsvpDeadline), eventZone(event.timeZone)), display.time(new Date(event.rsvpDeadline), eventZone(event.timeZone))].join(', ')
               : 'Do dnia wydarzenia'}</strong></div>
           </div>
         </section>
@@ -696,7 +713,21 @@ const EventDetails: React.FC = () => {
                   {isPartyGuest && (eventGuest.status || 'pending') !== 'pending' && (
                     <EventGuestPartyDisplay eventGuest={eventGuest} />
                   )}
+                  {isPartyGuest && eventGuest.status !== 'pending' && eventGuest.status !== 'declined' && (
+                    <div className="event-details__guest-diet">
+                      {invitationDiet({ ...eventGuest, groupDietary: eventGuest.dietaryRestrictions })}
+                    </div>
+                  )}
                   <div className="event-details__guest-email">{eventGuest.contact.email}</div>
+                  {eventGuest.phoneConflict && !eventGuest.contactId && (
+                    <button
+                      type="button"
+                      className="pp-btn pp-btn--outline"
+                      onClick={() => { setPhoneError(''); setPhoneGuest(eventGuest); }}
+                    >
+                      Potwierdź telefon
+                    </button>
+                  )}
                 </div>
                 <div className="event-details__guest-actions">
                   <div className="event-details__guest-status-container">
@@ -918,7 +949,7 @@ const EventDetails: React.FC = () => {
 
       {entryOpen && (
         <Suspense fallback={<p role="status">Ładowanie listy wejść…</p>}>
-          <GuestCheckIn key={event.id} event={event} guests={eventGuests} onClose={() => setEntryOpen(false)} />
+          <GuestCheckIn key={event.id} event={event} guests={eventGuests} onGuests={setEventGuests} onClose={() => setEntryOpen(false)} />
         </Suspense>
       )}
       {event && showInvitationManager && (
@@ -950,6 +981,33 @@ const EventDetails: React.FC = () => {
             onContactsAdded={handleGuestAdded}
           />
         </Suspense>
+      )}
+
+      {phoneGuest && (
+        <Modal open onClose={() => setPhoneGuest(null)} title="Potwierdź telefon" size="md" closeDisabled={isUpdating}>
+          <form onSubmit={async e => {
+            e.preventDefault();
+            if (isUpdating) return;
+            const phone = String(new FormData(e.currentTarget).get('phone') ?? '');
+            setIsUpdating(true);
+            try {
+              await EventGuestService.confirmGuestPhone(event.id, phoneGuest.id, phone);
+              setPhoneGuest(null);
+              await handleGuestAdded();
+            } catch (error) {
+              setPhoneError(error instanceof Error ? error.message : 'Nie udało się zapisać numeru.');
+            } finally {
+              setIsUpdating(false);
+            }
+          }}>
+            <p>{phoneGuest.firstName} {phoneGuest.lastName} · {phoneGuest.email}</p>
+            <p>Zapisy telefonu różnią się. Wpisz sprawdzony numer lub pozostaw puste pole, aby usunąć oba zapisy.</p>
+            <label className="pp-label" htmlFor="guest-confirm-phone">Numer telefonu</label>
+            <input id="guest-confirm-phone" name="phone" className="pp-input" type="tel" autoComplete="off" disabled={isUpdating} />
+            {phoneError && <p role="alert">{phoneError}</p>}
+            <button type="submit" className="pp-btn pp-btn--primary" disabled={isUpdating}>Zapisz telefon</button>
+          </form>
+        </Modal>
       )}
 
       {/* Modal edycji osoby towarzyszącej */}
@@ -1028,7 +1086,7 @@ const EventDetails: React.FC = () => {
                   onChange={() => setEditPlusOneType('none')}
                   disabled={isUpdating}
                 />
-                <span>Idzie sam</span>
+                <span>Jedno miejsce</span>
               </label>
               <label className="event-details__radio-label">
                 <input
@@ -1055,6 +1113,11 @@ const EventDetails: React.FC = () => {
             </div>
           </div>
 
+          <p>
+            Dodanie drugiej osoby lub zmiana jej imienia albo nazwiska przywraca status „Oczekuje”.
+            Po zmianie danych wpisz dietę ponownie.
+            Po jej usunięciu potwierdzenie pozostanie tylko wtedy, gdy obejmowało głównego gościa.
+          </p>
           {(editPlusOneType === 'spouse' ||
             editPlusOneType === 'companion') && (
             <>
@@ -1075,6 +1138,7 @@ const EventDetails: React.FC = () => {
                     setEditPlusOneDetails(prev => ({
                       ...prev,
                       firstName: e.target.value,
+                      dietaryRestrictions: prev.dietaryConfirmed ? prev.dietaryRestrictions : '',
                     }))
                   }
                   className="pp-input"
@@ -1101,6 +1165,7 @@ const EventDetails: React.FC = () => {
                     setEditPlusOneDetails(prev => ({
                       ...prev,
                       lastName: e.target.value,
+                      dietaryRestrictions: prev.dietaryConfirmed ? prev.dietaryRestrictions : '',
                     }))
                   }
                   className="pp-input"
@@ -1122,6 +1187,7 @@ const EventDetails: React.FC = () => {
                     setEditPlusOneDetails(prev => ({
                       ...prev,
                       dietaryRestrictions: e.target.value,
+                      dietaryConfirmed: true,
                     }))
                   }
                   className="pp-input"

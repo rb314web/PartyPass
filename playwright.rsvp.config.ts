@@ -4,6 +4,7 @@ const baseURL = 'http://127.0.0.1:3001';
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/rsvp.setup.ts',
   timeout: 60_000,
   testMatch: ['**/rsvp.local.ts', '**/organizer.local.ts'],
   expect: { timeout: 15_000 },

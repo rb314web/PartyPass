@@ -25,7 +25,8 @@ import AppLoader from '../../components/common/AppLoader/AppLoader';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher/LanguageSwitcher';
 import LazyEventLocationMap from '../../components/dashboard/Events/EventDetails/EventLocationMap/LazyEventLocationMap';
 import EventWeatherPanel from '../../components/common/EventWeatherPanel/EventWeatherPanel';
-import { NewRSVPService, type InvitationEvent } from '../../services/firebase/newRSVPService';
+import { exceededRsvpLimit } from '../../../functions/src/rsvpLimits';
+import { ReplyChangedError, InvitationChangedError, NewRSVPService, type InvitationEvent } from '../../services/firebase/newRSVPService';
 import { RSVPResponse, Guest, GuestStatus, PartyMember, GuestInvitationKind } from '../../types';
 import RSVPEventCountdown from './RSVPEventCountdown';
 import RSVPCalendarActions from './RSVPCalendarActions';
@@ -102,6 +103,7 @@ const InvitationPage: React.FC = () => {
   const [event, setEvent] = useState<InvitationEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<'missingToken' | 'tokenNotFound' | 'loadFailed' | null>(null);
+  const [partyChanged, setPartyChanged] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [alreadyResponded, setAlreadyResponded] = useState(false);
   const [eventPassed, setEventPassed] = useState(false);
@@ -182,6 +184,8 @@ const InvitationPage: React.FC = () => {
 
       setGuest({
         id: eventGuest.id,
+        partyVersion: eventGuest.partyVersion ?? 0,
+        replyVersion: eventGuest.replyVersion ?? 0,
         userId: eventGuest.userId,
         eventId: eventGuest.eventId,
         firstName: eventGuest.firstName,
@@ -200,6 +204,14 @@ const InvitationPage: React.FC = () => {
         eventDate: eventData.date,
       });
       setEvent(eventData);
+      setPartyChanged(false);
+      setMemberDietary({});
+      setPlusOneDetails({ firstName: '', lastName: '', dietaryRestrictions: '' });
+      setPlusOne(false);
+      setSelectedStatus(eventGuest.status);
+      setAlreadyResponded(eventGuest.status !== 'pending');
+      setNotes(eventGuest.notes ?? '');
+      setDietaryRestrictions(eventGuest.dietaryRestrictions ?? '');
       setPartyMembers(members);
       setInvitationKind(eventGuest.invitationKind || (seats > 1 ? 'couple' : 'individual'));
       setInvitedSeatCount(seats);
@@ -211,14 +223,9 @@ const InvitationPage: React.FC = () => {
           : members.map(m => m.id);
 
       if (eventGuest.status !== 'pending') {
-        setSelectedStatus(eventGuest.status);
-        setDietaryRestrictions(eventGuest.dietaryRestrictions || '');
-        setNotes(eventGuest.notes || '');
-        setPlusOne(eventGuest.plusOne || false);
         setAttendingMemberIds(
           eventGuest.status === 'declined' ? [] : defaultAttending
         );
-        setAlreadyResponded(true);
       } else {
         setAttendingMemberIds(members.map(m => m.id));
       }
@@ -244,7 +251,7 @@ const InvitationPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!token || selectedStatus === 'pending') return;
+    if (!token || !guest || partyChanged || submitting || selectedStatus === 'pending') return;
 
     if (
       isMultiSeat &&
@@ -260,8 +267,12 @@ const InvitationPage: React.FC = () => {
       setError(null);
 
       const response: RSVPResponse = {
+        partyVersion: guest.partyVersion,
+        replyVersion: guest.replyVersion,
         status: selectedStatus,
-        dietaryRestrictions: dietaryRestrictions.trim(),
+        ...(isMultiSeat
+          ? { groupDietary: dietaryRestrictions.trim() }
+          : { dietaryRestrictions: dietaryRestrictions.trim() }),
         notes: notes.trim(),
         plusOne:
           selectedStatus === 'accepted' && !isMultiSeat ? plusOne : false,
@@ -277,15 +288,32 @@ const InvitationPage: React.FC = () => {
         memberDietary:
           isMultiSeat &&
           (selectedStatus === 'accepted' || selectedStatus === 'maybe')
-            ? memberDietary
+            ? Object.fromEntries(
+                Object.entries(memberDietary).filter(([id]) => attendingMemberIds.includes(id))
+              )
             : undefined,
       };
 
+      const limit = exceededRsvpLimit(response);
+      if (limit) {
+        setError(t('rsvp.errors.textTooLong', { limit }));
+        return;
+      }
       await NewRSVPService.processRSVPResponse(token, response);
       setSavedStatus(selectedStatus);
       setAlreadyResponded(true);
       setSubmitted(true);
     } catch (err: any) {
+      if (err instanceof ReplyChangedError) {
+        setPartyChanged(true);
+        setError(t('rsvp.errors.replyChanged'));
+        return;
+      }
+      if (err instanceof InvitationChangedError) {
+        setPartyChanged(true);
+        setError(t('rsvp.errors.partyChanged'));
+        return;
+      }
       console.error('Błąd podczas wysyłania odpowiedzi:', err);
       setError(err.message || t('rsvp.errors.submitFailed'));
     } finally {
@@ -457,7 +485,7 @@ const InvitationPage: React.FC = () => {
                 onClick={() => {
                   setSubmitted(false);
                   setAlreadyResponded(true);
-                  if (plusOne && !isMultiSeat) void loadRSVPData();
+                  void loadRSVPData();
                 }}
               >
                 <PenLine size={18} />
@@ -574,6 +602,13 @@ const InvitationPage: React.FC = () => {
     }) || `${guest.firstName} ${guest.lastName}`.trim();
 
   const handleToggleMember = (memberId: string, checked: boolean) => {
+    if (!checked) {
+      setMemberDietary(previous => {
+        const next = { ...previous };
+        delete next[memberId];
+        return next;
+      });
+    }
     setAttendingMemberIds(prev => {
       if (checked) return [...new Set([...prev, memberId])];
       return prev.filter(id => id !== memberId);
@@ -812,7 +847,7 @@ const InvitationPage: React.FC = () => {
 
                   <div className="rsvp-field">
                     <label className="rsvp-label" htmlFor="invite-diet">
-                      {t('rsvp.form.labels.dietaryRestrictions')}
+                      {t(isMultiSeat ? 'rsvp.form.labels.groupDietary' : 'rsvp.form.labels.dietaryRestrictions')}
                     </label>
                     <input
                       type="text"
@@ -846,11 +881,20 @@ const InvitationPage: React.FC = () => {
                   <span>{error}</span>
                 </div>
               )}
+              {partyChanged && (
+                <button
+                  type="button"
+                  className="rsvp-btn rsvp-btn--ghost"
+                  onClick={() => void loadRSVPData()}
+                >
+                  {t('rsvp.errors.refreshParty')}
+                </button>
+              )}
 
               <button
                 type="submit"
                 className="rsvp-btn rsvp-btn--primary"
-                disabled={submitting || selectedStatus === 'pending' || deadlinePassed}
+                disabled={partyChanged || submitting || selectedStatus === 'pending' || deadlinePassed}
               >
                 {submitting ? (
                   <>

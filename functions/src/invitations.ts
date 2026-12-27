@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+import { getEmailJsConfig } from './emailjsClient';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -10,6 +12,7 @@ const db = admin.firestore();
 type InvitationKind = 'invitation' | 'reminder';
 
 interface InvitationPayload {
+  previousDispatchId?: string;
   eventGuestId: string;
   email: string;
   firstName: string;
@@ -18,6 +21,7 @@ interface InvitationPayload {
 }
 
 interface SendInvitationsRequest {
+  dispatchId: string;
   includeQR?: boolean;
   eventId: string;
   invitations: InvitationPayload[];
@@ -25,6 +29,7 @@ interface SendInvitationsRequest {
   subject: string;
   message?: string;
   event: {
+    timeZone?: string;
     title: string;
     date: string;
     location: string;
@@ -35,6 +40,7 @@ interface SendInvitationsRequest {
 }
 
 interface SendResultItem {
+  retryable?: boolean;
   eventGuestId: string;
   status: 'sent' | 'failed' | 'skipped';
   error?: string;
@@ -77,18 +83,27 @@ async function verifyEventOwnership(eventId: string, userId: string) {
   return event;
 }
 
-async function guestEligibility(
-  eventGuestId: string,
-  eventId: string,
-  kind: InvitationKind
-): Promise<string | null> {
-  const guestSnap = await db.collection('guests').doc(eventGuestId).get();
-  const guest = guestSnap.data();
-  if (!guest || guest.eventId !== eventId)
-    return 'Gość nie należy do tego wydarzenia';
-  if (kind === 'reminder' && guest.status && guest.status !== 'pending')
-    return 'Gość już odpowiedział.';
-  return null;
+function changedEvent(
+  expected: SendInvitationsRequest['event'],
+  current: FirebaseFirestore.DocumentData
+) {
+  const fields = [
+    'title',
+    'location',
+    'description',
+    'dresscode',
+    'additionalInfo',
+  ] as const;
+  return (
+    fields.some(field => (expected[field] ?? '') !== (current[field] ?? '')) ||
+    Date.parse(expected.date) !== current.date.toMillis() ||
+    eventZone(expected.timeZone) !== eventZone(current.timeZone)
+  );
+}
+
+export function isEmailRejection(error: unknown) {
+  const code = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return !!code && code >= 400 && code < 500 && code !== 408;
 }
 
 export async function sendInvitationEmail(
@@ -201,30 +216,31 @@ export const sendInvitations = functions
       return { sent: 0, failed: 0, skipped: 0, results: [] };
     }
 
-    if (data.invitations.length > 100) {
+    if (!/^[a-zA-Z0-9_-]{16,80}$/.test(data.dispatchId || '')) {
       throw new functions.https.HttpsError(
         'invalid-argument',
-        'Maksymalnie 100 zaproszeń na raz'
+        'Odśwież aplikację przed wysyłką.'
+      );
+    }
+    if (data.invitations.length > 10) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'Maksymalnie 10 zaproszeń w partii'
       );
     }
 
     const userId = context.auth.uid;
     await verifyEventOwnership(data.eventId, userId);
 
-    const config = functions.config();
-    const serviceId = config.emailjs?.service_id;
-    const templateId =
-      config.emailjs?.invitation_template_id || config.emailjs?.template_id;
-    const publicKey = config.emailjs?.public_key;
-
-    if (!serviceId || !templateId || !publicKey) {
+    const config = getEmailJsConfig('invitation_template_id');
+    if (!config) {
       throw new functions.https.HttpsError(
         'failed-precondition',
-        'EmailJS nie jest skonfigurowany na serwerze (functions:config:set emailjs.*)'
+        'EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*)'
       );
     }
 
-    const emailjsConfig = { serviceId, templateId, publicKey };
+    const emailjsConfig = config;
     const subject =
       data.subject?.trim() ||
       (data.kind === 'reminder'
@@ -261,50 +277,150 @@ export const sendInvitations = functions
         continue;
       }
 
-      const error = await guestEligibility(
-        invitation.eventGuestId,
-        data.eventId,
-        data.kind
-      );
-      if (error) {
-        skipped++;
-        results.push({
-          eventGuestId: invitation.eventGuestId,
-          status: 'skipped',
-          error,
-        });
-        await logInvitation({
-          eventId: data.eventId,
-          userId,
-          eventGuestId: invitation.eventGuestId,
-          guestName,
-          recipient: invitation.email,
-          kind: data.kind ?? 'invitation',
-          status: 'skipped',
-          errorMessage: error,
-        });
-        continue;
-      }
-
+      const key = createHash('sha256')
+        .update(
+          JSON.stringify([
+            userId,
+            data.eventId,
+            data.dispatchId,
+            invitation.eventGuestId,
+          ])
+        )
+        .digest('hex');
+      const dispatch = db.collection('emailDispatches').doc(key);
+      const guestRef = db.collection('guests').doc(invitation.eventGuestId);
+      const eventRef = db.collection('events').doc(data.eventId);
+      const kind = data.kind === 'reminder' ? 'reminder' : 'invitation';
+      const field = 'manualEmail.' + kind;
+      const marker = (status: string) => ({
+        id: data.dispatchId,
+        status,
+        at: FieldValue.serverTimestamp(),
+      });
+      const finalize = async (status: 'sent' | 'failed') => {
+        const batch = db.batch();
+        batch.update(dispatch, { status });
+        batch.update(guestRef, { [field]: marker(status) });
+        await batch.commit();
+      };
+      let reserved = false;
       try {
-        const current = await verifyEventOwnership(data.eventId, userId);
         const token = new URL(invitation.rsvpUrl).pathname.split('/').pop();
         const links = await db
           .collection('rsvpTokens')
           .where('token', '==', token)
           .limit(1)
           .get();
-        const link = links.docs[0]?.data();
-        if (
-          !link ||
-          link.eventId !== data.eventId ||
-          (link.eventGuestId || link.guestId) !== invitation.eventGuestId ||
-          (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
-        )
-          throw new Error('Link RSVP jest nieaktywny. Odśwież zaproszenia.');
+        const reservation = await db.runTransaction(async tx => {
+          const snapshot = await tx.get(dispatch);
+          if (snapshot.exists)
+            return { prior: String(snapshot.get('status') || 'pending') };
+          const current = (await tx.get(eventRef)).data();
+          if (!current || current.userId !== userId)
+            return { skip: 'Wydarzenie niedostępne.' };
+          assertOpen(current);
+          if (changedEvent(data.event, current))
+            return {
+              skip: 'Dane wydarzenia zmieniły się. Odśwież stronę i sprawdź treść.',
+            };
+          const guest = (await tx.get(guestRef)).data();
+          if (!guest || guest.eventId !== data.eventId)
+            return { skip: 'Gość nie należy do wydarzenia.' };
+          if (kind === 'reminder' && guest.status && guest.status !== 'pending')
+            return { skip: 'Gość już odpowiedział.' };
+          const previous = guest.manualEmail?.[kind];
+          if (previous?.status === 'pending')
+            return {
+              skip: 'Wysyłka trwa lub wynik jest nieznany. Sprawdź historię u dostawcy.',
+            };
+          if (
+            previous?.status === 'sent' &&
+            invitation.previousDispatchId !== previous.id
+          )
+            return { skip: 'Wiadomość została już wysłana. Odśwież listę.' };
+          const person = guest.contactId
+            ? (
+                await tx.get(db.collection('contacts').doc(guest.contactId))
+              ).data()
+            : guest;
+          if (
+            !person ||
+            (guest.contactId && person.userId !== userId) ||
+            !person.email?.trim() ||
+            person.email.trim() !== invitation.email.trim()
+          )
+            return {
+              skip: 'Adres e-mail zmienił się. Odśwież listę i potwierdź odbiorcę.',
+            };
+          const link = links.empty
+            ? null
+            : (await tx.get(links.docs[0].ref)).data();
+          if (
+            !link ||
+            link.token !== token ||
+            link.eventId !== data.eventId ||
+            (link.eventGuestId || link.guestId) !== invitation.eventGuestId ||
+            (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
+          )
+            return { skip: 'Link RSVP jest nieaktywny. Odśwież zaproszenia.' };
+          tx.create(dispatch, {
+            userId,
+            status: 'pending',
+            createdAt: FieldValue.serverTimestamp(),
+          });
+          tx.update(guestRef, { [field]: marker('pending') });
+          return { current, person };
+        });
+        if (reservation.skip) {
+          skipped++;
+          results.push({
+            eventGuestId: invitation.eventGuestId,
+            status: 'skipped',
+            error: reservation.skip,
+          });
+          continue;
+        }
+        const prior = reservation.prior;
+        if (prior === 'sent') {
+          sent++;
+          results.push({
+            eventGuestId: invitation.eventGuestId,
+            status: 'sent',
+          });
+          continue;
+        }
+        if (prior) {
+          failed++;
+          results.push({
+            eventGuestId: invitation.eventGuestId,
+            status: 'failed',
+            retryable: prior === 'failed',
+            error:
+              prior === 'failed'
+                ? 'Wysyłka odrzucona.'
+                : 'Nieznany wynik. Sprawdź historię u dostawcy przed ponowną wysyłką.',
+          });
+          continue;
+        }
+        const { current, person } = reservation;
+        if (!current || !person)
+          throw new Error('Nie udało się potwierdzić odbiorcy.');
+        reserved = true;
         await sendInvitationEmail(
-          invitation,
-          { ...data.event, date: current.date.toDate().toISOString() },
+          {
+            ...invitation,
+            email: person.email.trim(),
+            firstName: person.firstName || '',
+            lastName: person.lastName || '',
+          },
+          {
+            title: current.title,
+            location: current.location,
+            description: current.description,
+            dresscode: current.dresscode,
+            additionalInfo: current.additionalInfo,
+            date: current.date.toDate().toISOString(),
+          },
           data.kind ?? 'invitation',
           subject,
           data.message,
@@ -312,16 +428,29 @@ export const sendInvitations = functions
           data.includeQR === true,
           emailjsConfig
         );
+        await finalize('sent').catch(() =>
+          functions.logger.warn('Nie zapisano potwierdzenia wysyłki e-mail')
+        );
         sent++;
         results.push({ eventGuestId: invitation.eventGuestId, status: 'sent' });
       } catch (error: unknown) {
         failed++;
-        const errorMessage =
-          error instanceof Error ? error.message : 'Nieznany błąd wysyłki';
+        const unknown = reserved && !isEmailRejection(error);
+        if (reserved && !unknown) {
+          await finalize('failed').catch(() =>
+            functions.logger.warn('Nie zapisano odmowy EmailJS')
+          );
+        }
+        const errorMessage = unknown
+          ? 'Nieznany wynik. Sprawdź historię u dostawcy przed ponowną wysyłką.'
+          : error instanceof Error
+            ? error.message
+            : 'Nieznany błąd wysyłki';
         results.push({
           eventGuestId: invitation.eventGuestId,
           status: 'failed',
           error: errorMessage,
+          ...(unknown ? { retryable: false } : {}),
         });
       }
 

@@ -1,6 +1,8 @@
+import { effectivePlan } from './effectivePlan';
 import { eventZone } from './delivery';
+import { standalonePhone } from './phone';
 import * as admin from 'firebase-admin';
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
 import { randomUUID } from 'crypto';
 import {
@@ -13,7 +15,7 @@ import {
   invitationDelta,
   getInvitedSeatCountFromData,
   getAttendingCountFromData,
-} from './rsvp';
+} from './invitationCounts';
 
 const { HttpsError } = functions.https;
 type Data = FirebaseFirestore.DocumentData;
@@ -74,7 +76,7 @@ function copyInvitation(
       ? { contactId: source.contactId }
       : guestSnapshot({
           ...source,
-          phone: source.phone || source.phoneNumber || '',
+          phone: standalonePhone(source) ?? '',
         })),
     invitationKind:
       seats === 1
@@ -110,7 +112,7 @@ async function createEvent(
   profile: Data
 ) {
   const db = admin.firestore();
-  const quota = planLimitsFor(profile.planType);
+  const quota = planLimitsFor(effectivePlan(profile));
   const usage = Number.isFinite(quota.events)
     ? await accountUsage(tx, uid)
     : { events: 0, guests: 0 };
@@ -184,8 +186,10 @@ async function createEvent(
   if (deadline && deadline.toMillis() > date.toMillis())
     return invalid('Termin RSVP jest po wydarzeniu.');
   // Copies and older documents require an explicit new opt-in.
-  const days = !original && Array.isArray(input.reminderDays)
-    ? [7, 1].filter(day => input.reminderDays.includes(day)) : [];
+  const days =
+    !original && Array.isArray(input.reminderDays)
+      ? [7, 1].filter(day => input.reminderDays.includes(day))
+      : [];
   tx.create(ref, {
     userId: uid,
     title,
@@ -290,7 +294,7 @@ async function changeGuest(
   const { ref, event } = await ownedEvent(tx, uid, input.eventId);
   const guests = db.collection('guests');
   const now = Timestamp.now();
-  const quota = planLimitsFor(profile.planType);
+  const quota = planLimitsFor(effectivePlan(profile));
   if (input.action === 'addGuest') {
     const data = input.guest;
     if (!data || !text(data.firstName)) return invalid('Podaj imię gościa.');
@@ -357,6 +361,15 @@ async function changeGuest(
       )
     );
   } else {
+    if (
+      (input.partyVersion ?? 0) !== (guest.partyVersion ?? 0) ||
+      (input.replyVersion ?? 0) !== (guest.replyVersion ?? 0)
+    ) {
+      throw new HttpsError(
+        'aborted',
+        'Zaproszenie lub odpowiedź zmieniły się. Otwórz ponownie edytor i sprawdź dane.'
+      );
+    }
     const kind = input.kind;
     if (!['individual', 'couple', 'individual_with_companion'].includes(kind))
       return invalid('Nieznany typ zaproszenia.');
@@ -384,7 +397,7 @@ async function changeGuest(
       : null;
     const person = contact?.userId === uid ? contact : guest;
     const primary = guest.partyMembers?.[0] || {
-      id: randomUUID(),
+      id: 'primary',
       role: 'primary',
       firstName: text(person.firstName),
       lastName: text(person.lastName),
@@ -394,37 +407,116 @@ async function changeGuest(
       lastName: text(input.partner?.lastName),
       dietaryRestrictions: text(input.partner?.dietaryRestrictions),
     };
+    const previousPartner = guest.partyMembers?.[1] ?? guest.plusOneDetails;
+    const replaced =
+      seats === 2 &&
+      before.invitedSeatCount === 2 &&
+      (text(previousPartner?.firstName) !== partner.firstName ||
+        text(previousPartner?.lastName) !== partner.lastName);
+    const removed = seats < before.invitedSeatCount;
+    // The arrival counter cannot tell which member has already entered.
+    if ((removed || replaced) && (guest.checkedInCount ?? 0) > 0) {
+      throw new HttpsError(
+        'failed-precondition',
+        'W panelu wejścia wybierz „Cofnij”. Po zmianie składu ponownie zaznacz obecne osoby.'
+      );
+    }
+    const currentKind =
+      guest.invitationKind ??
+      (before.invitedSeatCount === 1
+        ? 'individual'
+        : previousPartner?.role === 'partner'
+          ? 'couple'
+          : 'individual_with_companion');
+    if (
+      kind === currentKind &&
+      seats === before.invitedSeatCount &&
+      !replaced &&
+      (seats === 1 ||
+        text(previousPartner?.dietaryRestrictions) ===
+          partner.dietaryRestrictions)
+    )
+      return { id: doc.id };
+    // An editor may still send the old person's prefilled dietary text.
+    if (
+      replaced &&
+      input.partner?.dietaryConfirmed !== true &&
+      text(previousPartner?.dietaryRestrictions) === partner.dietaryRestrictions
+    )
+      partner.dietaryRestrictions = '';
+    const expanded = seats > before.invitedSeatCount;
+    // A single RSVP stores the current diet outside partyMembers.
+    // An explicit empty string clears an inherited contact preference.
+    if (expanded) {
+      primary.dietaryRestrictions =
+        guest.rsvpDietaryRestrictions ?? person.dietaryRestrictions ?? '';
+    }
     const members = [primary];
     if (seats === 2)
       members.push({
         ...partner,
-        id: guest.partyMembers?.[1]?.id || randomUUID(),
+        id: replaced
+          ? randomUUID()
+          : guest.partyMembers?.[1]?.id ||
+            (before.invitedSeatCount === 2 ? 'companion' : randomUUID()),
         role: kind === 'couple' ? 'partner' : 'companion',
       });
-    const attendingCount = Math.min(before.attendingCount, seats);
-    const selected = members.filter(m =>
-      guest.attendingMemberIds?.includes(m.id)
-    );
+    const selectedIds: string[] = guest.attendingMemberIds ?? [];
+    const primaryAttending = selectedIds.length
+      ? selectedIds.includes(primary.id)
+      : before.attendingCount === before.invitedSeatCount;
+    // Never transfer the removed person's RSVP to the remaining guest.
+    const reset =
+      replaced ||
+      expanded ||
+      (removed && before.attendingCount > 0 && !primaryAttending);
+    const status = reset ? 'pending' : before.status;
+    const attendingMemberIds =
+      status === 'pending' || status === 'declined'
+        ? []
+        : members
+            .filter(member =>
+              selectedIds.length
+                ? selectedIds.includes(member.id)
+                : before.attendingCount === before.invitedSeatCount
+            )
+            .map(member => member.id);
+    const attendingCount = attendingMemberIds.length;
+    const nextStatus =
+      !attendingCount && (status === 'accepted' || status === 'maybe')
+        ? 'pending'
+        : status;
     tx.update(doc.ref, {
       invitationKind: kind,
       invitedSeatCount: seats,
       partyMembers: members,
+      // Free text may identify the previous partner. Never prefill it for a new party.
+      ...((replaced || removed) && { rsvpNotes: FieldValue.delete() }),
+      ...((expanded || replaced) && {
+        groupDietary: '',
+        rsvpDietaryRestrictions: FieldValue.delete(),
+      }),
+      ...(removed && {
+        groupDietary: FieldValue.delete(),
+        rsvpDietaryRestrictions:
+          primary.dietaryRestrictions ?? person.dietaryRestrictions ?? '',
+      }),
       plusOneType: seats === 2 ? 'withDetails' : 'none',
       plusOne: seats === 2,
       plusOneDetails: seats === 2 ? partner : null,
+      status: nextStatus,
       attendingCount,
+      attendingMemberIds,
+      partyVersion: FieldValue.increment(1),
+      ...(nextStatus === 'pending' ? { respondedAt: FieldValue.delete() } : {}),
       updatedAt: now,
-      attendingMemberIds: (selected.length === attendingCount
-        ? selected
-        : members.slice(0, attendingCount)
-      ).map(m => m.id),
     });
     tx.update(
       ref,
       updates(
         event,
         invitationDelta(before, {
-          ...before,
+          status: nextStatus,
           invitedSeatCount: seats,
           attendingCount,
         })
@@ -471,11 +563,7 @@ export const eventCommand = functions.https.onCall(async (input, context) => {
       default:
         return invalid('Nieznana operacja.');
     }
-    tx.set(
-      lock,
-      { updatedAt: Timestamp.now() },
-      { merge: true }
-    );
+    tx.set(lock, { updatedAt: Timestamp.now() }, { merge: true });
     return result;
   });
 });

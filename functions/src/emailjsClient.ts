@@ -1,4 +1,3 @@
-import * as functions from 'firebase-functions';
 import axios from 'axios';
 
 export interface EmailJsConfig {
@@ -13,11 +12,11 @@ export function getEmailJsConfig(
     | 'invitation_template_id'
     | 'rsvp_notification_template_id' = 'template_id'
 ): EmailJsConfig | null {
-  const config = functions.config();
-  const serviceId = config.emailjs?.service_id;
-  const publicKey = config.emailjs?.public_key;
+  const serviceId = process.env.EMAILJS_SERVICE_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY;
   const templateId =
-    config.emailjs?.[templateKey] || config.emailjs?.template_id;
+    process.env['EMAILJS_' + templateKey.toUpperCase()] ||
+    process.env.EMAILJS_TEMPLATE_ID;
 
   if (!serviceId || !templateId || !publicKey) {
     return null;
@@ -47,10 +46,8 @@ export async function sendEmailJs(
 }
 
 export function getAppBaseUrl(): string {
-  const config = functions.config();
-  return (
-    config.app?.base_url ||
-    process.env.APP_BASE_URL ||
-    'http://localhost:3000'
-  ).replace(/\/$/, '');
+  return (process.env.APP_BASE_URL || 'http://localhost:3000').replace(
+    /\/$/,
+    ''
+  );
 }

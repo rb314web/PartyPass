@@ -4,17 +4,21 @@ import { GuestInvitation } from '../../../../types';
 import {
   FILTER_OPTIONS,
   formatLastSent,
+  normalizePhone,
   GuestFilter,
   STATUS_LABELS,
 } from './invitationManagerUtils';
 
 interface GuestListPanelProps {
+  sms: boolean;
+  emailKind?: 'invitation' | 'reminder';
   sending: boolean;
   visible: GuestInvitation[];
   selectedIds: string[];
   totalCount: number;
   filter: GuestFilter;
   filterCounts: Record<GuestFilter, number>;
+  hasSelectable: boolean;
   allVisibleSelected: boolean;
   onFilterChange: (filter: GuestFilter) => void;
   onToggleGuest: (id: string) => void;
@@ -26,11 +30,14 @@ interface GuestListPanelProps {
 
 const GuestListPanel: React.FC<GuestListPanelProps> = ({
   sending,
+  emailKind,
+  sms,
   visible,
   selectedIds,
   totalCount,
   filter,
   filterCounts,
+  hasSelectable,
   allVisibleSelected,
   onFilterChange,
   onToggleGuest,
@@ -51,7 +58,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
       <button
         type="button"
         className="inv-modal__link-btn"
-        disabled={sending}
+        disabled={sending || !hasSelectable}
         onClick={onToggleAllVisible}
       >
         {allVisibleSelected ? 'Odznacz widocznych' : 'Zaznacz widocznych'}
@@ -79,6 +86,8 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
         <p className="inv-modal__empty">Brak gości dla wybranego filtra.</p>
       ) : (
         visible.map(guest => {
+          const invalidPhone = sms && !normalizePhone(guest.phone);
+          const state = emailKind && guest.manualEmail?.[emailKind]?.status;
           const checked = selectedIds.includes(guest.eventGuestId);
           return (
             <article
@@ -89,7 +98,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
               <input
                 type="checkbox"
                 className="inv-modal__check"
-                disabled={sending}
+                disabled={sending || state === 'pending' || invalidPhone}
                 checked={checked}
                 onChange={() => onToggleGuest(guest.eventGuestId)}
                 aria-label={`Zaznacz ${guest.firstName} ${guest.lastName}`}
@@ -112,6 +121,13 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                   )}
                   {guest.phone?.trim() ? ` · ${guest.phone}` : ''}
                 </p>
+                {invalidPhone && (
+                  <p className="inv-modal__warn">
+                    {guest.phoneConflict
+                      ? 'Rozbieżne numery. Potwierdź telefon na liście gości wydarzenia.'
+                      : guest.phone?.trim() ? 'Popraw numer telefonu w kontaktach.' : 'Brak numeru telefonu.'}
+                  </p>
+                )}
                 {guest.latestAttempt && (
                   <p className="inv-modal__sent">
                     {guest.latestAttempt.channel === 'sms' ? 'SMS' : 'E-mail'} · {' '}
@@ -119,6 +135,8 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                     {' · '}{formatLastSent(guest.latestAttempt.sentAt)}
                   </p>
                 )}
+                {state === 'pending' && <p>Wysyłka trwa lub wynik jest nieznany.</p>}
+                {state === 'sent' && !guest.lastInvitationSentAt && <p>Wysłano e-mail.</p>}
                 {guest.lastInvitationSentAt && guest.latestAttempt?.status !== 'sent' && (
                   <p className="inv-modal__sent">
                     Ostatnia wysyłka: {formatLastSent(guest.lastInvitationSentAt)}

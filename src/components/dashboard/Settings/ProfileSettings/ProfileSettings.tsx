@@ -29,7 +29,6 @@ type ProfileFormData = {
   website: string;
   bio: string;
   timezone: string;
-  language: 'pl' | 'en' | 'de' | 'fr';
 };
 
 const ProfileSettings: React.FC = () => {
@@ -46,7 +45,6 @@ const ProfileSettings: React.FC = () => {
     website: user?.website || '',
     bio: user?.bio || '',
     timezone: user?.timezone || 'Europe/Warsaw',
-    language: (user?.language as ProfileFormData['language']) || 'pl',
   };
   const formData = draft ?? original;
 
@@ -80,7 +78,6 @@ const ProfileSettings: React.FC = () => {
         website: formData.website.trim(),
         bio: formData.bio.trim(),
         timezone: formData.timezone,
-        language: formData.language,
       });
       setDraft(null);
       setSaveStatus('saved');
@@ -272,23 +269,7 @@ const ProfileSettings: React.FC = () => {
           </select>
         </div>
 
-        <div className="pp-field">
-          <label className="pp-label" htmlFor="language">
-            Język profilu
-          </label>
-          <select
-            id="language"
-            name="language"
-            value={formData.language}
-            onChange={handleInputChange}
-            className="pp-select"
-          >
-            <option value="pl">Polski</option>
-            <option value="en">English</option>
-            <option value="de">Deutsch</option>
-            <option value="fr">Français</option>
-          </select>
-        </div>
+        <p>Język interfejsu możesz zmienić w zakładce Wygląd.</p>
       </section>
       <SettingsActions
         status={saveStatus}

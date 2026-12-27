@@ -142,6 +142,14 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     expiresAt: new Date(Date.now() + 3600000),
   });
   const path = 'guests/' + guest.id;
+  const entry = sdk.doc(mine, path);
+  await sdk.updateDoc(entry, { checkedInCount: 1 });
+  for (const checkedInCount of [2, -1, 0.5]) {
+    await assert.rejects(sdk.updateDoc(entry, { checkedInCount }), {
+      code: 'permission-denied',
+    });
+  }
+  await sdk.updateDoc(entry, { checkedInCount: 0 });
   const tokensForEvent = store =>
     sdk.query(
       sdk.collection(store, 'rsvpTokens'),
@@ -250,6 +258,10 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   assert.equal(await readInvitation.run({ token: randomUUID() }, {}), null);
   const preview = await readInvitation.run({ token }, {});
   assert.equal(preview.guest.notes, '');
+  assert.equal(preview.guest.partyVersion, 0);
+  await assert.rejects(sdk.updateDoc(sdk.doc(mine, path), {partyVersion: 10}), {
+    code: 'permission-denied',
+  });
   assert.equal(preview.event.title, 'Zaproszenie');
   assert.equal(preview.event.coverPattern, 'lagoon');
   assert.equal(preview.event.location, 'Test');
@@ -566,7 +578,12 @@ test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', as
     partner: { firstName: 'Jan', lastName: 'Test' },
   });
   const guest = db.doc('guests/' + guestId);
+  await guest.update({ checkedInCount: 2 });
+  await assert.rejects(run('changeParty', {eventId, guestId, partyVersion: 1, kind:'individual'}),
+    {code:'failed-precondition'});
+  assert.equal((await guest.get()).get('invitedSeatCount'), 2);
   await guest.update({
+    checkedInCount: 0,
     status: 'accepted',
     attendingCount: 2,
     rsvpNotes: 'stare',
@@ -827,6 +844,8 @@ test('RSVP z osobą towarzyszącą rezerwuje drugie miejsce dokładnie raz', asy
       token,
       response: {
         status: 'accepted',
+        partyVersion: preview.guest.partyVersion,
+        replyVersion: preview.guest.replyVersion,
         attendingMemberIds: [preview.guest.partyMembers[0].id],
       },
     },
@@ -838,4 +857,55 @@ test('RSVP z osobą towarzyszącą rezerwuje drugie miejsce dokładnie raz', asy
   assert.equal((await event.get()).get('guestCount'), 0);
   assert.equal((await event.get()).get('acceptedCount'), 0);
   assert.equal(await readInvitation.run({ token }, {}), null);
+});
+
+test('concurrent retries deliver one email per dispatch and guest', async t => {
+  const { sendInvitations } = require(built + '/invitations');
+  const axios = require('axios');
+  const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+  Object.assign(process.env, {
+    EMAILJS_SERVICE_ID: 'demo',
+    EMAILJS_PUBLIC_KEY: 'demo',
+    EMAILJS_TEMPLATE_ID: 'demo',
+  });
+  const eventId = randomUUID();
+  const token = randomUUID();
+  const eventGuestId = randomUUID();
+  const owner = randomUUID();
+  const date = new Date(Date.now() + 86400000);
+  await db.doc('events/' + eventId).set({
+    title:'Test',location:'Test',userId: owner, date,
+  });
+  const contactId = randomUUID();
+  const contact = db.doc('contacts/' + contactId);
+  await contact.set({userId:owner,email:'corrected@example.test'});
+  await db.doc('guests/' + eventGuestId).set({ eventId, contactId });
+  await db.doc('rsvpTokens/' + token).set({ eventId, eventGuestId, token });
+  const payload = {
+    dispatchId: randomUUID(), eventId, kind: 'invitation',
+    event: { title: 'Test', location: 'Test', date:date.toISOString() },
+    invitations: [{
+      eventGuestId, firstName: 'Jan', lastName: 'Test',
+      email: 'guest@example.test', rsvpUrl: 'https://example.test/rsvp/' + token,
+    }],
+  };
+  const send = () => sendInvitations.run(payload, { auth: { uid: owner } });
+  assert.match((await send()).results[0].error, /Adres e-mail/);
+  await contact.update({email:'guest@example.test'});
+  await db.doc('events/'+eventId).update({location:'New room'});
+  assert.match((await send()).results[0].error, /Dane wydarzenia/);
+  assert.equal(post.mock.callCount(),0);
+  payload.event.location='New room';
+  await Promise.all([send(), send()]);
+  assert.equal((await send()).sent, 1);
+  assert.equal(post.mock.callCount(), 1);
+  const previous = payload.dispatchId;
+  payload.dispatchId = randomUUID();
+  assert.equal((await send()).skipped,1);
+  assert.equal(post.mock.callCount(),1);
+  payload.invitations[0].previousDispatchId = previous;
+  const other = {...payload,dispatchId:randomUUID()};
+  await Promise.all([send(),sendInvitations.run(other,{auth:{uid:owner}})]);
+  assert.equal(post.mock.callCount(),2);
+  assert.equal(post.mock.calls[1].arguments[1].template_params.event_location,'New room');
 });

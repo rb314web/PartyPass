@@ -1,3 +1,9 @@
+import {
+  getAttendingCountFromData,
+  getInvitedSeatCountFromData,
+  invitationDelta,
+} from './invitationCounts';
+import { effectivePlan } from './effectivePlan';
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
@@ -136,7 +142,7 @@ export const contactCommand = functions.https.onCall(
       // Serializuj zapisy na koncie także wtedy, gdy lista jest jeszcze pusta.
       const state = await tx.get(lock);
       const profile = await tx.get(db.collection('users').doc(uid));
-      const quota = planLimitsFor(profile.get('planType'));
+      const quota = planLimitsFor(effectivePlan(profile.data()));
       const previous =
         action === 'create'
           ? undefined
@@ -170,11 +176,12 @@ export const contactCommand = functions.https.onCall(
           if (!allowed.has(guest.get('eventId'))) continue;
           tx.update(guest.ref, {
             ...guestSnapshot(previous),
+            phoneNumber: previous.phone || '',
             ...(!guest.get('partyMembers')?.length
               ? {
                   partyMembers: [
                     {
-                      id: randomUUID(),
+                      id: 'primary',
                       role: 'primary',
                       firstName: previous.firstName || '',
                       lastName: previous.lastName || '',
@@ -265,7 +272,36 @@ export const contactCommand = functions.https.onCall(
       }
       if (action !== 'create' && action !== 'update')
         throw new HttpsError('invalid-argument', 'Nieznana operacja.');
-      const contact = cleanContact({ ...previous, ...data });
+      const emailChanged =
+        !!previous &&
+        data.email !== undefined &&
+        text(data.email, 254).toLowerCase() !==
+          String(previous.email ?? '')
+            .trim()
+            .toLowerCase();
+      if (emailChanged && typeof payload.samePerson !== 'boolean') {
+        throw new HttpsError(
+          'failed-precondition',
+          'Potwierdź, czy zmieniasz adres tej samej osoby.'
+        );
+      }
+      const replaced = emailChanged && payload.samePerson === false;
+      // Old clients submit the entire previous profile. Only accept freshly
+      // entered fields from the dedicated replacement form.
+      const fresh = payload.replacementDetails;
+      const contact = cleanContact(
+        replaced
+          ? {
+              firstName: data.firstName ?? previous?.firstName,
+              lastName: data.lastName ?? previous?.lastName,
+              email: data.email,
+              phone: fresh?.phone,
+              notes: fresh?.notes,
+              tags: fresh?.tags,
+              dietaryRestrictions: fresh?.dietaryRestrictions,
+            }
+          : { ...previous, ...data }
+      );
       const mine = contacts.where('userId', '==', uid);
       if (
         !previous &&
@@ -302,6 +338,142 @@ export const contactCommand = functions.https.onCall(
         duplicates.docs.every(
           item => item.id === ref.id || canonical(item) === item.get('email')
         );
+      if (previous) {
+        const renamed =
+          contact.firstName !== previous.firstName ||
+          contact.lastName !== previous.lastName;
+        if (renamed || emailChanged) {
+          const linked = await tx.get(
+            db.collection('guests').where('contactId', '==', ref.id)
+          );
+          const changes = await Promise.all(
+            linked.docs.map(async guest => {
+              const event = await tx.get(
+                db.collection('events').doc(id(guest.get('eventId')))
+              );
+              if (event.get('userId') !== uid) return null;
+              const tokens = emailChanged
+                ? await Promise.all(
+                    ['eventGuestId', 'guestId'].map(key =>
+                      tx.get(
+                        db.collection('rsvpTokens').where(key, '==', guest.id)
+                      )
+                    )
+                  )
+                : [];
+              return { guest, event, tokens };
+            })
+          );
+          for (const change of changes) {
+            if (!change) continue;
+            const { guest, event, tokens } = change;
+            const row = guest.data();
+            const patch: Data = {
+              partyVersion: FieldValue.increment(1),
+              updatedAt: now,
+            };
+            if (emailChanged) {
+              patch.rsvpToken = FieldValue.delete();
+              const revoked = new Set<string>();
+              for (const results of tokens)
+                for (const token of results.docs) {
+                  if (
+                    token.get('eventId') === event.id &&
+                    !revoked.has(token.id)
+                  ) {
+                    tx.delete(token.ref);
+                    revoked.add(token.id);
+                  }
+                }
+            }
+            if (
+              replaced &&
+              (event.get('status') === 'completed' ||
+                event.get('status') === 'cancelled' ||
+                event.get('date')?.toMillis() <= now.toMillis() ||
+                row.checkedInCount > 0)
+            ) {
+              tx.update(guest.ref, {
+                ...patch,
+                ...guestSnapshot(previous),
+                phoneNumber: previous.phone || '',
+                contactId: FieldValue.delete(),
+              });
+              continue;
+            }
+            const primary = {
+              id: randomUUID(),
+              role: 'primary',
+              firstName: contact.firstName,
+              lastName: contact.lastName,
+              dietaryRestrictions: contact.dietaryRestrictions,
+            };
+            if (!replaced) {
+              const members = row.partyMembers?.slice() ?? [];
+              members[0] = {
+                ...(members[0] ?? { id: 'primary', role: 'primary' }),
+                firstName: contact.firstName,
+                lastName: contact.lastName,
+              };
+              tx.update(guest.ref, { ...patch, partyMembers: members });
+              continue;
+            }
+
+            // A new invitation ID also separates delivery history, QR codes,
+            // check-in state and per-recipient SMS locks from the old guest.
+            const seats = getInvitedSeatCountFromData(row);
+            const partner = row.partyMembers?.[1] ?? row.plusOneDetails;
+            const keep =
+              payload.keepPartner === true &&
+              seats === 2 &&
+              row.invitationKind === 'couple' &&
+              partner &&
+              partner.role !== 'companion';
+            const details = keep
+              ? {
+                  firstName: text(partner.firstName, 200),
+                  lastName: text(partner.lastName, 200),
+                  dietaryRestrictions: '',
+                }
+              : null;
+            const members = details
+              ? [primary, { ...details, id: randomUUID(), role: 'partner' }]
+              : [primary];
+            const delta = invitationDelta(
+              {
+                status: row.status || 'pending',
+                invitedSeatCount: seats,
+                attendingCount: getAttendingCountFromData(row),
+              },
+              {
+                status: 'pending',
+                invitedSeatCount: members.length,
+                attendingCount: 0,
+              }
+            );
+            const counts: Data = {};
+            for (const [key, value] of Object.entries(delta))
+              if (value) counts[key] = FieldValue.increment(value);
+            if (Object.keys(counts).length) tx.update(event.ref, counts);
+            tx.delete(guest.ref);
+            tx.create(db.collection('guests').doc(), {
+              userId: uid,
+              eventId: event.id,
+              contactId: ref.id,
+              createdAt: now,
+              invitedAt: now,
+              invitationKind: details ? 'couple' : 'individual',
+              invitedSeatCount: members.length,
+              partyMembers: members,
+              plusOneType: details ? 'withDetails' : 'none',
+              ...(details ? { plusOneDetails: details } : {}),
+              status: 'pending',
+              attendingMemberIds: [],
+              attendingCount: 0,
+            });
+          }
+        }
+      }
       tx.set(lock, { updatedAt: now, normalized }, { merge: true });
       tx.set(
         ref,
@@ -309,9 +481,9 @@ export const contactCommand = functions.https.onCall(
           ...contact,
           userId: uid,
           updatedAt: now,
-          ...(!previous ? { createdAt: now } : {}),
+          createdAt: previous?.createdAt ?? now,
         },
-        { merge: true }
+        { merge: !replaced }
       );
       return {
         id: ref.id,

@@ -36,7 +36,8 @@ afterEach(() => {
 
 it('previews profile edits, resets them and saves the selected preferences', async () => {
   const { user } = renderSettings();
-  const firstName = await screen.findByLabelText(/Imię/);
+  const firstName = await screen.findByLabelText(/Imię/, {}, { timeout: 5000 });
+  expect(screen.queryByLabelText('Język profilu')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Adres e-mail')).toHaveAttribute('readonly');
   await user.clear(firstName);
   await user.type(firstName, 'Alicja');

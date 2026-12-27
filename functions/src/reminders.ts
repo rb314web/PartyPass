@@ -4,7 +4,7 @@ import { createHash } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAppBaseUrl, getEmailJsConfig } from './emailjsClient';
 import { eventZone } from './delivery';
-import { sendInvitationEmail } from './invitations';
+import { isEmailRejection, sendInvitationEmail } from './invitations';
 
 const hour = 3600000;
 const day = 24 * hour;
@@ -101,18 +101,30 @@ export async function runReminders(
           .digest('hex');
         if (reserved.has(key)) continue;
         const ref = db.collection('invitationLogs').doc(key);
+        const guestRef = db.collection('guests').doc(id);
+        // Share the guest marker with sendInvitations. Both paths read and
+        // reserve it transactionally, even when the history snapshot is stale.
+        const marker = (status: 'pending' | 'sent' | 'failed') => ({
+          id: key,
+          status,
+          at: FieldValue.serverTimestamp(),
+        });
         try {
           const job = await db.runTransaction(async tx => {
             const [lock, current, guestSnap, tokenSnap] = await tx.getAll(
               ref,
               doc.ref,
-              db.collection('guests').doc(id),
+              guestRef,
               token.ref
             );
             const event = current.data(),
               guest = guestSnap.data(),
               link = tokenSnap.data();
+            const previous = guest?.manualEmail?.reminder;
             if (
+              previous?.status === 'pending' ||
+              (previous?.status === 'sent' &&
+                previous.at?.toMillis() >= start - days * day) ||
               lock.exists ||
               !event ||
               !guest ||
@@ -147,6 +159,7 @@ export async function runReminders(
               email: prior.recipient,
               rsvpUrl: base + '/rsvp/' + encodeURIComponent(link.token),
             };
+            tx.update(guestRef, { 'manualEmail.reminder': marker('pending') });
             tx.create(ref, {
               eventId: doc.id,
               eventGuestId: id,
@@ -164,6 +177,7 @@ export async function runReminders(
           if (!job) continue;
           const { event, invite } = job;
           let accepted = false;
+          let rejected = false;
           try {
             await sendInvitationEmail(
               invite,
@@ -184,16 +198,24 @@ export async function runReminders(
             );
             accepted = true;
             sent++;
-          } catch {
+          } catch (error) {
+            rejected = isEmailRejection(error);
             functions.logger.warn('Brak potwierdzenia przypomnienia', { key });
           }
-          await ref.update({
+          const batch = db.batch();
+          // Ambiguous outcomes retain the reservation until verified.
+          if (accepted || rejected)
+            batch.update(guestRef, {
+              'manualEmail.reminder': marker(accepted ? 'sent' : 'failed'),
+            });
+          batch.update(ref, {
             status: accepted ? 'sent' : 'failed',
             sentAt: FieldValue.serverTimestamp(),
             errorMessage: accepted
               ? null
               : 'Nie potwierdzono wysyłki. Sprawdź historię EmailJS.',
           });
+          await batch.commit();
           await pause();
         } catch {
           functions.logger.error('Błąd przetwarzania przypomnienia', { key });

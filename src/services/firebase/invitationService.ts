@@ -21,10 +21,12 @@ import {
 import { COLLECTIONS } from '../../types/firebase';
 
 interface SendInvitationsPayload {
+  dispatchId: string;
   eventId: string;
   includeQR: boolean;
   invitations: Array<{
     eventGuestId: string;
+    previousDispatchId?: string;
     email: string;
     firstName: string;
     lastName: string;
@@ -36,6 +38,7 @@ interface SendInvitationsPayload {
   event: {
     title: string;
     date: string;
+    timeZone?: string;
     location: string;
     description?: string;
     dresscode?: string;
@@ -61,7 +64,7 @@ function extractCallableError(error: unknown): string {
     case 'functions/permission-denied':
       return 'Brak uprawnień do wysyłki zaproszeń dla tego wydarzenia.';
     case 'functions/failed-precondition':
-      return 'EmailJS nie jest skonfigurowany na serwerze (firebase functions:config:set emailjs.*).';
+      return 'EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*).';
     case 'functions/unavailable':
       return 'Usługa wysyłki jest chwilowo niedostępna. Spróbuj za chwilę.';
     default:
@@ -94,11 +97,13 @@ async function sendViaCloud(
     { timeout: 310000 }
   );
 
-  const result = await callable({
+  const payload = {
+    dispatchId: delivery.dispatchId ?? crypto.randomUUID(),
     eventId: event.id,
     includeQR: delivery.includeQR === true,
     invitations: withEmail.map(inv => ({
       eventGuestId: inv.eventGuestId,
+      previousDispatchId: inv.manualEmail?.[delivery.kind ?? 'invitation']?.id,
       email: inv.email.trim(),
       firstName: inv.firstName,
       lastName: inv.lastName,
@@ -110,21 +115,62 @@ async function sendViaCloud(
     event: {
       title: event.title,
       date: event.date.toISOString(),
+      timeZone: event.timeZone,
       location: event.location,
       description: event.description,
       dresscode: event.dresscode,
       additionalInfo: event.additionalInfo,
     },
-  });
-
-  const data = result.data;
-  const skippedNoEmail = invitations.length - withEmail.length;
-
+  };
+  const results: InvitationSendResult['results'] = [];
+  for (let offset = 0; offset < withEmail.length; offset += 10) {
+    const batch = payload.invitations.slice(offset, offset + 10);
+    const request = { ...payload, invitations: batch };
+    delivery.onBatchStart?.(batch.map(invitation => invitation.eventGuestId));
+    try {
+      const response = await callable(request).catch(error => {
+        // Reuse the same dispatch id after lost transport acknowledgements.
+        if (
+          ['functions/deadline-exceeded', 'functions/unavailable'].includes(
+            error?.code
+          )
+        )
+          return callable(request);
+        throw error;
+      });
+      results.push(...response.data.results);
+    } catch (error) {
+      const message = extractCallableError(error);
+      if (!offset && batch.length === withEmail.length)
+        throw new Error(message);
+      results.push(
+        ...batch.map(inv => ({
+          eventGuestId: inv.eventGuestId,
+          status: 'failed' as const,
+          retryable: false,
+          error:
+            'Nie potwierdzono wysyłki. Sprawdź historię u dostawcy. ' + message,
+        }))
+      );
+      results.push(
+        ...payload.invitations.slice(offset + batch.length).map(inv => ({
+          eventGuestId: inv.eventGuestId,
+          status: 'failed' as const,
+          notStarted: true,
+          error: 'Nie rozpoczęto wysyłki.',
+        }))
+      );
+      break;
+    }
+  }
+  results.push(...buildSkippedResults(invitations));
+  const count = (status: 'sent' | 'failed' | 'skipped') =>
+    results.filter(item => item.status === status).length;
   return {
-    sent: data.sent,
-    failed: data.failed,
-    skipped: data.skipped + skippedNoEmail,
-    results: [...data.results, ...buildSkippedResults(invitations)],
+    sent: count('sent'),
+    failed: count('failed'),
+    skipped: count('skipped'),
+    results,
   };
 }
 

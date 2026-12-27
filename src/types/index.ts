@@ -90,7 +90,16 @@ export interface PartyMember {
   dietaryRestrictions?: string;
 }
 
+export type ManualEmail = Partial<Record<InvitationKind, {
+  id: string;
+  status: 'pending' | 'sent' | 'failed';
+}>>;
+
 export interface EventGuest {
+  replyVersion?: number;
+  phoneConflict?: boolean;
+  partyVersion?: number;
+  manualEmail?: ManualEmail;
   checkedInCount?: number;
   id: string;
   eventId: string;
@@ -250,6 +259,9 @@ export interface RSVPToken {
 }
 
 export interface RSVPResponse {
+  replyVersion?: number;
+  groupDietary?: string;
+  partyVersion?: number;
   status: GuestStatus;
   dietaryRestrictions?: string;
   notes?: string;
@@ -267,6 +279,8 @@ export interface RSVPResponse {
 }
 
 export interface GuestInvitation {
+  phoneConflict?: boolean;
+  manualEmail?: ManualEmail;
   eventGuestId: string;
   contactId?: string;
   guestId?: string; // Legacy field for backward compatibility
@@ -286,6 +300,8 @@ export type InvitationKind = 'invitation' | 'reminder';
 export type InvitationChannel = 'email' | 'sms' | 'print';
 
 export interface InvitationDelivery {
+  onBatchStart?: (ids: string[]) => void;
+  dispatchId?: string;
   method: InvitationChannel;
   recipients: string[];
   subject?: string;
@@ -295,6 +311,7 @@ export interface InvitationDelivery {
 }
 
 export interface InvitationSendResultItem {
+  notStarted?: boolean;
   retryable?: boolean;
   eventGuestId: string;
   status: 'sent' | 'failed' | 'skipped';

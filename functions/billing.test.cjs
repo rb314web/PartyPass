@@ -14,3 +14,11 @@ test('Autopay standard POST and ITN signatures', () => {
   );
   assert.throws(() => readNotification(xml, '2', '1test1'));
 });
+
+test('paid plan ends at the exact boundary even before the scheduler runs', () => {
+  const { effectivePlan } = require((process.env.PP_FUNCTIONS_BUILD || './lib') + '/effectivePlan');
+  const profile = {planType:'pro',paidUntil:{toMillis:()=>1000}};
+  assert.equal(effectivePlan(profile,999),'pro');
+  assert.equal(effectivePlan(profile,1000),'starter');
+  assert.equal(effectivePlan({planType:'enterprise'},1000),'enterprise');
+});

@@ -26,6 +26,7 @@ import {
 import { AnalyticsService } from './analyticsService';
 import { eventCommand } from './eventCommand';
 import { EventGuestService } from './eventGuestService';
+import { standalonePhone } from '../../../functions/src/phone';
 
 export interface GuestFilters {
   eventId?: string;
@@ -50,7 +51,7 @@ const convertFirebaseGuestToGuest = (
     respondedAt: guestDoc.respondedAt?.toDate(),
     createdAt: guestDoc.createdAt.toDate(),
     updatedAt: guestDoc.updatedAt?.toDate(),
-    phone: guestDoc.phoneNumber,
+    phone: standalonePhone(guestDoc) ?? undefined,
     dietaryRestrictions: guestDoc.dietaryRestrictions,
     notes: guestDoc.notes,
     plusOne: !!guestDoc.plusOne,
@@ -305,14 +306,18 @@ export class GuestService {
       if (updateData.firstName) updateFields.firstName = updateData.firstName;
       if (updateData.lastName) updateFields.lastName = updateData.lastName;
       if (updateData.email) updateFields.email = updateData.email;
-      if (updateData.phone !== undefined)
-        updateFields.phoneNumber = updateData.phone;
+      if (updateData.phone !== undefined) {
+        updateFields.phone = updateData.phone.trim();
+        updateFields.phoneNumber = updateFields.phone;
+      }
       if (updateData.dietaryRestrictions !== undefined)
         updateFields.dietaryRestrictions = updateData.dietaryRestrictions;
       if (updateData.notes !== undefined) updateFields.notes = updateData.notes;
       if (typeof updateData.plusOne === 'boolean' || updateData.plusOneDetails !== undefined) {
         await eventCommand('changeParty', {
           guestId, eventId: oldData.eventId,
+          partyVersion: oldData.partyVersion ?? 0,
+          replyVersion: oldData.replyVersion ?? 0,
           kind: (updateData.plusOne ?? oldData.plusOne) ? 'individual_with_companion' : 'individual',
           partner: updateData.plusOneDetails ?? oldData.plusOneDetails ?? null,
         });

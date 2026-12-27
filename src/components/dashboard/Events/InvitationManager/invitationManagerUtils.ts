@@ -5,6 +5,9 @@ import {
   InvitationDelivery,
 } from '../../../../types';
 
+import { normalizePhone } from '../../../../../functions/src/phone';
+export { normalizePhone };
+
 export type GuestFilter = 'all' | 'pending' | 'hasEmail' | 'hasPhone';
 export type DeliveryMethod = InvitationDelivery['method'];
 export type SendPhase = 'idle' | 'sending' | 'success' | 'error';
@@ -33,7 +36,7 @@ export function matchesGuestFilter(
     case 'hasEmail':
       return Boolean(invitation.email?.trim());
     case 'hasPhone':
-      return Boolean(invitation.phone?.trim());
+      return Boolean(normalizePhone(invitation.phone));
     default:
       return true;
   }
@@ -68,23 +71,27 @@ export function getDefaultMessage(kind: 'invitation' | 'reminder', title: string
     : '';
 }
 
+function escapeHtml(text: string) {
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
 export function buildPrintHtml(event: Event, guests: GuestInvitation[]): string {
   const cards = guests
     .map(
       guest => `
       <section class="card">
         <header>
-          <h1>${event.title}</h1>
+          <h1>${escapeHtml(event.title ?? '')}</h1>
           <p><strong>Data:</strong> ${event.date.toLocaleString('pl-PL', {timeZone: event.timeZone || 'Europe/Warsaw', dateStyle:'long', timeStyle:'short'})}</p>
-          <p><strong>Miejsce:</strong> ${event.location}</p>
+          <p><strong>Miejsce:</strong> ${escapeHtml(event.location ?? '')}</p>
         </header>
-        <p class="guest">Dla: ${guest.firstName} ${guest.lastName}</p>
-        ${event.description ? `<p>${event.description}</p>` : ''}
-        ${event.dresscode ? `<p><strong>Dress code:</strong> ${event.dresscode}</p>` : ''}
+        <p class="guest">Dla: ${escapeHtml(guest.firstName ?? '')} ${escapeHtml(guest.lastName ?? '')}</p>
+        ${event.description ? `<p>${escapeHtml(event.description ?? '')}</p>` : ''}
+        ${event.dresscode ? `<p><strong>Dress code:</strong> ${escapeHtml(event.dresscode ?? '')}</p>` : ''}
         <div class="qr">
           <p>Potwierdź obecność — zeskanuj kod QR:</p>
-          <img src="${guest.qrCode}" alt="QR" width="140" height="140" />
-          <small>${guest.rsvpUrl}</small>
+          <img src="${escapeHtml(guest.qrCode ?? '')}" alt="QR" width="140" height="140" />
+          <small>${escapeHtml(guest.rsvpUrl ?? '')}</small>
         </div>
       </section>`
     )
@@ -94,7 +101,7 @@ export function buildPrintHtml(event: Event, guests: GuestInvitation[]): string 
 <html lang="pl">
 <head>
   <meta charset="utf-8" />
-  <title>Zaproszenia — ${event.title}</title>
+  <title>Zaproszenia — ${escapeHtml(event.title ?? '')}</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 24px; color: #111; }
     .card { page-break-after: always; border: 1px solid #ddd; border-radius: 8px; padding: 24px; margin-bottom: 24px; }

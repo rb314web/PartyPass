@@ -118,6 +118,8 @@ export interface CreateEventData {
 
 // Firebase Guest type
 export interface FirebaseGuest {
+  partyVersion?: number;
+  replyVersion?: number;
   id: string;
   userId: string;
   eventId: string;
@@ -129,6 +131,7 @@ export interface FirebaseGuest {
   respondedAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt?: Timestamp;
+  phone?: string;
   phoneNumber?: string;
   dietaryRestrictions?: string;
   plusOne?: boolean;

@@ -291,6 +291,11 @@
     line-height: 1.5;
     color: var(--l-muted);
 
+    @container contact-form (max-width: 18rem) {
+      // The reply hint can wrap while the web font loads.
+      min-height: 3em;
+    }
+
     svg {
       flex: none;
       color: var(--l-accent);

@@ -20,6 +20,7 @@ describe('safeStorage', () => {
 
     expect(safeStorage.getItem('k')).toBeNull();
     expect(safeStorage.setItem('k', 'v')).toBe(false);
+    expect(safeStorage.keysWithPrefix('k')).toEqual([]);
     expect(() => safeStorage.removeItem('k')).not.toThrow();
   });
 

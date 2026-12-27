@@ -82,3 +82,71 @@ it('retains the latest successful send even beyond 50 history entries', () => {
   expect(latest.size).toBe(51);
   expect(latest.get('0')).toEqual(new Date(100));
 });
+
+it('keeps accepted recipients and limits retries to unstarted batches', async () => {
+  const people = Array.from({ length: 100 }, (_, i) => ({
+    ...guests[0],
+    eventGuestId: String(i),
+  }));
+  sendCloud.mockResolvedValueOnce({
+    data: {
+      results: people
+        .slice(0, 10)
+        .map(p => ({ eventGuestId: p.eventGuestId, status: 'sent' })),
+    },
+  });
+  const lost = { code: 'functions/unavailable' };
+  sendCloud.mockRejectedValueOnce(lost).mockRejectedValueOnce(lost);
+  const onBatchStart = vi.fn();
+  const result = await InvitationService.sendEmailInvitations(people, event, {
+    ...delivery,
+    onBatchStart,
+  });
+  expect(onBatchStart.mock.calls).toEqual([
+    [people.slice(0, 10).map(person => person.eventGuestId)],
+    [people.slice(10, 20).map(person => person.eventGuestId)],
+  ]);
+  expect(sendCloud).toHaveBeenCalledTimes(3);
+  expect(sendCloud.mock.calls[1][0]).toEqual(sendCloud.mock.calls[2][0]);
+  expect(result.sent).toBe(10);
+  expect(result.failed).toBe(90);
+  expect(
+    result.results
+      .filter(item => item.notStarted)
+      .map(item => item.eventGuestId)
+  ).toEqual(people.slice(20).map(person => person.eventGuestId));
+  expect(result.results.filter(item => item.retryable === false)).toHaveLength(
+    10
+  );
+  expect(
+    result.results.filter(
+      item => item.status === 'failed' && item.retryable !== false
+    )
+  ).toHaveLength(80);
+});
+
+it('splits a hundred addresses into ten calls under one dispatch id', async () => {
+  const people = Array.from({ length: 100 }, (_, i) => ({
+    ...guests[0],
+    eventGuestId: String(i),
+  }));
+  sendCloud.mockImplementation(
+    async ({ invitations }: { invitations: GuestInvitation[] }) => ({
+      data: {
+        results: invitations.map(({ eventGuestId }) => ({
+          eventGuestId,
+          status: 'sent',
+        })),
+      },
+    })
+  );
+  const result = await InvitationService.sendEmailInvitations(
+    people,
+    event,
+    delivery
+  );
+  expect(result.sent).toBe(100);
+  expect(sendCloud).toHaveBeenCalledTimes(10);
+  expect(new Set(sendCloud.mock.calls.map(([r]) => r.dispatchId)).size).toBe(1);
+  sendCloud.mockReset();
+});

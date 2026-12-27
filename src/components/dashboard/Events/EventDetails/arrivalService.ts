@@ -1,9 +1,11 @@
+import { EventGuestService } from '../../../../services/firebase/eventGuestService';
 import {
   collection,
   doc,
   getDocsFromServer,
   limit,
   onSnapshot,
+  type QuerySnapshot,
   query,
   runTransaction,
   serverTimestamp,
@@ -16,20 +18,58 @@ import { NewRSVPService } from '../../../../services/firebase/newRSVPService';
 
 export function watchArrivals(
   eventId: string,
-  receive: (counts: Map<string, number>) => void,
+  receive: (
+    guests: Awaited<ReturnType<typeof EventGuestService.getEventGuests>>
+  ) => void,
   failed: () => void
 ) {
-  return onSnapshot(
+  const contacts = new Map<string, Record<string, unknown>>();
+  const versions = new Map<string, string>();
+  let pending: QuerySnapshot | undefined;
+  let active = true;
+  let loading = false;
+  async function flush() {
+    if (loading) return;
+    loading = true;
+    try {
+      while (active && pending) {
+        const current = pending;
+        pending = undefined;
+        for (const row of current.docs ?? []) {
+          const id = row.get('contactId');
+          if (!id) continue;
+          const version = row.id + ':' + (row.get('partyVersion') ?? 0);
+          if (versions.get(id) !== version) contacts.delete(id);
+          versions.set(id, version);
+        }
+        const guests = await EventGuestService.fromGuestSnapshot(
+          current,
+          contacts
+        );
+        if (active && !pending) receive(guests);
+      }
+    } catch {
+      if (active) failed();
+    } finally {
+      loading = false;
+      if (active && pending) void flush();
+    }
+  }
+  const stop = onSnapshot(
     query(collection(db, COLLECTIONS.GUESTS), where('eventId', '==', eventId)),
     snapshot => {
-      receive(
-        new Map(
-          snapshot.docs.map(row => [row.id, row.get('checkedInCount') ?? 0])
-        )
-      );
+      pending = snapshot;
+      void flush();
     },
-    failed
+    () => {
+      active = false;
+      failed();
+    }
   );
+  return () => {
+    active = false;
+    stop();
+  };
 }
 
 // The organizer matches an invitation, even after replies close. Never navigate to scanned URLs.
@@ -63,7 +103,8 @@ export async function saveArrival(
   eventId: string,
   guestId: string,
   previous: number,
-  count: number
+  count: number,
+  partyVersion: number
 ) {
   const ref = doc(db, COLLECTIONS.GUESTS, guestId);
   return runTransaction(db, async tx => {
@@ -77,6 +118,7 @@ export async function saveArrival(
     )
       return false;
     if (
+      (row.get('partyVersion') ?? 0) !== partyVersion ||
       (row.get('checkedInCount') ?? 0) !== previous ||
       !Number.isInteger(count) ||
       count < 0 ||

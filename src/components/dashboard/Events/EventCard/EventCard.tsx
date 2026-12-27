@@ -1,8 +1,7 @@
+import { eventZone, daysUntilEvent } from '../../../../utils/eventWallTime';
 // components/dashboard/Events/EventCard/EventCard.tsx
 import { useDateFormats } from '../../../../hooks/useAppearance';
 import React, { useState, useEffect, useRef, memo } from 'react';
-import { format, isToday, isTomorrow, isPast } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import {
   Calendar,
   MapPin,
@@ -53,18 +52,13 @@ const EventCard: React.FC<EventCardProps> = ({
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showMenu]);
 
-  const getDateLabel = (date: Date) => {
-    if (isToday(date)) return 'Dzisiaj';
-    if (isTomorrow(date)) return 'Jutro';
-    if (isPast(date)) return 'Minęło';
-
-    const now = new Date();
-    const diffDays = Math.ceil(
-      (date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
-    );
-
-    if (diffDays <= 7) return `Za ${diffDays} dni`;
-    return display.date(date);
+  const getDateLabel = (item: Event) => {
+    const zone = eventZone(item.timeZone);
+    const days = daysUntilEvent(item.date, zone);
+    if (days === 0) return 'Dzisiaj';
+    if (days === 1) return 'Jutro';
+    if (days < 0) return 'Minęło';
+    return days <= 7 ? 'Za ' + days + ' dni' : display.date(item.date, zone);
   };
 
   const getGuestStats = () => {
@@ -113,13 +107,13 @@ const EventCard: React.FC<EventCardProps> = ({
     (event.tags?.length || 0) - visibleTags.length,
     0
   );
-  const dateLabel = getDateLabel(event.date);
-  const formattedDate = display.date(event.date);
-  const formattedTime = display.time(event.date);
-  const dateDay = format(event.date, 'd', { locale: pl });
-  const dateMonth = format(event.date, 'LLL', { locale: pl }).toUpperCase();
+  const dateLabel = getDateLabel(event);
+  const formattedDate = display.date(event.date, eventZone(event.timeZone));
+  const formattedTime = display.time(event.date, eventZone(event.timeZone));
+  const dateDay = event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),day:'numeric'});
+  const dateMonth = event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),month:'short'}).toUpperCase();
   const rsvpDeadlineLabel = event.rsvpDeadline
-    ? `RSVP do ${[display.date(new Date(event.rsvpDeadline)), display.time(new Date(event.rsvpDeadline))].join(', ')}`
+    ? `RSVP do ${[display.date(new Date(event.rsvpDeadline), eventZone(event.timeZone)), display.time(new Date(event.rsvpDeadline), eventZone(event.timeZone))].join(', ')}`
     : 'RSVP do dnia wydarzenia';
   
   // Skrócona lokalizacja - tylko pierwsze 2-3 elementy
@@ -321,10 +315,10 @@ const EventCard: React.FC<EventCardProps> = ({
           Utworzono {display.date(event.createdAt)}
         </span>
 
-        {event.status === 'active' && !isPast(event.date) && (
+        {event.status === 'active' && event.date.getTime() >= Date.now() && (
           <span className="event-card__countdown">
             <Clock size={12} aria-hidden="true" />
-            {getDateLabel(event.date)}
+            {getDateLabel(event)}
           </span>
         )}
       </footer>

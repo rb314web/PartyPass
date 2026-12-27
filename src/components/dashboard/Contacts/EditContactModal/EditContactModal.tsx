@@ -25,6 +25,9 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previousDetails = React.useRef<UpdateContactData>({});
+  const [keepPartner, setKeepPartner] = useState(false);
+  const [identity, setIdentity] = useState<'same' | 'new' | ''>('');
   const [newTag, setNewTag] = useState('');
 
   const [formData, setFormData] = useState<UpdateContactData>({
@@ -39,6 +42,8 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
 
   useEffect(() => {
     if (contact) {
+      setIdentity('');
+      setKeepPartner(false);
       setFormData({
         firstName: contact.firstName || '',
         lastName: contact.lastName || '',
@@ -55,8 +60,15 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
   const handleInputChange =
     (field: keyof UpdateContactData) =>
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (field === 'email') {
+        setIdentity('');
+        setKeepPartner(false);
+      }
       setFormData(prev => ({
         ...prev,
+        ...(field === 'email' && identity === 'new'
+          ? previousDetails.current
+          : {}),
         [field]: event.target.value,
       }));
       setError(null);
@@ -87,6 +99,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
       return;
     }
 
+    if (emailChanged && !identity) return;
     const issue = validateContact(formData);
     if (issue) {
       setError(issue);
@@ -125,7 +138,9 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
           notes: formData.notes?.trim() || '',
           tags: formData.tags?.filter(tag => tag.trim()) || [],
         },
-        (contact.updatedAt ?? contact.createdAt).getTime()
+        (contact.updatedAt ?? contact.createdAt).getTime(),
+        emailChanged ? identity === 'same' : undefined,
+        identity === 'new' && keepPartner
       );
       onContactUpdated?.(updatedContact);
       onClose();
@@ -154,6 +169,28 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
   };
 
   if (!open || !contact) return null;
+  const emailChanged =
+    formData.email?.trim().toLowerCase() !==
+    (contact.email || '').trim().toLowerCase();
+  const chooseIdentity = (choice: 'new' | 'same') => {
+    setIdentity(choice);
+    setKeepPartner(false);
+    if (choice === 'same' && identity !== 'new') return;
+    setNewTag('');
+    if (choice === 'new') {
+      const { phone, notes, dietaryRestrictions, tags } = formData;
+      previousDetails.current = { phone, notes, dietaryRestrictions, tags };
+      setFormData(prev => ({
+        ...prev,
+        phone: '',
+        notes: '',
+        dietaryRestrictions: '',
+        tags: [],
+      }));
+    } else {
+      setFormData(prev => ({ ...prev, ...previousDetails.current }));
+    }
+  };
 
   return (
     <Modal
@@ -177,7 +214,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
             type="submit"
             form="edit-contact-form"
             className="pp-btn pp-btn--primary"
-            disabled={loading || !dirty}
+            disabled={loading || !dirty || (emailChanged && !identity)}
           >
             {loading ? 'Zapisywanie...' : 'Zapisz zmiany'}
           </button>
@@ -190,9 +227,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
         className="edit-contact-modal"
       >
         <div className="contact-form__content">
-          {error && (
-            <Feedback type="error">{error}</Feedback>
-          )}
+          {error && <Feedback type="error">{error}</Feedback>}
 
           <div className="contact-form__contact-preview">
             <div className="contact-form__avatar">
@@ -264,6 +299,57 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                 disabled={loading}
                 placeholder="np. anna@example.com"
               />
+              {emailChanged && (
+                <p role="status">
+                  Zmiana adresu unieważni dotychczasowe linki RSVP. Wyślij nowe
+                  zaproszenia.
+                </p>
+              )}
+              {emailChanged && (
+                <fieldset className="pp-field">
+                  <legend>Czy to nadal ta sama osoba?</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="identity"
+                      required
+                      checked={identity === 'same'}
+                      onChange={() => chooseIdentity('same')}
+                    />
+                    Tak, poprawiam dane i zachowuję odpowiedzi.
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="identity"
+                      required
+                      checked={identity === 'new'}
+                      onChange={() => chooseIdentity('new')}
+                    />
+                    Nie, zmieniam adresata. Aktywne zaproszenia wrócą do statusu
+                    „Oczekuje”. Historia udziału pozostanie przy poprzedniej
+                    osobie.
+                  </label>
+                  {identity === 'new' && (
+                    <>
+                      <p>
+                        Wpisz sprawdzony telefon i dane nowej osoby. Każde
+                        aktywne zaproszenie otrzyma jedno miejsce. Osoby
+                        dopisane przez gości zostaną usunięte.
+                      </p>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={keepPartner}
+                          onChange={e => setKeepPartner(e.target.checked)}
+                        />
+                        Zachowaj drugą osobę we wszystkich parach utworzonych
+                        przez organizatora, bez poprzednich informacji o diecie.
+                      </label>
+                    </>
+                  )}
+                </fieldset>
+              )}
             </div>
 
             <div className="pp-field">

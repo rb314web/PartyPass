@@ -43,6 +43,7 @@ const QrPreviewDialog: React.FC<QrPreviewDialogProps> = ({
       </>
     }
   >
+    {!guest.qrCode && <p role="status">Przygotowuję kod QR…</p>}
     {guest.qrCode && (
       <img
         className="inv-modal__qr-image"

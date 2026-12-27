@@ -615,6 +615,10 @@
       "tokenNotFound": "Check the link or ask the organizer for a new invitation.",
       "loadFailed": "We could not open your invitation. Try again in a moment. If the problem persists, contact the organizer.",
       "retry": "Try again",
+      "replyChanged": "Your reply changed in another window. Refresh the invitation and review the current reply before saving.",
+      "textTooLong": "The text exceeds the {{limit}} character limit. Shorten it and try again.",
+      "partyChanged": "The guest list on this invitation has changed. Your reply was not saved. Refresh the invitation and review the guests.",
+      "refreshParty": "Refresh invitation",
       "submitFailed": "Failed to submit response",
       "genericTitle": "Oops! Something went wrong"
     },
@@ -657,6 +661,7 @@
         "notes": "Have a question or request? Write it here..."
       },
       "labels": {
+        "groupDietary": "Dietary notes for the entire group (optional)",
         "dietaryRestrictions": "Dietary restrictions (optional)",
         "notes": "Additional notes (optional)"
       },

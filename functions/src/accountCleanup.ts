@@ -50,6 +50,7 @@ export async function removeAccountData(uid: string, removeFiles = clearFiles) {
     'notifications',
     'analytics',
     'invitationLogs',
+    'emailDispatches',
     'smsDispatches',
     'smsUsage',
   ])

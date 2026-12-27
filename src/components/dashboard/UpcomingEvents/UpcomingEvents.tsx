@@ -1,7 +1,6 @@
 // components/dashboard/UpcomingEvents/UpcomingEvents.tsx
 import React from 'react';
-import { format } from 'date-fns';
-import { pl } from 'date-fns/locale';
+import { eventZone, daysUntilEvent } from '../../../utils/eventWallTime';
 import { Calendar, MapPin, Users, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Event } from '../../../types';
@@ -32,15 +31,14 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
     return { total, accepted, pending };
   };
 
-  const getDaysUntil = (date: Date) => {
-    const now = new Date();
-    const diffTime = date.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
+  const getDaysUntil = (event: Event) => {
+    const timeZone = eventZone(event.timeZone);
+    const diffDays = daysUntilEvent(event.date, timeZone);
+    if (diffDays < 0) return 'Minęło';
     if (diffDays === 0) return 'Dzisiaj';
     if (diffDays === 1) return 'Jutro';
     if (diffDays < 7) return `Za ${diffDays} dni`;
-    return format(date, 'dd MMMM', { locale: pl });
+    return event.date.toLocaleDateString('pl-PL',{timeZone,day:'2-digit',month:'long'});
   };
 
   if (isLoading) {
@@ -81,14 +79,14 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
                 <div className="upcoming-events__header">
                   <h3 className="upcoming-events__title">{event.title}</h3>
                   <span className="upcoming-events__date-badge">
-                    {getDaysUntil(event.date)}
+                    {getDaysUntil(event)}
                   </span>
                 </div>
 
                 <div className="upcoming-events__details">
                   <div className="upcoming-events__detail">
                     <Clock size={16} />
-                    <span>{format(event.date, 'HH:mm, dd.MM.yyyy')}</span>
+                    <span>{event.date.toLocaleString('pl-PL',{timeZone:eventZone(event.timeZone),dateStyle:'short',timeStyle:'short'})}</span>
                   </div>
                   <div className="upcoming-events__detail">
                     <MapPin size={16} />
