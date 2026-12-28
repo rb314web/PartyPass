@@ -3,6 +3,7 @@ import {
   getInvitedSeatCountFromData,
   invitationDelta,
 } from './invitationCounts';
+import { preserveCompanions } from './legacyLinks';
 import { effectivePlan } from './effectivePlan';
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -172,6 +173,10 @@ export const contactCommand = functions.https.onCall(
         const allowed = new Set(
           events.filter(e => e.get('userId') === uid).map(e => e.id)
         );
+        await preserveCompanions(
+          tx,
+          linked.docs.filter(d => allowed.has(d.get('eventId')))
+        );
         for (const guest of linked.docs) {
           if (!allowed.has(guest.get('eventId'))) continue;
           tx.update(guest.ref, {
@@ -257,6 +262,16 @@ export const contactCommand = functions.https.onCall(
           ...(seats === 2 ? { plusOneDetails: partner } : {}),
         };
         const guestRef = guests.doc();
+        if (seats === 2 && (partner.firstName || partner.lastName)) {
+          await preserveCompanions(tx, [], {
+            newInvitation: {
+              ...guest,
+              id: guestRef.id,
+              ref: guestRef,
+              invitedAt: now,
+            },
+          });
+        }
         tx.create(guestRef, { ...guest, invitedAt: now, createdAt: now });
         tx.update(eventRef, {
           pendingCount: FieldValue.increment(seats),
@@ -364,6 +379,11 @@ export const contactCommand = functions.https.onCall(
               return { guest, event, tokens };
             })
           );
+          if (replaced)
+            await preserveCompanions(
+              tx,
+              changes.flatMap(change => (change ? [change.guest] : []))
+            );
           for (const change of changes) {
             if (!change) continue;
             const { guest, event, tokens } = change;

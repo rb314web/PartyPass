@@ -667,6 +667,30 @@ test('potwierdzenie telefonu i ręczne zmiany statusu pary w panelu organizatora
   });
 
   const statusButton = page.locator('.event-details__guest-status-button');
+  const option = (status: string) => page.locator(
+    `.event-details__status-dropdown-item[data-status="${status}"]`
+  );
+  await statusButton.click();
+  await expect(option('accepted')).toBeDisabled();
+  // Another window receives a new reply while the menu stays open.
+  await guest.update({ status: 'declined', replyVersion: 1, attendingCount: 0, attendingMemberIds: [] });
+  await event.update({ acceptedCount: 0, declinedCount: 2 });
+  await option('maybe').click();
+  await expect(statusButton).toHaveAttribute('data-status', 'declined');
+  await expect(statusButton).toBeEnabled();
+  expect((await guest.get()).get('replyVersion')).toBe(1);
+
+  await statusButton.click();
+  const members = (await guest.get()).get('partyMembers');
+  await guest.update({
+    partyVersion: 1,
+    partyMembers: [members[0], { ...members[1], id: 'c', firstName: 'Adam' }],
+  });
+  await option('accepted').click();
+  await expect(page.locator('.event-details__guest-name')).toContainText('Adam');
+  await expect(statusButton).toBeEnabled();
+  expect((await guest.get()).get('status')).toBe('declined');
+
   const setStatus = async (status: string) => {
     await statusButton.click();
     await page
@@ -689,13 +713,30 @@ test('potwierdzenie telefonu i ręczne zmiany statusu pary w panelu organizatora
   await setStatus('accepted');
   expect((await guest.get()).data()).toMatchObject({
     attendingCount: 2,
-    attendingMemberIds: ['a', 'b'],
+    attendingMemberIds: ['a', 'c'],
   });
   expect((await event.get()).data()).toMatchObject({
     acceptedCount: 2,
     declinedCount: 0,
     pendingCount: 0,
   });
+
+  const remove = page.locator('.event-details__guest-remove');
+  const dialog = page.getByRole('dialog');
+  const confirmRemoval = dialog.getByRole('button', { name: 'Usuń gościa', exact: true });
+  await remove.click();
+  await expect(confirmRemoval).toBeEnabled();
+  await guest.update({ checkedInCount: 1 });
+  await confirmRemoval.click();
+  await expect(dialog).toHaveCount(0);
+  expect((await guest.get()).get('checkedInCount')).toBe(1);
+  expect((await event.get()).get('guestCount')).toBe(2);
+  await page.reload();
+  await remove.click();
+  await expect(confirmRemoval).toBeDisabled();
+  await expect(dialog).toContainText('cofnij obecność');
+  await dialog.getByRole('button', {name:'Anuluj'}).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test('zmiana partnera w drugim oknie blokuje stare RSVP i pozwala wybrać nowego uczestnika', async ({

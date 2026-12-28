@@ -115,7 +115,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
     }, () => setFailed(true)),
     [event.id, onGuests]
   );
-  const roster = guests;
+  const roster = React.useMemo(() => guests.filter(g => !g.invitationConflict), [guests]);
   const total = roster.reduce((n, g) => n + (g.checkedInCount ?? 0), 0);
   const seats = roster.reduce((n, g) => n + getInvitedSeatCount(g), 0);
   const visible = roster.filter(g => {
@@ -308,6 +308,8 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
                   <div>
                     <strong>{name(g)}</strong>
                     <small>{g.contact.email}</small>
+                    {g.missingInvitationDate && <small>Brak daty zaproszenia</small>}
+                    {g.ambiguousCompanion && <small>Możliwy dodatkowy wpis. Sprawdź przed oznaczeniem wejścia.</small>}
                     <small>
                       RSVP · {getGuestStatusLabel(g.status)} · Na miejscu {n}/
                       {max}

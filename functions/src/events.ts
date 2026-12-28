@@ -1,3 +1,11 @@
+import {
+  guestRows,
+  resolveLinks,
+  preserveCompanions,
+  resolveGuestConflict,
+  requireResolved,
+} from './legacyLinks';
+import { primaryMember, invitationMembers } from './primaryMember';
 import { effectivePlan } from './effectivePlan';
 import { eventZone } from './delivery';
 import { standalonePhone } from './phone';
@@ -52,11 +60,14 @@ function copyInvitation(
   source: Data,
   eventId: string,
   userId: string,
-  now: Timestamp
+  now: Timestamp,
+  contact?: Data
 ) {
   const seats = getInvitedSeatCountFromData(source);
-  const primary = source.partyMembers?.[0] ?? source;
-  const partner = source.partyMembers?.[1] ?? source.plusOneDetails ?? {};
+  const primary = contact
+    ? primaryMember(source, contact)
+    : (source.partyMembers?.[0] ?? source);
+  const partner: Data = invitationMembers(source, contact ?? source)[1] ?? {};
   const couple =
     source.invitationKind === 'couple' || partner.role === 'partner';
   const member = (data: Data, role: string) => ({
@@ -143,33 +154,42 @@ async function createEvent(
     const guests = await tx.get(
       db.collection('guests').where('eventId', '==', original.ref.id)
     );
-    const contacts = guests.docs.filter(d => d.get('contactId'));
-    for (const guest of guests.docs) {
-      const row = guest.data();
-      // W starszym modelu osoba towarzysząca mogła mieć osobny dokument.
-      if (
-        !row.contactId &&
-        !row.partyMembers?.length &&
-        !row.invitedSeatCount &&
-        !text(row.email) &&
-        !text(row.phone) &&
-        !text(row.phoneNumber) &&
-        contacts.some(d => {
-          const main = d.data();
-          const partner = main.partyMembers?.[1] ?? main.plusOneDetails;
-          return (
-            partner &&
-            getInvitedSeatCountFromData(main) === 2 &&
-            text(row.firstName) === text(partner.firstName) &&
-            text(row.lastName) === text(partner.lastName) &&
-            Math.abs(main.invitedAt?.toMillis() - row.invitedAt?.toMillis()) <
-              5000
-          );
-        })
-      )
-        continue;
-      const copy = copyInvitation(row, ref.id, uid, now);
-      copies.push(copy);
+    const rows = guestRows(guests);
+    const tokens = await tx.get(
+      db.collection('rsvpTokens').where('eventId', '==', original.ref.id)
+    );
+    const { linked, ambiguous, conflicts } = resolveLinks(
+      rows,
+      tokens,
+      data.guestCount
+    );
+    if (conflicts.size) requireResolved();
+    const ids = new Set(
+      rows
+        .filter(
+          row =>
+            row.contactId &&
+            getInvitedSeatCountFromData(row) === 2 &&
+            row.partyMembers?.[0]?.dietaryRestrictions == null &&
+            !row.legacyCompanionOf
+        )
+        .map(row => identifier(row.contactId))
+    );
+    const contacts = new Map<string, Data>();
+    if (ids.size) {
+      const docs = await tx.getAll(
+        ...Array.from(ids, id => db.collection('contacts').doc(id))
+      );
+      for (const doc of docs)
+        if (doc.get('userId') === uid) contacts.set(doc.id, doc.data()!);
+    }
+    for (const row of rows) {
+      if (row.legacyCompanionOf || linked.has(row)) continue;
+      const contact = row.contactId ? contacts.get(row.contactId) : undefined;
+      const copy = copyInvitation(row, ref.id, uid, now, contact);
+      copies.push(
+        ambiguous.has(row) ? { ...copy, ambiguousCompanion: true } : copy
+      );
       seats += copy.invitedSeatCount;
     }
   }
@@ -295,6 +315,8 @@ async function changeGuest(
   const guests = db.collection('guests');
   const now = Timestamp.now();
   const quota = planLimitsFor(effectivePlan(profile));
+  if (input.action === 'resolveGuestConflict')
+    return resolveGuestConflict(tx, ref, event.guestCount, input);
   if (input.action === 'addGuest') {
     const data = input.guest;
     if (!data || !text(data.firstName)) return invalid('Podaj imię gościa.');
@@ -323,6 +345,8 @@ async function changeGuest(
     });
     return { id: guest.id };
   }
+  if (input.action === 'removeGuest' && !input.guestId)
+    return invalid('Wybierz konkretne zaproszenie do usunięcia.');
   const doc = input.guestId
     ? await tx.get(guests.doc(identifier(input.guestId)))
     : (
@@ -334,17 +358,37 @@ async function changeGuest(
         )
       ).docs[0];
   const guest = doc?.data();
-  if (!guest || guest.eventId !== ref.id)
+  if (!guest || guest.legacyCompanionOf || guest.eventId !== ref.id)
     throw new HttpsError('not-found', 'Nie znaleziono gościa wydarzenia.');
   const before = {
     status: guest.status || 'pending',
     invitedSeatCount: getInvitedSeatCountFromData(guest),
     attendingCount: getAttendingCountFromData(guest),
   };
+  if (
+    (input.partyVersion ?? 0) !== (guest.partyVersion ?? 0) ||
+    (input.replyVersion ?? 0) !== (guest.replyVersion ?? 0)
+  ) {
+    throw new HttpsError(
+      'aborted',
+      'Zaproszenie lub odpowiedź zmieniły się. Odśwież listę i sprawdź dane.'
+    );
+  }
   if (input.action === 'removeGuest') {
+    if ((guest.checkedInCount ?? 0) > 0) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Gość jest na miejscu. Przed usunięciem cofnij obecność w panelu wejścia.'
+      );
+    }
     const tokens = await tx.get(
       db.collection('rsvpTokens').where('eventId', '==', ref.id)
     );
+    if (!(await preserveCompanions(tx, [doc], { tokens })))
+      throw new HttpsError(
+        'failed-precondition',
+        'Wpis należy do zaproszenia pary.'
+      );
     for (const t of tokens.docs)
       if ((t.get('eventGuestId') || t.get('guestId')) === doc.id)
         tx.delete(t.ref);
@@ -361,15 +405,6 @@ async function changeGuest(
       )
     );
   } else {
-    if (
-      (input.partyVersion ?? 0) !== (guest.partyVersion ?? 0) ||
-      (input.replyVersion ?? 0) !== (guest.replyVersion ?? 0)
-    ) {
-      throw new HttpsError(
-        'aborted',
-        'Zaproszenie lub odpowiedź zmieniły się. Otwórz ponownie edytor i sprawdź dane.'
-      );
-    }
     const kind = input.kind;
     if (!['individual', 'couple', 'individual_with_companion'].includes(kind))
       return invalid('Nieznany typ zaproszenia.');
@@ -396,18 +431,13 @@ async function changeGuest(
       ? (await tx.get(db.collection('contacts').doc(guest.contactId))).data()
       : null;
     const person = contact?.userId === uid ? contact : guest;
-    const primary = guest.partyMembers?.[0] || {
-      id: 'primary',
-      role: 'primary',
-      firstName: text(person.firstName),
-      lastName: text(person.lastName),
-    };
+    const primary = primaryMember(guest, person);
     const partner = {
       firstName: text(input.partner?.firstName),
       lastName: text(input.partner?.lastName),
       dietaryRestrictions: text(input.partner?.dietaryRestrictions),
     };
-    const previousPartner = guest.partyMembers?.[1] ?? guest.plusOneDetails;
+    const previousPartner = invitationMembers(guest, person)[1];
     const replaced =
       seats === 2 &&
       before.invitedSeatCount === 2 &&
@@ -436,7 +466,7 @@ async function changeGuest(
         text(previousPartner?.dietaryRestrictions) ===
           partner.dietaryRestrictions)
     )
-      return { id: doc.id };
+      return { id: doc.id, partyVersion: guest.partyVersion ?? 0 };
     // An editor may still send the old person's prefilled dietary text.
     if (
       replaced &&
@@ -445,6 +475,16 @@ async function changeGuest(
     )
       partner.dietaryRestrictions = '';
     const expanded = seats > before.invitedSeatCount;
+    if (
+      (replaced || removed || expanded) &&
+      !(await preserveCompanions(tx, [doc], {
+        nextPartner: removed ? undefined : partner,
+      }))
+    )
+      throw new HttpsError(
+        'failed-precondition',
+        'Wpis należy do zaproszenia pary.'
+      );
     // A single RSVP stores the current diet outside partyMembers.
     // An explicit empty string clears an inherited contact preference.
     if (expanded) {
@@ -457,7 +497,7 @@ async function changeGuest(
         ...partner,
         id: replaced
           ? randomUUID()
-          : guest.partyMembers?.[1]?.id ||
+          : previousPartner?.id ||
             (before.invitedSeatCount === 2 ? 'companion' : randomUUID()),
         role: kind === 'couple' ? 'partner' : 'companion',
       });
@@ -481,7 +521,16 @@ async function changeGuest(
                 : before.attendingCount === before.invitedSeatCount
             )
             .map(member => member.id);
-    const attendingCount = attendingMemberIds.length;
+    const unresolved =
+      !reset &&
+      !removed &&
+      !selectedIds.length &&
+      before.attendingCount === 1 &&
+      seats === 2 &&
+      (status === 'accepted' || status === 'maybe');
+    const attendingCount = unresolved
+      ? before.attendingCount
+      : attendingMemberIds.length;
     const nextStatus =
       !attendingCount && (status === 'accepted' || status === 'maybe')
         ? 'pending'
@@ -523,7 +572,12 @@ async function changeGuest(
       )
     );
   }
-  return { id: doc.id };
+  return {
+    id: doc.id,
+    ...(input.action === 'changeParty' && {
+      partyVersion: (guest.partyVersion ?? 0) + 1,
+    }),
+  };
 }
 
 function updates(event: Data, delta: Record<string, number>) {
@@ -555,6 +609,7 @@ export const eventCommand = functions.https.onCall(async (input, context) => {
       case 'delete':
         result = await deleteEvent(tx, uid, input.eventId);
         break;
+      case 'resolveGuestConflict':
       case 'removeGuest':
       case 'addGuest':
       case 'changeParty':

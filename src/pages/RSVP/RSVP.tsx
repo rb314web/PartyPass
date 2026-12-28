@@ -25,7 +25,7 @@ import AppLoader from '../../components/common/AppLoader/AppLoader';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher/LanguageSwitcher';
 import LazyEventLocationMap from '../../components/dashboard/Events/EventDetails/EventLocationMap/LazyEventLocationMap';
 import EventWeatherPanel from '../../components/common/EventWeatherPanel/EventWeatherPanel';
-import { exceededRsvpLimit } from '../../../functions/src/rsvpLimits';
+import { exceededRsvpLimit, RSVP_NAME_LIMIT } from '../../../functions/src/rsvpLimits';
 import { ReplyChangedError, InvitationChangedError, NewRSVPService, type InvitationEvent } from '../../services/firebase/newRSVPService';
 import { RSVPResponse, Guest, GuestStatus, PartyMember, GuestInvitationKind } from '../../types';
 import RSVPEventCountdown from './RSVPEventCountdown';
@@ -127,7 +127,8 @@ const InvitationPage: React.FC = () => {
   const [attendingMemberIds, setAttendingMemberIds] = useState<string[]>([]);
   const [memberDietary, setMemberDietary] = useState<Record<string, string>>({});
 
-  const isMultiSeat = invitedSeatCount > 1 || partyMembers.length > 1;
+  const isMultiSeat = invitedSeatCount > 1;
+  const [unresolvedAttendance, setUnresolvedAttendance] = useState(false);
 
   const statusOptions = useRsvpStatusOptions();
 
@@ -217,10 +218,13 @@ const InvitationPage: React.FC = () => {
       setInvitedSeatCount(seats);
       setSavedStatus(eventGuest.status);
 
-      const defaultAttending =
-        eventGuest.attendingMemberIds && eventGuest.attendingMemberIds.length > 0
-          ? eventGuest.attendingMemberIds
-          : members.map(m => m.id);
+      const knownIds = members.map(m => m.id);
+      const selected = knownIds.filter(id => eventGuest.attendingMemberIds?.includes(id));
+      const count = eventGuest.attendingCount;
+      const unresolved = (eventGuest.status === 'accepted' || eventGuest.status === 'maybe')
+        && seats > 1 && count !== undefined && count > 0 && count < seats && selected.length !== count;
+      setUnresolvedAttendance(unresolved);
+      const defaultAttending = unresolved ? [] : selected.length ? selected : knownIds;
 
       if (eventGuest.status !== 'pending') {
         setAttendingMemberIds(
@@ -270,7 +274,7 @@ const InvitationPage: React.FC = () => {
         partyVersion: guest.partyVersion,
         replyVersion: guest.replyVersion,
         status: selectedStatus,
-        ...(isMultiSeat
+        ...(selectedStatus === 'declined' ? {} : isMultiSeat
           ? { groupDietary: dietaryRestrictions.trim() }
           : { dietaryRestrictions: dietaryRestrictions.trim() }),
         notes: notes.trim(),
@@ -767,6 +771,9 @@ const InvitationPage: React.FC = () => {
 
               {(selectedStatus === 'accepted' || selectedStatus === 'maybe') && (
                 <div className="rsvp-form-card__extra">
+                  {unresolvedAttendance && !attendingMemberIds.length && (
+                    <p role="status">{t('rsvp.form.unknownAttendee')}</p>
+                  )}
                   {isMultiSeat && (
                       <RSVPPartyAttendance
                         members={partyMembers}
@@ -802,11 +809,15 @@ const InvitationPage: React.FC = () => {
 
                       {plusOne && (
                         <div className="rsvp-plus-one">
+                          <small id="companion-name-limit">
+                            {t('rsvp.form.placeholders.nameLimit', { limit: RSVP_NAME_LIMIT })}
+                          </small>
                           <div className="rsvp-plus-one__row">
                             <input
                               type="text"
                               className="rsvp-input"
                               placeholder={t('rsvp.form.placeholders.firstName')}
+                              aria-describedby="companion-name-limit"
                               value={plusOneDetails.firstName}
                               onChange={e =>
                                 setPlusOneDetails(prev => ({
@@ -819,6 +830,7 @@ const InvitationPage: React.FC = () => {
                               type="text"
                               className="rsvp-input"
                               placeholder={t('rsvp.form.placeholders.lastName')}
+                              aria-describedby="companion-name-limit"
                               value={plusOneDetails.lastName}
                               onChange={e =>
                                 setPlusOneDetails(prev => ({

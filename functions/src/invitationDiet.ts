@@ -26,6 +26,7 @@ export function invitationDiet(row: {
   groupDietary?: string;
   status?: string;
   rsvpDietaryRestrictions?: string;
+  attendingCount?: number;
   attendingMemberIds?: string[];
   partyMembers?: DietMember[];
 }): string {
@@ -34,6 +35,7 @@ export function invitationDiet(row: {
   const members = row.partyMembers ?? [];
   if (members.length < 2) return general;
   const shared = groupDiet(row);
+  if (!row.attendingMemberIds?.length && row.attendingCount === 1) return shared;
   const lines = shared ? [shared] : [];
   members.forEach((member, index) => {
     if (

@@ -15,6 +15,7 @@ vi.mock('../../../../services/firebase/newRSVPService', () => ({
   NewRSVPService: {},
 }));
 vi.mock('../../../../services/firebase/eventGuestService', () => ({
+  hiddenGuestSelection: async () => false,
   EventGuestService: {
     fromGuestSnapshot: async () => [
       {
@@ -46,6 +47,12 @@ vi.mock('firebase/firestore', () => ({
     run({
       get: async () => ({
         exists: () => true,
+        data: () => ({
+          eventId: 'event',
+          invitedSeatCount: 2,
+          partyVersion: mock.version,
+          checkedInCount: mock.count,
+        }),
         get: (key: string) =>
           key === 'eventId'
             ? 'event'

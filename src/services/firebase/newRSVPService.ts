@@ -419,6 +419,7 @@ export class NewRSVPService {
       }
       const invitations: GuestInvitation[] = [];
       for (const eventGuest of eventGuests) {
+        if (eventGuest.invitationConflict) continue;
         const rsvpToken =
           active.get(eventGuest.id) ??
           (await this.generateRSVPToken(eventGuest.id, eventId, deadline));

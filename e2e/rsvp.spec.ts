@@ -1,18 +1,37 @@
 import { test, expect } from '@playwright/test';
 
-for (const scenario of ['active', 'expired', 'retry', 'changed']) {
+for (const scenario of [
+  'active',
+  'expired',
+  'retry',
+  'changed',
+  'reply',
+  'decline',
+  'declinePair',
+  'partial',
+]) {
+  const conflict = scenario === 'changed' || scenario === 'reply';
+  const conflictMessage =
+    scenario === 'reply'
+      ? 'Odpowiedź zmieniła się w innym oknie'
+      : 'Skład zaproszenia się zmienił';
   const expired = scenario === 'expired';
   test(
-    scenario === 'changed'
-      ? 'stale RSVP requires a refreshed guest list and clears the old form'
-      : scenario === 'retry'
-        ? 'guest can reopen the same invitation after a missing callable'
-        : expired
-          ? 'expired invitation hides details'
-          : 'RSVP uses only the invitation preview and accepts a companion',
+    scenario === 'partial'
+      ? 'partial legacy RSVP asks who attends before saving a note'
+      : scenario === 'decline' || scenario === 'declinePair'
+        ? 'decline omits hidden diet fields for ' + scenario
+        : scenario === 'reply'
+          ? 'stale reply requires refresh before resubmitting'
+          : scenario === 'changed'
+            ? 'stale RSVP requires a refreshed guest list and clears the old form'
+            : scenario === 'retry'
+              ? 'guest can reopen the same invitation after a missing callable'
+              : expired
+                ? 'expired invitation hides details'
+                : 'RSVP uses only the invitation preview and accepts a companion',
     async ({ page }) => {
-      if (scenario === 'changed')
-        await page.setViewportSize({ width: 360, height: 800 });
+      if (conflict) await page.setViewportSize({ width: 360, height: 800 });
       const token = 'example-invitation-id';
       const date = Date.now() + 86400000;
       let failRead = scenario === 'retry';
@@ -23,6 +42,7 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
             plusOne: boolean;
             attendingMemberIds?: string[];
             partyVersion: number;
+            replyVersion: number;
             memberDietary?: Record<string, string>;
           }
         | undefined;
@@ -83,30 +103,50 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
                         firstName: 'Ala',
                         lastName: 'Test',
                         email: 'ala@example.org',
-                        partyVersion: response || changed ? 1 : 0,
-                        ...(response || changed
+                        replyVersion: response || changed ? 1 : 0,
+                        partyVersion:
+                          scenario === 'reply'
+                            ? 0
+                            : response || changed
+                              ? 1
+                              : 0,
+                        ...(scenario === 'reply' && changed
                           ? {
-                              status: changed ? 'pending' : 'accepted',
-                              invitedSeatCount: 2,
-                              invitationKind: 'individual_with_companion',
-                              attendingMemberIds: ['a', 'b'],
-                              partyMembers: [
-                                {
-                                  id: 'a',
-                                  role: 'primary',
-                                  firstName: 'Ala',
-                                  lastName: 'Test',
-                                },
-                                {
-                                  id: 'b',
-                                  role: 'companion',
-                                  firstName: 'Jan',
-                                  dietaryRestrictions: 'Poprzednia dieta',
-                                  lastName: 'Test',
-                                },
-                              ],
+                              status: 'declined',
+                              invitedSeatCount: 1,
+                              notes: 'Aktualna odmowa',
                             }
-                          : { status: 'pending', invitedSeatCount: 1 }),
+                          : response ||
+                              changed ||
+                              scenario === 'declinePair' ||
+                              scenario === 'partial'
+                            ? {
+                                status:
+                                  changed || scenario === 'declinePair'
+                                    ? 'pending'
+                                    : 'accepted',
+                                invitedSeatCount: 2,
+                                invitationKind: 'individual_with_companion',
+                                ...(scenario === 'partial'
+                                  ? { attendingCount: 1 }
+                                  : { attendingMemberIds: ['a', 'b'] }),
+                                partyMembers: [
+                                  {
+                                    id: 'a',
+                                    role: 'primary',
+                                    firstName: 'Ala',
+                                    lastName: 'Test',
+                                  },
+                                  {
+                                    id: 'b',
+                                    role: 'companion',
+                                    firstName: 'Jan',
+                                    dietaryRestrictions: 'Poprzednia dieta',
+                                    lastName: 'Test',
+                                  },
+                                ],
+                              }
+                            : { status: 'pending', invitedSeatCount: 1 }),
                       },
                   eventPassed: false,
                 },
@@ -114,7 +154,8 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
             });
           }
           if (url.pathname === '/processRSVPResponse') {
-            if (scenario === 'changed' && !changed) {
+            if (conflict && !changed) {
+              expect(data.response.replyVersion).toBe(0);
               expect(data.response.partyVersion).toBe(0);
               changed = true;
               return route.fulfill({
@@ -124,7 +165,12 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
                   error: {
                     status: 'FAILED_PRECONDITION',
                     message: 'Skład się zmienił',
-                    details: { reason: 'party-changed' },
+                    details: {
+                      reason:
+                        scenario === 'reply'
+                          ? 'reply-changed'
+                          : 'party-changed',
+                    },
                   },
                 },
               });
@@ -159,6 +205,27 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
         await expect(
           page.getByRole('heading', { name: 'Testowe przyjęcie' })
         ).toBeVisible();
+        if (scenario === 'partial') {
+          const submit = page.locator('.rsvp-form-card button[type=submit]');
+          await expect(
+            page.getByText(/Poprzednia odpowiedź obejmuje/)
+          ).toBeVisible();
+          await expect(
+            page.locator('.rsvp-party__item input[type=checkbox]:checked')
+          ).toHaveCount(0);
+          await page.locator('#invite-notes').fill('uwaga');
+          await submit.click();
+          await expect(page.getByRole('alert')).toContainText('Zaznacz');
+          expect(response).toBeUndefined();
+          await page.getByRole('checkbox', { name: 'Jan Test' }).check();
+          await submit.click();
+          await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
+          expect(response).toMatchObject({
+            attendingMemberIds: ['b'],
+            notes: 'uwaga',
+          });
+          return;
+        }
         await expect(
           page.getByText('Odpowiedź jest opcjonalna.')
         ).toBeVisible();
@@ -172,12 +239,32 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
           /occasions\/wedding\.svg/
         );
         await page.locator('.rsvp-option--accepted').click();
+        if (scenario === 'decline' || scenario === 'declinePair') {
+          await page.locator('#invite-diet').fill('x'.repeat(2001));
+          await page.locator('.rsvp-option--declined').click();
+          await expect(page.locator('#invite-diet')).toHaveCount(0);
+          await page.locator('.rsvp-form-card button[type=submit]').click();
+          await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
+          expect(response?.status).toBe('declined');
+          expect(response).not.toHaveProperty('dietaryRestrictions');
+          expect(response).not.toHaveProperty('groupDietary');
+          return;
+        }
         await page.getByText('Przyjdę z osobą towarzyszącą (+1)').click();
-        await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
-        if (scenario === 'changed') {
-          await expect(page.getByRole('alert')).toContainText(
-            'Skład zaproszenia się zmienił'
+        if (scenario === 'active') {
+          const name = page.getByPlaceholder('Nazwisko', { exact: true });
+          await expect(page.locator('#companion-name-limit')).toContainText(
+            '100'
           );
+          await name.fill('x'.repeat(101));
+          await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
+          await expect(page.getByRole('alert')).toContainText('limit 100');
+          expect(response).toBeUndefined();
+          await name.fill('Test');
+        }
+        await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
+        if (conflict) {
+          await expect(page.getByRole('alert')).toContainText(conflictMessage);
           const submit = page.locator('.rsvp-form-card button[type=submit]');
           await expect(submit).toBeDisabled();
           expect(
@@ -186,9 +273,22 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
           await page
             .getByRole('button', { name: 'Odśwież zaproszenie' })
             .click();
-          await expect(
-            page.getByText('Skład zaproszenia się zmienił')
-          ).toHaveCount(0);
+          await expect(page.getByText(conflictMessage)).toHaveCount(0);
+          if (scenario === 'reply') {
+            await expect(page.locator('#invite-notes')).toHaveValue(
+              'Aktualna odmowa'
+            );
+            await page.locator('.rsvp-option--accepted').click();
+            await submit.click();
+            await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
+            expect(response).toMatchObject({
+              partyVersion: 0,
+              replyVersion: 1,
+              status: 'accepted',
+              plusOne: false,
+            });
+            return;
+          }
           await expect(submit).toBeDisabled();
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth)
@@ -197,6 +297,10 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
           await page.getByRole('checkbox', { name: 'Ala Test' }).uncheck();
           const diet = page.locator('.rsvp-party__dietary');
           await expect(diet).toHaveValue('Poprzednia dieta');
+          await diet.fill('x'.repeat(501));
+          await submit.click();
+          await expect(page.getByRole('alert')).toContainText('limit 500');
+          expect(response).toBeUndefined();
           await diet.fill('');
           await page.locator('#invite-notes').focus();
           await expect(diet).toHaveValue('');
@@ -204,6 +308,7 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
           await expect(page.getByText('Zmień odpowiedź')).toBeVisible();
           expect(response).toMatchObject({
             partyVersion: 1,
+            replyVersion: 1,
             attendingMemberIds: ['b'],
             memberDietary: { b: '' },
           });
@@ -224,6 +329,7 @@ for (const scenario of ['active', 'expired', 'retry', 'changed']) {
           page.getByRole('button', { name: 'Zmień odpowiedź' })
         ).toBeVisible();
         expect(response?.partyVersion).toBe(1);
+        expect(response?.replyVersion).toBe(1);
         expect(response?.attendingMemberIds).toEqual(['a']);
       }
       expect(

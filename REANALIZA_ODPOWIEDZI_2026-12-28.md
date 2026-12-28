@@ -2,6 +2,16 @@
 
 28 grudnia 2026 · lokalny emulator Firestore · Node.js 22.24.0
 
+## Stan po naprawie
+
+Naprawiono lokalnie wszystkie cztery problemy. [Serwer](functions/src/rsvp.ts#L673) sprawdza wersję odpowiedzi po rozpoznaniu identycznego ponowienia. [Formularz](src/pages/RSVP/RSVP.tsx) pozwala odświeżyć odpowiedź po konflikcie. Przy usunięciu lub wymianie partnera [edycja składu](functions/src/events.ts) usuwa wspólne uwagi i notatkę, zachowując indywidualną dietę pierwszej osoby. W starszych parach bez zapisanych uczestników wspólne uwagi nie są kopiowane do diety głównego kontaktu.
+
+[Wspólna walidacja](functions/src/rsvpLimits.ts) odrzuca zbyt długi tekst przed zapisem. Limit dla diety uczestnika pary i osoby towarzyszącej wynosi 500 znaków. Dla diety na pojedynczym zaproszeniu, uwag grupowych i notatki wynosi 2000 znaków.
+
+Przeszły 53 testy backendu na emulatorze Firestore, 264 testy Vitest i 5 scenariuszy RSVP w Chromium z atrapami wywołań Firebase. Pierwsza próba nowego scenariusza przeglądarkowego sprawdzała szerokość 360 px na domyślnym ekranie komputera. Po ustawieniu mobilnego rozmiaru okna cały zestaw RSVP przeszedł. Sprawdzono TypeScript, ESLint, kompilację funkcji i kompilację Vite z demonstracyjną konfiguracją Firebase. Nie wdrażano zmian ani nie migrowano istniejących danych.
+
+## Wyniki audytu sprzed naprawy
+
 Kompilacja funkcji i 48 testów backendu przeszły, w tym [pięć testów ostatnich poprawek](functions/party-rsvp.test.cjs#L611). Cztery dodatkowe próby zakończyły się rozbieżnością między oczekiwanym i zapisanym wynikiem. Każda korzystała z osobnego wydarzenia, pomocnika invite i atrapy EmailJS. Próby uruchomiono poza repozytorium. Przejrzano kod formularza bez uruchamiania przeglądarki. Nie zmieniano kodu aplikacji ani produkcji.
 
 ## P1 — starsza odpowiedź nadpisuje nowszą

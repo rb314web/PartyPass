@@ -223,7 +223,7 @@ const Guests = () => {
 
     setIsDeletingGuest(true);
     try {
-      await GuestService.deleteGuest(guestToDelete.id);
+      await GuestService.deleteGuest(guestToDelete);
       queryClient.setQueryData(
         queryKeys.guests(user?.id ?? '', searchQuery),
         (old: Guest[] = []) => old.filter(g => g.id !== guestToDelete.id)
@@ -233,7 +233,10 @@ const Guests = () => {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Błąd podczas usuwania gościa';
+      setIsDeleteGuestOpen(false);
+      setGuestToDelete(null);
       setActionError(message);
+      await guestsQuery.refetch();
     } finally {
       setIsDeletingGuest(false);
     }

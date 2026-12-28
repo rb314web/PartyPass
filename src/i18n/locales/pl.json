@@ -651,11 +651,13 @@
       "plusOne": "Przyjdę z osobą towarzyszącą (+1)",
       "partyWhoCouple": "Kto z Was przyjdzie?",
       "partyWhoCompanion": "Kto przyjdzie?",
+      "unknownAttendee": "Poprzednia odpowiedź obejmuje jedną osobę, ale nie wiadomo którą. Zaznacz, kto przyjdzie.",
       "partySelectOne": "Zaznacz co najmniej jedną osobę",
       "partyUnnamed": "Osoba towarzysząca",
       "placeholders": {
         "firstName": "Imię",
         "lastName": "Nazwisko",
+        "nameLimit": "Imię i nazwisko mogą mieć po {{limit}} znaków.",
         "plusOneDietary": "Dieta osoby towarzyszącej (opcjonalne)",
         "dietaryRestrictions": "np. wegetariańska, bezglutenowa...",
         "notes": "Masz pytanie albo prośbę? Napisz tutaj..."

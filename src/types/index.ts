@@ -96,6 +96,10 @@ export type ManualEmail = Partial<Record<InvitationKind, {
 }>>;
 
 export interface EventGuest {
+  legacyCompanionOf?: string;
+  missingInvitationDate?: boolean;
+  ambiguousCompanion?: boolean;
+  invitationConflict?: { mainId: string; seats: number };
   replyVersion?: number;
   phoneConflict?: boolean;
   partyVersion?: number;

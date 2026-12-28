@@ -1,4 +1,5 @@
 import { type QuerySnapshot, getDocs } from 'firebase/firestore';
+import { invitationDiet } from '../../../functions/src/invitationDiet';
 import { EventGuestService } from './eventGuestService';
 
 vi.mock('../../config/firebase', () => ({
@@ -52,5 +53,99 @@ it.each([50, 500, 2000])(
     }
     expect(peak).toBeLessThanOrEqual(4);
     expect(load).toHaveBeenCalledTimes(Math.ceil(size / 30));
+  }
+);
+
+it.each([
+  ['legacy', 'Ala Test — bez jaj · Jan Test — bez mleka'],
+  ['partial', 'Ala Test — bez jaj · Jan Test — bez mleka'],
+  ['cleared', 'Jan Test — bez mleka'],
+  ['partner', 'Jan Test — bez mleka'],
+  ['unidentified', ''],
+])(
+  'resolves %s diets consistently in the panel and directory',
+  async (mode, expected) => {
+    const partner = {
+      firstName: 'Jan',
+      lastName: 'Test',
+      dietaryRestrictions: 'bez mleka',
+    };
+    const row = {
+      eventId: 'event',
+      contactId: 'contact',
+      status: 'accepted',
+      plusOneDetails: partner,
+      attendingCount: ['partner', 'unidentified'].includes(mode) ? 1 : 2,
+      attendingMemberIds: mode === 'partner' ? ['companion'] : [],
+      ...(['partial', 'cleared'].includes(mode)
+        ? {
+            partyMembers: [
+              {
+                id: 'primary',
+                role: 'primary',
+                ...(mode === 'cleared' ? { dietaryRestrictions: '' } : {}),
+              },
+              { ...partner, id: 'companion', role: 'companion' },
+            ],
+          }
+        : {}),
+    };
+    const guests = {
+      docs: [{ id: 'guest', data: () => row, get: () => row.contactId }],
+    } as unknown as QuerySnapshot;
+    const contacts = {
+      docs: [
+        {
+          id: 'contact',
+          data: () => ({
+            firstName: 'Ala',
+            lastName: 'Test',
+            dietaryRestrictions: 'bez jaj',
+          }),
+        },
+      ],
+    } as unknown as QuerySnapshot;
+    vi.mocked(getDocs)
+      .mockReset()
+      .mockResolvedValueOnce(contacts)
+      .mockResolvedValueOnce(guests)
+      .mockResolvedValueOnce(contacts);
+    const [g] = await EventGuestService.fromGuestSnapshot(guests);
+    const history = await EventGuestService.getDirectoryLinks(['event']);
+    expect(invitationDiet({ ...g, groupDietary: g.dietaryRestrictions })).toBe(
+      expected
+    );
+    expect(history.get('event')?.get('contact')?.diet).toBe(expected);
+  }
+);
+
+it.each([
+  [undefined, 'bez jaj'],
+  ['', ''],
+  ['bez ryb', 'bez ryb'],
+])(
+  'uses single guest diet in history with override %s',
+  async (override, expected) => {
+    const data = {
+      eventId: 'event',
+      contactId: 'contact',
+      status: 'accepted',
+      rsvpDietaryRestrictions: override,
+      invitedSeatCount: 1,
+    };
+    const guests = {
+      docs: [{ data: () => data, get: (key: keyof typeof data) => data[key] }],
+    } as unknown as QuerySnapshot;
+    const contacts = {
+      docs: [
+        { id: 'contact', data: () => ({ dietaryRestrictions: 'bez jaj' }) },
+      ],
+    } as unknown as QuerySnapshot;
+    vi.mocked(getDocs)
+      .mockReset()
+      .mockResolvedValueOnce(guests)
+      .mockResolvedValueOnce(contacts);
+    const history = await EventGuestService.getDirectoryLinks(['event']);
+    expect(history.get('event')?.get('contact')?.diet).toBe(expected);
   }
 );

@@ -1,3 +1,4 @@
+import {invitationSeats,legacyLinks} from '../../functions/src/legacyInvitations';
 import type {
   CreateEventGuestData,
   EventGuest,
@@ -58,6 +59,7 @@ export function resolvePartyMembers(guest: Partial<EventGuest>): PartyMember[] {
       members[0] = { ...members[0], ...primaryFromGuest, id: members[0].id, role: 'primary' };
     }
 
+    if (invited === 1) return [members[0]];
     if (members.length >= 2) {
       if (!memberDisplayName(members[1]) && details && (details.firstName || details.lastName)) {
         members[1] = {
@@ -95,11 +97,7 @@ export function getInvitationKind(guest: Partial<EventGuest>): GuestInvitationKi
 }
 
 export function getInvitedSeatCount(guest: Partial<EventGuest>): number {
-  if (typeof guest.invitedSeatCount === 'number' && guest.invitedSeatCount > 0) {
-    return guest.invitedSeatCount;
-  }
-  const members = resolvePartyMembers(guest);
-  return members.length >= 2 ? 2 : 1;
+  return invitationSeats(guest);
 }
 
 export function isMultiSeatInvitation(guest: Partial<EventGuest>): boolean {
@@ -185,7 +183,16 @@ export function aggregateRsvpCountsFromGuests(
     maybeCount: 0,
   };
 
+  const countedConflicts = new Set<string | undefined>();
   for (const guest of guests) {
+    if (guest.invitationConflict) {
+      if (!countedConflicts.has(guest.eventId)) {
+        countedConflicts.add(guest.eventId);
+        totals.guestCount += guest.invitationConflict.seats;
+        totals.pendingCount += guest.invitationConflict.seats;
+      }
+      continue;
+    }
     const invitedSeatCount = getInvitedSeatCount(guest);
     totals.guestCount += invitedSeatCount;
 
@@ -313,6 +320,8 @@ export function resolveRsvpAttendance(
       (response.status === 'accepted' || response.status === 'maybe') &&
       attendingMemberIds.length === 0
     ) {
+      if (guest.attendingCount === 1 && !guest.attendingMemberIds?.length)
+        throw new Error('Zaznacz, kto przyjdzie.');
       attendingMemberIds = members.map(m => m.id);
     }
 
@@ -389,22 +398,8 @@ export function isLegacyCompanionDocument(
   guest: Partial<EventGuest>,
   allGuests: Partial<EventGuest>[]
 ): boolean {
-  if (guest.contactId || guest.partyMembers?.length || guest.invitedSeatCount) return false;
-  if (guest.email?.trim() || guest.phone?.trim() || !guest.invitedAt) return false;
-
-  const invitedAt = guest.invitedAt.getTime();
-  return allGuests.some(other => {
-    const partner = other.partyMembers?.[1] ?? other.plusOneDetails;
-    return Boolean(
-      other.contactId &&
-      other.invitedAt &&
-      partner &&
-      getInvitedSeatCount(other) === 2 &&
-      (guest.firstName || '').trim() === (partner.firstName || '').trim() &&
-      (guest.lastName || '').trim() === (partner.lastName || '').trim() &&
-      Math.abs(other.invitedAt.getTime() - invitedAt) < 5000
-    );
-  });
+  if (guest.legacyCompanionOf) return true;
+  return legacyLinks(allGuests.includes(guest) ? allGuests : [...allGuests,guest]).linked.has(guest);
 }
 
 export function formatAttendanceSummary(guest: Partial<EventGuest>): string | null {

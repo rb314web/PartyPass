@@ -1,3 +1,4 @@
+import InvitationConflict from './InvitationConflict';
 import { eventZone } from '../../../../utils/eventWallTime';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 import { useDateFormats } from '../../../../hooks/useAppearance';
@@ -99,11 +100,11 @@ const EventDetailsView: React.FC = () => {
   const [isAddContactOpen, setIsAddContactOpen] = useState(false);
   const [isAddContactsOpen, setIsAddContactsOpen] = useState(false);
   const [showDeleteGuestModal, setShowDeleteGuestModal] = useState(false);
-  const [guestToDelete, setGuestToDelete] = useState<Contact | null>(null);
+  const [guestToDelete, setGuestToDelete] = useState<(EventGuest & { contact: Contact }) | null>(null);
   const [isDeletingGuest, setIsDeletingGuest] = useState(false);
   const [showRSVPLinkModal, setShowRSVPLinkModal] = useState(false);
   const [selectedGuestForRSVP, setSelectedGuestForRSVP] = useState<(EventGuest & { contact: Contact }) | null>(null);
-  const [statusDropdownOpen, setStatusDropdownOpen] = useState<string | null>(null);
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState<EventGuest | null>(null);
   const [statusUpdatingGuestId, setStatusUpdatingGuestId] = useState<string | null>(null);
   const [phoneGuest, setPhoneGuest] = useState<EventGuest | null>(null);
   const [phoneError, setPhoneError] = useState('');
@@ -350,52 +351,37 @@ const EventDetailsView: React.FC = () => {
     }
   };
 
-  const handleRemoveGuest = (contactId: string) => {
-    const guest = eventGuests.find(g => g.contact.id === contactId);
-    if (guest) {
-      setGuestToDelete(guest.contact);
-      setShowDeleteGuestModal(true);
-    }
+  const handleRemoveGuest = (guest: EventGuest & { contact: Contact }) => {
+    setGuestToDelete(guest);
+    setShowDeleteGuestModal(true);
   };
 
   const handleConfirmDeleteGuest = async () => {
-    if (!event || !guestToDelete) return;
-
+    if (!event || !guestToDelete || guestToDelete.eventId !== event.id || isDeletingGuest) return;
     setIsDeletingGuest(true);
     try {
-      const guest = eventGuests.find(item => item.contact.id === guestToDelete.id);
-      if (!guest) throw new Error('Nie znaleziono gościa');
-      await EventGuestService.removeGuestById(event.id, guest.id);
-      // Przeładuj listę gości
-      await handleGuestAdded();
+      await EventGuestService.removeGuestById(guestToDelete);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Nie udało się usunąć gościa.');
+    } finally {
       setShowDeleteGuestModal(false);
       setGuestToDelete(null);
-    } catch (error) {
-      console.error('Błąd podczas usuwania gościa:', error);
-      showToast('Wystąpił błąd podczas usuwania gościa');
-    } finally {
+      await handleGuestAdded();
       setIsDeletingGuest(false);
     }
   };
 
-  const handleUpdateGuestStatus = async (eventGuestId: string, newStatus: GuestStatus) => {
-    if (!event || statusUpdatingGuestId) return;
-
-    const previousGuests = eventGuests;
+  const handleUpdateGuestStatus = async (newStatus: GuestStatus) => {
+    const selection = statusDropdownOpen;
+    if (!event || !selection || selection.eventId !== event.id || statusUpdatingGuestId) return;
     setStatusDropdownOpen(null);
-    setStatusUpdatingGuestId(eventGuestId);
-    setEventGuests(prev =>
-      prev.map(g => (g.id === eventGuestId ? { ...g, status: newStatus } : g))
-    );
-
+    setStatusUpdatingGuestId(selection.id);
     try {
-      await EventGuestService.updateGuestStatus(event.id, eventGuestId, newStatus);
-      await handleGuestAdded();
+      await EventGuestService.updateGuestStatus(selection, newStatus);
     } catch (error) {
-      console.error('Błąd podczas zmiany statusu gościa:', error);
-      setEventGuests(previousGuests);
-      showToast('Wystąpił błąd podczas zmiany statusu gościa');
+      showToast(error instanceof Error ? error.message : 'Nie udało się zmienić statusu gościa.');
     } finally {
+      await handleGuestAdded();
       setStatusUpdatingGuestId(null);
     }
   };
@@ -519,6 +505,10 @@ const EventDetailsView: React.FC = () => {
       showToast('Nie udało się pobrać aktualnej listy gości.', 'error');
       return;
     }
+    if (rows.some(g => g.invitationConflict)) {
+      showToast('Przed pobraniem listy sprawdź powtarzające się zaproszenia.');
+      return;
+    }
     const field = (value: string | number) => {
       const text = String(value ?? '');
       const prefix = /^\s*[=+@-]/.test(text) ? "'" : '';
@@ -528,7 +518,7 @@ const EventDetailsView: React.FC = () => {
       ['Imię', 'Nazwisko', 'Email', 'Status RSVP', 'Data zaproszenia', 'Na miejscu'],
       ...rows.map(guest => [
         guest.contact.firstName, guest.contact.lastName, guest.contact.email,
-        getGuestStatusLabel(guest.status), format(guest.invitedAt, 'dd.MM.yyyy HH:mm'),
+        getGuestStatusLabel(guest.status), guest.missingInvitationDate ? '' : format(guest.invitedAt, 'dd.MM.yyyy HH:mm'),
         guest.checkedInCount ?? 0,
       ]),
     ].map(row => row.map(field).join(';')).join('\r\n');
@@ -559,7 +549,10 @@ const EventDetailsView: React.FC = () => {
   }
 
   const term = query.trim().toLocaleLowerCase('pl');
+  const conflicts = eventGuests.filter(g => g.invitationConflict);
+  const invitationCount = eventGuests.length - conflicts.length + (conflicts[0]?.invitationConflict?.seats ?? 0);
   const visibleGuests = eventGuests.filter(guest => {
+    if (guest.invitationConflict) return false;
     if (filter !== 'all' && (guest.status || 'pending') !== filter) return false;
     const { firstName, lastName, email, phone } = guest.contact;
     return !term || [firstName, lastName, email, phone, getPartyDisplayLabel(guest)]
@@ -630,7 +623,7 @@ const EventDetailsView: React.FC = () => {
           maxGuests={event.maxGuests}
           stats={guestStats}
           expectedAttendance={expectedAttendance}
-          invitationCount={eventGuests.length}
+          invitationCount={invitationCount}
           filter={filter}
           onFilter={next => {
             setFilter(next);
@@ -641,7 +634,7 @@ const EventDetailsView: React.FC = () => {
       <div className="occasion-workspace">
       <div className="event-details__guests">
         <div className="event-details__section-header">
-          <h2><Users size={18} />Lista gości <small>{eventGuests.length}</small></h2>
+          <h2><Users size={18} />Lista gości <small>{invitationCount}</small></h2>
           <div className="event-details__guest-actions">
             <button
               type="button"
@@ -680,6 +673,10 @@ const EventDetailsView: React.FC = () => {
 
         {eventGuests.length > 0 ? (
           <div className="event-details__guests-list">
+            {conflicts.length > 0 && (
+              <InvitationConflict key={JSON.stringify(conflicts.map(g => [g.id,g.invitationConflict]))}
+                guests={eventGuests} refresh={handleGuestAdded} />
+            )}
             <div className="occasion-search">
               <label><Search size={17} /><input type="search" aria-label="Szukaj gościa"
                 placeholder="Szukaj gościa…" value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -718,6 +715,8 @@ const EventDetailsView: React.FC = () => {
                       {invitationDiet({ ...eventGuest, groupDietary: eventGuest.dietaryRestrictions })}
                     </div>
                   )}
+                  {eventGuest.missingInvitationDate && <small role="status">Brak daty zaproszenia</small>}
+                  {eventGuest.ambiguousCompanion && <small role="status">Możliwy dodatkowy wpis osoby towarzyszącej. Sprawdź listę.</small>}
                   <div className="event-details__guest-email">{eventGuest.contact.email}</div>
                   {eventGuest.phoneConflict && !eventGuest.contactId && (
                     <button
@@ -735,7 +734,7 @@ const EventDetailsView: React.FC = () => {
                       onClick={() => {
                         if (statusUpdatingGuestId === eventGuest.id) return;
                         setStatusDropdownOpen(
-                          statusDropdownOpen === eventGuest.id ? null : eventGuest.id
+                          statusDropdownOpen?.id === eventGuest.id ? null : eventGuest
                         );
                       }}
                       className={`event-details__guest-status-button${
@@ -765,11 +764,12 @@ const EventDetailsView: React.FC = () => {
                       )}
                     </button>
                     
-                    {statusDropdownOpen === eventGuest.id &&
+                    {statusDropdownOpen?.id === eventGuest.id &&
                       statusUpdatingGuestId !== eventGuest.id && (
                       <div className="event-details__status-dropdown">
                         <button
-                          onClick={() => handleUpdateGuestStatus(eventGuest.id, 'pending')}
+                          disabled={eventGuest.status === 'pending'}
+                          onClick={() => handleUpdateGuestStatus('pending')}
                           className={`event-details__status-dropdown-item ${eventGuest.status === 'pending' ? 'event-details__status-dropdown-item--active' : ''}`}
                           data-status="pending"
                         >
@@ -777,7 +777,8 @@ const EventDetailsView: React.FC = () => {
                           Oczekuje
                         </button>
                         <button
-                          onClick={() => handleUpdateGuestStatus(eventGuest.id, 'accepted')}
+                          disabled={eventGuest.status === 'accepted'}
+                          onClick={() => handleUpdateGuestStatus('accepted')}
                           className={`event-details__status-dropdown-item ${eventGuest.status === 'accepted' ? 'event-details__status-dropdown-item--active' : ''}`}
                           data-status="accepted"
                         >
@@ -785,7 +786,8 @@ const EventDetailsView: React.FC = () => {
                           Potwierdził
                         </button>
                         <button
-                          onClick={() => handleUpdateGuestStatus(eventGuest.id, 'maybe')}
+                          disabled={eventGuest.status === 'maybe'}
+                          onClick={() => handleUpdateGuestStatus('maybe')}
                           className={`event-details__status-dropdown-item ${eventGuest.status === 'maybe' ? 'event-details__status-dropdown-item--active' : ''}`}
                           data-status="maybe"
                         >
@@ -793,7 +795,8 @@ const EventDetailsView: React.FC = () => {
                           Może
                         </button>
                         <button
-                          onClick={() => handleUpdateGuestStatus(eventGuest.id, 'declined')}
+                          disabled={eventGuest.status === 'declined'}
+                          onClick={() => handleUpdateGuestStatus('declined')}
                           className={`event-details__status-dropdown-item ${eventGuest.status === 'declined' ? 'event-details__status-dropdown-item--active' : ''}`}
                           data-status="declined"
                         >
@@ -825,7 +828,7 @@ const EventDetailsView: React.FC = () => {
                   )}
                   
                   <button 
-                    onClick={() => handleRemoveGuest(eventGuest.contact.id)}
+                    onClick={() => handleRemoveGuest(eventGuest)}
                     className="event-details__guest-remove"
                     title="Usuń gościa"
                   >
@@ -1219,7 +1222,7 @@ const EventDetailsView: React.FC = () => {
         <Suspense fallback={null}>
           <DeleteGuestModal
             open={showDeleteGuestModal}
-            contact={guestToDelete}
+            guest={guestToDelete}
             onClose={() => {
               setShowDeleteGuestModal(false);
               setGuestToDelete(null);

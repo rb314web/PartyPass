@@ -5,6 +5,7 @@ import {
   documentId,
   type QuerySnapshot,
   getDocs,
+  getDoc,
   runTransaction,
   query,
   where,
@@ -26,8 +27,6 @@ import {
   getAttendingCountFromGuest,
   getInvitedSeatCount,
   getStatusSeatContribution,
-  resolvePartyMembers,
-  isLegacyCompanionDocument,
   aggregateRsvpCountsFromGuests,
   type EventRsvpCounts,
 } from '../../utils/partyInvitationUtils';
@@ -36,7 +35,108 @@ import {
   groupDiet,
   invitationDiet,
 } from '../../../functions/src/invitationDiet';
+import {
+  checkSeparateLinks,
+  isLegacyCandidate,
+  type LegacyRow,
+  invitationDate,
+  legacyLinks,
+} from '../../../functions/src/legacyInvitations';
+import { invitationMembers } from '../../../functions/src/primaryMember';
 import { normalizePhone, standalonePhone } from '../../../functions/src/phone';
+
+type GuestSelection = Pick<
+  EventGuest,
+  'id' | 'eventId' | 'partyVersion' | 'replyVersion'
+>;
+
+async function resolveGuestLinks<T extends LegacyRow>(rows: T[]) {
+  const links = legacyLinks(rows);
+  const eventId = rows[0]?.eventId;
+  if (eventId && links.linked.size) {
+    const [event, tokens] = await Promise.all([
+      getDoc(doc(db, COLLECTIONS.EVENTS, eventId)),
+      getDocs(
+        query(collection(db, 'rsvpTokens'), where('eventId', '==', eventId))
+      ),
+    ]);
+    checkSeparateLinks(
+      rows,
+      links,
+      event.data()?.guestCount,
+      new Set(
+        tokens.docs.map(
+          token => token.get('eventGuestId') || token.get('guestId')
+        )
+      )
+    );
+  }
+  return links;
+}
+
+async function loadContacts(
+  snapshot: QuerySnapshot,
+  contactsMap: Map<string, Record<string, unknown>>,
+  forDiet = false
+) {
+  const uid = auth.currentUser?.uid;
+  const ids = [
+    ...new Set(
+      snapshot.docs
+        .filter(
+          row =>
+            !forDiet ||
+            (row.get('status') !== 'pending' &&
+              row.get('status') !== 'declined' &&
+              (getInvitedSeatCount(row.data()) === 2 ||
+                row.get('rsvpDietaryRestrictions') == null))
+        )
+        .map(row => row.get('contactId'))
+        .filter(
+          (id): id is string =>
+            typeof id === 'string' && !!id && !contactsMap.has(id)
+        )
+    ),
+  ];
+  // Up to four queries in flight, each with at most 30 distinct document IDs.
+  const load = async () => {
+    while (ids.length) {
+      const batch = ids.splice(0, 30);
+      const contacts = await getDocs(
+        query(
+          collection(db, COLLECTIONS.CONTACTS),
+          where('userId', '==', uid ?? ''),
+          where(documentId(), 'in', batch)
+        )
+      );
+      contacts.docs.forEach(row => contactsMap.set(row.id, row.data()));
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(4, Math.ceil(ids.length / 30)) }, load)
+  );
+}
+
+// Old tabs can still hold a selection that is now hidden by a legacy match.
+export async function hiddenGuestSelection(row: LegacyRow, id: string) {
+  if (row.legacyCompanionOf) return true;
+  if (!row.eventId || row.ambiguousCompanion || !isLegacyCandidate(row))
+    return false;
+  const snapshot = await getDocs(
+    query(
+      collection(db, COLLECTIONS.GUESTS),
+      where('eventId', '==', row.eventId)
+    )
+  );
+  const rows = snapshot.docs.map(
+    doc => ({ ...doc.data(), id: doc.id }) as LegacyRow
+  );
+  const selected = rows.find(item => item.id === id);
+  const links = await resolveGuestLinks(rows);
+  return (
+    !selected || links.linked.has(selected) || links.conflicts.has(selected)
+  );
+}
 
 export class EventGuestService {
   /**
@@ -77,7 +177,9 @@ export class EventGuestService {
     contactsMap: Map<string, Record<string, unknown>>
   ): (EventGuest & { contact: Contact }) | null {
     const eventGuestData = eventGuestDoc.data();
-    const invitedAt = (eventGuestData.invitedAt as Timestamp).toDate();
+    const invited = invitationDate(eventGuestData.invitedAt);
+    const created = invitationDate(eventGuestData.createdAt);
+    const invitedAt = invited ?? created ?? new Date(0);
     const baseFields = {
       id: eventGuestDoc.id,
       partyVersion: Number(eventGuestData.partyVersion ?? 0),
@@ -92,22 +194,36 @@ export class EventGuestService {
         eventGuestData.respondedAt as Timestamp | undefined
       )?.toDate(),
       invitationKind:
-        eventGuestData.invitationKind as EventGuest['invitationKind'],
+        eventGuestData.invitedSeatCount === 1
+          ? ('individual' as const)
+          : (eventGuestData.invitationKind as EventGuest['invitationKind']),
       invitedSeatCount: eventGuestData.invitedSeatCount as number | undefined,
-      partyMembers: eventGuestData.partyMembers as EventGuest['partyMembers'],
+      partyMembers:
+        getInvitedSeatCount(eventGuestData) === 2 || eventGuestData.partyMembers
+          ? invitationMembers(
+              eventGuestData,
+              contactsMap.get(eventGuestData.contactId as string) ??
+                eventGuestData
+            )
+          : (eventGuestData.partyMembers as EventGuest['partyMembers']),
       attendingMemberIds: eventGuestData.attendingMemberIds as
         | string[]
         | undefined,
       attendingCount: eventGuestData.attendingCount as number | undefined,
       plusOneType:
-        (eventGuestData.plusOneType as EventGuest['plusOneType']) || 'none',
+        eventGuestData.invitedSeatCount === 1
+          ? ('none' as const)
+          : (eventGuestData.plusOneType as EventGuest['plusOneType']),
       plusOneDetails:
-        eventGuestData.plusOneDetails as EventGuest['plusOneDetails'],
+        eventGuestData.invitedSeatCount === 1
+          ? undefined
+          : (eventGuestData.plusOneDetails as EventGuest['plusOneDetails']),
       rsvpToken: eventGuestData.rsvpToken as string | undefined,
       eventSpecificNotes: eventGuestData.eventSpecificNotes as
         | string
         | undefined,
-      createdAt: (eventGuestData.createdAt as Timestamp).toDate(),
+      createdAt: created ?? invitedAt,
+      missingInvitationDate: !invited && !created,
       updatedAt: (eventGuestData.updatedAt as Timestamp | undefined)?.toDate(),
     };
 
@@ -195,9 +311,7 @@ export class EventGuestService {
           | string
           | undefined,
         notes: eventGuestData.notes as string | undefined,
-        createdAt:
-          (eventGuestData.createdAt as Timestamp | undefined)?.toDate() ||
-          new Date(),
+        createdAt: created ?? invitedAt,
         updatedAt: (
           eventGuestData.updatedAt as Timestamp | undefined
         )?.toDate(),
@@ -232,45 +346,27 @@ export class EventGuestService {
     snapshot: QuerySnapshot,
     contactsMap = new Map<string, Record<string, unknown>>()
   ) {
-    const uid = auth.currentUser?.uid;
-    const ids = [
-      ...new Set(
-        snapshot.docs
-          .map(row => row.get('contactId'))
-          .filter(
-            (id): id is string =>
-              typeof id === 'string' && !!id && !contactsMap.has(id)
-          )
-      ),
-    ];
-    // Up to four queries in flight, each with at most 30 distinct document IDs.
-    const load = async () => {
-      while (ids.length) {
-        const batch = ids.splice(0, 30);
-        const contacts = await getDocs(
-          query(
-            collection(db, COLLECTIONS.CONTACTS),
-            where('userId', '==', uid ?? ''),
-            where(documentId(), 'in', batch)
-          )
-        );
-        contacts.docs.forEach(row => contactsMap.set(row.id, row.data()));
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(4, Math.ceil(ids.length / 30)) }, load)
-    );
+    await loadContacts(snapshot, contactsMap);
 
     const rawGuests: (EventGuest & { contact: Contact })[] = [];
 
-    for (const eventGuestDoc of snapshot.docs) {
-      const mapped = this.mapGuestDocument(eventGuestDoc, contactsMap);
-      if (mapped) rawGuests.push(mapped);
-    }
-
-    const eventGuests = rawGuests.filter(
-      guest => !isLegacyCompanionDocument(guest, rawGuests)
+    const rows = snapshot.docs.map(
+      doc => ({ ...doc.data(), id: doc.id }) as LegacyRow
     );
+    const { linked, ambiguous, conflicts, conflictSeats } =
+      await resolveGuestLinks(rows);
+    for (const [i, row] of rows.entries()) {
+      if (row.legacyCompanionOf || linked.has(row)) continue;
+      const mapped = this.mapGuestDocument(snapshot.docs[i], contactsMap);
+      if (mapped) {
+        if (ambiguous.has(row)) mapped.ambiguousCompanion = true;
+        const mainId = conflicts.get(row)?.id;
+        if (mainId)
+          mapped.invitationConflict = { mainId, seats: conflictSeats };
+        rawGuests.push(mapped);
+      }
+    }
+    const eventGuests = rawGuests;
 
     eventGuests.sort((a, b) => b.invitedAt.getTime() - a.invitedAt.getTime());
 
@@ -282,10 +378,15 @@ export class EventGuestService {
    * Działa dla gości z contactId i legacy (mock / bez kontaktu).
    */
   static async updateGuestStatus(
-    eventId: string,
-    eventGuestId: string,
+    selection: GuestSelection,
     newStatus: GuestStatus
   ): Promise<void> {
+    const {
+      eventId,
+      id: eventGuestId,
+      partyVersion = 0,
+      replyVersion = 0,
+    } = selection;
     try {
       const eventGuestRef = doc(db, COLLECTIONS.GUESTS, eventGuestId);
       await runTransaction(db, async tx => {
@@ -296,11 +397,22 @@ export class EventGuestService {
         }
 
         const eventGuestData = eventGuestSnap.data();
+        if (await hiddenGuestSelection(eventGuestData, eventGuestId))
+          throw new Error('Wpis należy do zaproszenia pary. Odśwież listę.');
         if (eventGuestData.eventId !== eventId) {
           throw new Error('Gość nie należy do tego wydarzenia');
         }
 
+        if (
+          (eventGuestData.partyVersion ?? 0) !== partyVersion ||
+          (eventGuestData.replyVersion ?? 0) !== replyVersion
+        ) {
+          throw new Error(
+            'Skład lub odpowiedź uległy zmianie. Odśwież listę i sprawdź dane.'
+          );
+        }
         const oldStatus = (eventGuestData.status as GuestStatus) || 'pending';
+        if (oldStatus === newStatus) return;
         const invitedSeatCount = getInvitedSeatCount(
           eventGuestData as EventGuest
         );
@@ -320,7 +432,7 @@ export class EventGuestService {
                 : 1;
         }
 
-        const members = resolvePartyMembers(eventGuestData as EventGuest);
+        const members = invitationMembers(eventGuestData, eventGuestData);
         const selected = members.filter(m =>
           eventGuestData.attendingMemberIds?.includes(m.id)
         );
@@ -329,7 +441,9 @@ export class EventGuestService {
             ? []
             : (selected.length === newAttending
                 ? selected
-                : members.slice(0, newAttending)
+                : newAttending === invitedSeatCount
+                  ? members
+                  : []
               ).map(member => member.id);
         tx.update(eventGuestRef, {
           status: newStatus,
@@ -397,11 +511,13 @@ export class EventGuestService {
   /**
    * Usuwa gościa z wydarzenia
    */
-  static async removeGuestById(
-    eventId: string,
-    guestId: string
-  ): Promise<void> {
-    await eventCommand('removeGuest', { eventId, guestId });
+  static async removeGuestById(selection: GuestSelection): Promise<void> {
+    await eventCommand('removeGuest', {
+      eventId: selection.eventId,
+      guestId: selection.id,
+      partyVersion: selection.partyVersion ?? 0,
+      replyVersion: selection.replyVersion ?? 0,
+    });
   }
 
   /**
@@ -446,6 +562,7 @@ export class EventGuestService {
       diet?: string;
       eventNotes?: string;
     };
+    const contacts = new Map<string, Record<string, unknown>>();
     const links = new Map<string, Map<string, Link>>();
     for (let i = 0; i < eventIds.length; i += 10) {
       const snapshot = await getDocs(
@@ -455,17 +572,35 @@ export class EventGuestService {
           ...(contactId ? [where('contactId', '==', contactId)] : [])
         )
       );
+      await loadContacts(snapshot, contacts, true);
       for (const item of snapshot.docs) {
         const data = item.data();
         if (!data.contactId) continue;
+        const source = contacts.get(data.contactId) ?? data;
+        const seats = getInvitedSeatCount(data);
+        const diet =
+          seats === 2
+            ? invitationDiet({
+                ...data,
+                partyMembers: invitationMembers(data, source),
+                groupDietary: groupDiet(
+                  data,
+                  source.dietaryRestrictions as string | undefined
+                ),
+              })
+            : invitationDiet({
+                status: data.status,
+                rsvpDietaryRestrictions:
+                  data.rsvpDietaryRestrictions ?? source.dietaryRestrictions,
+              });
         const ids = links.get(data.eventId) ?? new Map<string, Link>();
         ids.set(data.contactId, {
           status: data.status ?? 'pending',
-          seats: data.invitedSeatCount ?? 1,
+          seats,
           respondedAt: data.respondedAt?.toDate(),
           sentAt: data.lastInvitationSentAt?.toDate(),
           reply: data.rsvpNotes,
-          diet: invitationDiet(data),
+          diet,
           eventNotes: data.eventSpecificNotes,
         });
         links.set(data.eventId, ids);
@@ -543,19 +678,24 @@ export class EventGuestService {
         const eventId = data.eventId as string;
         if (!guestsByEvent.has(eventId)) return;
         guestsByEvent.get(eventId)!.push({
-          id: guestDoc.id,
           ...data,
-          invitedAt: (data.invitedAt as Timestamp | undefined)?.toDate(),
+          id: guestDoc.id,
+          invitedAt: invitationDate(data.invitedAt),
         } as EventGuest);
       });
     }
 
-    guestsByEvent.forEach((rawGuests, eventId) => {
+    for (const [eventId, rawGuests] of guestsByEvent) {
+      const { linked, conflicts, conflictSeats } =
+        await resolveGuestLinks(rawGuests);
+      for (const [guest, main] of conflicts)
+        if (main.id)
+          guest.invitationConflict = { mainId: main.id, seats: conflictSeats };
       const guests = rawGuests.filter(
-        guest => !isLegacyCompanionDocument(guest, rawGuests)
+        guest => !guest.legacyCompanionOf && !linked.has(guest)
       );
       result.set(eventId, aggregateRsvpCountsFromGuests(guests));
-    });
+    }
 
     return result;
   }

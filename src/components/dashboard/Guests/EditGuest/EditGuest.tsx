@@ -103,7 +103,7 @@ export const EditGuest: React.FC = () => {
 
     setSaving(true);
     try {
-      await GuestService.updateGuest(guest.id, {
+      await GuestService.updateGuest(guest, {
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,

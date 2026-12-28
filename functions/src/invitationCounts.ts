@@ -1,3 +1,4 @@
+import { invitationSeats } from './legacyInvitations';
 type GuestStatus = 'pending' | 'accepted' | 'declined' | 'maybe';
 export interface InvitationCountState {
   status: GuestStatus;
@@ -8,21 +9,7 @@ export interface InvitationCountState {
 export function getInvitedSeatCountFromData(
   data: FirebaseFirestore.DocumentData
 ): number {
-  if (typeof data.invitedSeatCount === 'number' && data.invitedSeatCount > 0) {
-    return data.invitedSeatCount;
-  }
-  if (Array.isArray(data.partyMembers) && data.partyMembers.length >= 2) {
-    return 2;
-  }
-  if (
-    data.plusOneType === 'withDetails' ||
-    data.plusOneType === 'withoutDetails' ||
-    (!data.plusOneType &&
-      (data.plusOneDetails?.firstName || data.plusOneDetails?.lastName))
-  ) {
-    return 2;
-  }
-  return 1;
+  return invitationSeats(data);
 }
 
 export function getAttendingCountFromData(

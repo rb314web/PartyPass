@@ -482,11 +482,11 @@ test('changing recipient preserves checked-in attendance under the original iden
   assert.equal(await x.preview(), null);
 });
 
-async function issue(x, guest) {
+async function issue(x, guest, field = 'eventGuestId') {
   const token = randomUUID();
   await db.collection('rsvpTokens').add({
     eventId: x.eventId,
-    eventGuestId: guest.id,
+    [field]: guest.id,
     token,
     createdAt: new Date(),
     expiresAt: new Date(Date.now() + 3600000),
@@ -851,4 +851,701 @@ test('RSVP rejects oversized text before writing and keeps the full boundary val
       code: 'invalid-argument',
     });
   assert.equal((await y.event()).guestCount, 1);
+});
+
+test('legacy pair editor and RSVP use the same primary diet after partner replacement', async t => {
+  const x = await invite(t);
+  await x.updateContact({ dietaryRestrictions: 'bez jaj' });
+  await x.guest.update({
+    partyMembers: admin.firestore.FieldValue.delete(),
+    rsvpDietaryRestrictions: 'uwaga dla grupy',
+  });
+  assert.equal((await x.read()).partyMembers[0].dietaryRestrictions, 'bez jaj');
+  await x.change('Adam');
+  const g = await x.read();
+  assert.equal(g.partyMembers[0].dietaryRestrictions, 'bez jaj');
+  await x.reply({
+    status: 'accepted',
+    partyVersion: g.partyVersion,
+    replyVersion: g.replyVersion,
+    attendingMemberIds: [g.partyMembers[0].id],
+    memberDietary: {},
+  });
+  assert.equal(x.mails[0].dietary_restrictions, 'Ala Test — bez jaj');
+});
+
+test('legacy edits preserve a deliberately cleared diet', async t => {
+  const x = await invite(t);
+  await x.updateContact({ dietaryRestrictions: 'bez jaj' });
+  const g = await x.read();
+  await x.change('Adam');
+  assert.equal((await x.read()).partyMembers[0].dietaryRestrictions, '');
+  assert.equal(g.partyMembers[0].dietaryRestrictions, '');
+});
+
+test('decline ignores hidden diet fields, retains saved preferences and validates notes', async t => {
+  for (const pair of [false, true]) {
+    const x = await invite(t, pair);
+    const id = (await x.read()).partyMembers[0].id;
+    await x.reply(
+      pair
+        ? {
+            status: 'accepted',
+            attendingMemberIds: [id],
+            groupDietary: 'grupa',
+            memberDietary: { [id]: 'osoba' },
+          }
+        : { status: 'accepted', dietaryRestrictions: 'osoba' }
+    );
+    const decline = {
+      status: 'declined',
+      replyVersion: (await x.read()).replyVersion,
+      notes: 'odmowa',
+      dietaryRestrictions: 'x'.repeat(2001),
+      groupDietary: 'inna',
+      attendingMemberIds: [id],
+      memberDietary: { [id]: 'x'.repeat(501) },
+    };
+    await assert.rejects(x.reply({ ...decline, notes: 'x'.repeat(2001) }), {
+      code: 'invalid-argument',
+    });
+    await x.reply(decline);
+    const saved = await x.read();
+    assert.equal(saved.status, 'declined');
+    assert.equal(saved.notes, 'odmowa');
+    assert.equal(saved.dietaryRestrictions, pair ? 'grupa' : 'osoba');
+    if (pair) assert.equal(saved.partyMembers[0].dietaryRestrictions, 'osoba');
+    assert.equal(x.mails[1].dietary_restrictions, '');
+  }
+});
+
+test('companion names accept 100 characters and reject 101 without reserving a seat', async t => {
+  const x = await invite(t, false);
+  const send = plusOneDetails =>
+    x.reply({ status: 'accepted', plusOne: true, plusOneDetails });
+  const name = 'A'.repeat(100);
+  for (const key of ['firstName', 'lastName']) {
+    await assert.rejects(
+      send({ [key]: name + 'B' }),
+      err => err.details?.limit === 100
+    );
+  }
+  assert.equal(x.mails.length, 0);
+  assert.equal((await x.event()).guestCount, 1);
+  await send({ firstName: name, lastName: name });
+  const g = await x.read();
+  assert.equal(g.partyMembers[1].firstName, name);
+  assert.equal(g.partyMembers[1].lastName, name);
+});
+
+test('reading an existing legacy companion never cuts the name', async t => {
+  const x = await invite(t);
+  const name = 'A'.repeat(101);
+  await x.guest.update({
+    partyMembers: admin.firestore.FieldValue.delete(),
+    plusOneDetails: { firstName: name, lastName: name },
+  });
+  const g = await x.read();
+  assert.equal(g.partyMembers[1].firstName, name);
+  assert.equal(g.partyMembers[1].lastName, name);
+});
+
+test('stale expansion reports the reply conflict before the capacity check', async t => {
+  const x = await invite(t, false);
+  const g = await x.read();
+  await x.reply({ status: 'declined' });
+  await db.doc('events/' + x.eventId).update({ maxGuests: 1 });
+  const request = {
+    status: 'accepted',
+    replyVersion: g.replyVersion,
+    partyVersion: g.partyVersion,
+    plusOne: true,
+  };
+  await assert.rejects(
+    x.reply(request),
+    err => err.details?.reason === 'reply-changed'
+  );
+  await assert.rejects(
+    x.reply({ ...request, replyVersion: (await x.read()).replyVersion }),
+    /Brak wolnego miejsca/
+  );
+  assert.equal((await x.read()).status, 'declined');
+  assert.equal(x.mails.length, 1);
+});
+
+test('keeping a partner follows the current couple type after organizer conversion', async t => {
+  const x = await invite(t, false);
+  await x.reply({
+    status: 'accepted',
+    plusOne: true,
+    plusOneDetails: {
+      firstName: 'Jan',
+      lastName: 'Test',
+      dietaryRestrictions: 'stara',
+    },
+  });
+  await x.change('Jan');
+  await x.updateContact({ email: 'changed@example.test' }, false, {
+    keepPartner: true,
+  });
+  const g = (await x.activeGuest()).data();
+  assert.equal(g.invitedSeatCount, 2);
+  assert.equal(g.partyMembers[1].firstName, 'Jan');
+  assert.equal(g.partyMembers[1].dietaryRestrictions, '');
+});
+
+test('deletion opened before check-in preserves the invitation, token and event counts', async t => {
+  const x = await invite(t);
+  const old = await x.read();
+  const remove = () =>
+    eventCommand.run(
+      {
+        action: 'removeGuest',
+        eventId: x.eventId,
+        guestId: x.eventGuestId,
+        partyVersion: old.partyVersion,
+        replyVersion: old.replyVersion,
+      },
+      x.ctx
+    );
+  const event = await x.event();
+  for (const checkedInCount of [1, 2]) {
+    await x.guest.update({ checkedInCount });
+    await assert.rejects(remove(), { code: 'failed-precondition' });
+    assert.equal((await x.guest.get()).get('checkedInCount'), checkedInCount);
+    assert.deepEqual(await x.read(), old);
+    assert.deepEqual(await x.event(), event);
+  }
+  await x.guest.update({ checkedInCount: 0 });
+  await remove();
+  assert.equal(await x.preview(), null);
+  assert.equal((await x.event()).guestCount, 0);
+});
+
+test('old deletion confirmation cannot remove a new reply or a changed party', async t => {
+  const x = await invite(t, false);
+  const remove = g =>
+    eventCommand.run(
+      {
+        action: 'removeGuest',
+        eventId: x.eventId,
+        guestId: x.eventGuestId,
+        partyVersion: g.partyVersion,
+        replyVersion: g.replyVersion,
+      },
+      x.ctx
+    );
+  const initial = await x.read();
+  await x.reply({ status: 'accepted' });
+  const replied = await x.read();
+  await assert.rejects(remove(initial), { code: 'aborted' });
+  assert.deepEqual(await x.read(), replied);
+  await x.change('Jan');
+  const current = await x.read();
+  await assert.rejects(remove(replied), { code: 'aborted' });
+  assert.deepEqual(await x.read(), current);
+  assert.equal((await x.event()).guestCount, 2);
+  await remove(current);
+  assert.equal(await x.preview(), null);
+});
+
+test('deletion cannot resolve a replacement invitation using only the contact', async t => {
+  const x = await invite(t, false);
+  await x.updateContact({ email: 'changed@example.test' });
+  for (const id of [undefined, x.eventGuestId]) {
+    await assert.rejects(
+      eventCommand.run(
+        {
+          action: 'removeGuest',
+          eventId: x.eventId,
+          guestId: id,
+          contactId: x.contactId,
+        },
+        x.ctx
+      ),
+      { code: id ? 'not-found' : 'invalid-argument' }
+    );
+  }
+  assert.notEqual((await x.activeGuest()).id, x.eventGuestId);
+  assert.equal((await x.event()).guestCount, 1);
+});
+
+async function oldPartnerRow(x, fields = {}) {
+  return db.collection('guests').add({
+    eventId: x.eventId,
+    userId: x.ctx.auth.uid,
+    firstName: 'Jan',
+    lastName: 'Test',
+    status: 'pending',
+    invitedAt: (await x.guest.get()).get('invitedAt'),
+    ...fields,
+  });
+}
+for (const action of ['replace', 'remove', 'detach', 'recipient']) {
+  test('legacy companion remains linked after ' + action, async t => {
+    const x = await invite(t);
+    const extra = await oldPartnerRow(x);
+    const tokens = [await issue(x, extra), await issue(x, extra, 'guestId')];
+    assert.equal(await readInvitation.run({ token: tokens[0] }, {}), null);
+    const independent = await oldPartnerRow(x, { email: 'real@example.test' });
+    if (action === 'replace') await x.change('Adam');
+    if (action === 'remove')
+      await eventCommand.run(
+        { action: 'removeGuest', eventId: x.eventId, guestId: x.eventGuestId },
+        x.ctx
+      );
+    if (action === 'detach')
+      await contactCommand.run(
+        { action: 'delete', contactId: x.contactId },
+        x.ctx
+      );
+    if (action === 'recipient')
+      await x.updateContact({ email: 'changed@example.test' });
+    assert.equal((await extra.get()).get('legacyCompanionOf'), x.eventGuestId);
+    assert.equal((await independent.get()).get('legacyCompanionOf'), undefined);
+    for (const token of tokens)
+      assert.ok(
+        (await db.collection('rsvpTokens').where('token', '==', token).get())
+          .empty
+      );
+    const staleToken = await issue(x, extra, 'guestId');
+    assert.equal(await readInvitation.run({ token: staleToken }, {}), null);
+    await assert.rejects(
+      processRSVPResponse.run(
+        { token: staleToken, response: { status: 'accepted' } },
+        {}
+      ),
+      { code: 'not-found' }
+    );
+    assert.equal((await x.event()).acceptedCount || 0, 0);
+    const copy = await eventCommand.run(
+      {
+        action: 'duplicate',
+        eventId: x.eventId,
+        title: 'Kopia',
+        date: Date.now() + 172800000,
+        includeGuests: true,
+      },
+      x.ctx
+    );
+    assert.equal(copy.seats, (await x.event()).guestCount + 1);
+  });
+}
+test('ambiguous legacy partners are not permanently linked', async t => {
+  const x = await invite(t);
+  const a = await oldPartnerRow(x),
+    b = await oldPartnerRow(x);
+  await x.change('Adam');
+  for (const doc of [a, b]) {
+    const saved = await doc.get();
+    assert.equal(saved.get('legacyCompanionOf'), undefined);
+    assert.equal(saved.get('ambiguousCompanion'), true);
+  }
+});
+test('editing a diet preserves an unidentified one-person reply', async t => {
+  const x = await invite(t);
+  await x.guest.update({
+    status: 'accepted',
+    attendingCount: 1,
+    attendingMemberIds: admin.firestore.FieldValue.delete(),
+  });
+  await db
+    .doc('events/' + x.eventId)
+    .update({ acceptedCount: 1, declinedCount: 1, pendingCount: 0 });
+  await x.guest.update({
+    plusOneDetails: { firstName: 'Jan', lastName: 'Test' },
+  });
+  const members = (await x.guest.get()).get('partyMembers');
+  members[1].dietaryRestrictions = 'zmiana';
+  await x.guest.update({ partyMembers: members });
+  await x.change('Jan');
+  const g = await x.read();
+  assert.equal(g.attendingCount, 1);
+  assert.deepEqual(g.attendingMemberIds, []);
+  assert.equal(g.status, 'accepted');
+  assert.equal((await x.event()).acceptedCount, 1);
+  await x.reply({
+    status: 'accepted',
+    partyVersion: g.partyVersion,
+    attendingMemberIds: [members[1].id],
+  });
+  assert.equal(x.mails[0].guest_name, 'Jan Test');
+  assert.equal(x.mails[0].dietary_restrictions, 'Jan Test — stara');
+});
+
+async function copyGuestList(x) {
+  const copy = await eventCommand.run(
+    {
+      action: 'duplicate',
+      eventId: x.eventId,
+      title: 'Kopia',
+      date: Date.now() + 172800000,
+      includeGuests: true,
+    },
+    x.ctx
+  );
+  return (await db.collection('guests').where('eventId', '==', copy.id).get())
+    .docs;
+}
+async function removeGuestRow(x, id) {
+  return eventCommand.run(
+    { action: 'removeGuest', eventId: x.eventId, guestId: id },
+    x.ctx
+  );
+}
+
+for (const action of ['remove', 'reply'])
+  test('keeps ambiguous siblings after ' + action, async t => {
+    const x = await invite(t);
+    const a = await oldPartnerRow(x),
+      b = await oldPartnerRow(x);
+    await db
+      .doc('events/' + x.eventId)
+      .update({ guestCount: 4, pendingCount: 4 });
+    assert.equal(
+      (await copyGuestList(x)).filter(g => g.get('ambiguousCompanion')).length,
+      2
+    );
+    if (action === 'remove') await removeGuestRow(x, a.id);
+    else
+      await processRSVPResponse.run(
+        { token: await issue(x, a), response: { status: 'accepted' } },
+        {}
+      );
+    assert.equal((await b.get()).get('ambiguousCompanion'), true);
+    assert.equal((await x.event()).guestCount, action === 'remove' ? 3 : 4);
+  });
+test('retains a separately counted invitation with its own link', async t => {
+  const x = await invite(t),
+    extra = await oldPartnerRow(x);
+  const token = await issue(x, extra, 'guestId');
+  await db
+    .doc('events/' + x.eventId)
+    .update({ guestCount: 3, pendingCount: 3 });
+  assert.equal(
+    (await copyGuestList(x)).filter(g => g.get('ambiguousCompanion')).length,
+    1
+  );
+  await removeGuestRow(x, x.eventGuestId);
+  assert.equal((await extra.get()).get('ambiguousCompanion'), true);
+  assert.ok((await readInvitation.run({ token }, {})).guest);
+  assert.equal((await x.event()).guestCount, 1);
+});
+for (const cleared of [true, false])
+  test(
+    'legacy pair copy respects primary diet, cleared=' + cleared,
+    async t => {
+      const x = await invite(t);
+      await x.updateContact({ dietaryRestrictions: 'bez jaj' });
+      const members = (await x.guest.get()).get('partyMembers');
+      members[0].dietaryRestrictions = '';
+      await x.guest.update({
+        partyMembers: cleared ? members : admin.firestore.FieldValue.delete(),
+        rsvpDietaryRestrictions: 'grupa',
+      });
+      const [g] = await copyGuestList(x);
+      assert.equal(
+        g.get('partyMembers')[0].dietaryRestrictions,
+        cleared ? '' : 'bez jaj'
+      );
+      assert.equal(g.get('partyMembers')[1].dietaryRestrictions, 'stara');
+      const token = await issue({ eventId: g.get('eventId') }, g);
+      await processRSVPResponse.run(
+        {
+          token,
+          response: {
+            status: 'accepted',
+            attendingMemberIds: [g.get('partyMembers')[0].id],
+          },
+        },
+        {}
+      );
+      assert.equal(
+        x.mails[0].dietary_restrictions,
+        cleared ? '' : 'Ala Test — bez jaj'
+      );
+    }
+  );
+
+async function setPendingSeats(x, count) {
+  await db
+    .doc('events/' + x.eventId)
+    .update({ guestCount: count, pendingCount: count });
+}
+
+for (const type of ['withDetails', 'withoutDetails', null])
+  test(
+    'separate two-seat legacy invitation survives copy and deletion: ' + type,
+    async t => {
+      const x = await invite(t);
+      const other = await oldPartnerRow(x, {
+        ...(type ? { plusOneType: type } : {}),
+        ...(type === 'withoutDetails'
+          ? {}
+          : { plusOneDetails: { firstName: 'Ewa' } }),
+      });
+      await setPendingSeats(x, 4);
+      const copies = await copyGuestList(x);
+      assert.deepEqual(
+        copies.map(g => g.get('invitedSeatCount')),
+        [2, 2]
+      );
+      await removeGuestRow(x, x.eventGuestId);
+      assert.equal((await other.get()).get('legacyCompanionOf'), undefined);
+      assert.equal((await x.event()).guestCount, 2);
+    }
+  );
+
+for (const action of ['organizer', 'rsvp', 'replace'])
+  test(
+    'new partner does not take over a counted invitation: ' + action,
+    async t => {
+      const replacing = action === 'replace';
+      const x = await invite(t, replacing);
+      const firstName = replacing ? 'Adam' : 'Jan';
+      const other = await oldPartnerRow(x, { firstName });
+      await setPendingSeats(x, replacing ? 3 : 2);
+      if (action === 'rsvp')
+        await x.reply({
+          status: 'accepted',
+          plusOne: true,
+          plusOneDetails: { firstName, lastName: 'Test' },
+        });
+      else await x.change(firstName);
+      const saved = await other.get();
+      assert.equal(saved.get('ambiguousCompanion'), true);
+      assert.equal(saved.get('partyVersion'), 1);
+      assert.equal((await x.event()).guestCount, 3);
+      const copies = await copyGuestList(x);
+      assert.equal(
+        copies.reduce((sum, g) => sum + g.get('invitedSeatCount'), 0),
+        3
+      );
+      assert.equal(copies.filter(g => g.get('ambiguousCompanion')).length, 1);
+      await x.change('Inny');
+      assert.equal((await other.get()).get('legacyCompanionOf'), undefined);
+    }
+  );
+
+test('preserves a counted single without a token on pair removal', async t => {
+  const x = await invite(t),
+    other = await oldPartnerRow(x);
+  await setPendingSeats(x, 3);
+  await removeGuestRow(x, x.eventGuestId);
+  assert.equal((await other.get()).get('ambiguousCompanion'), true);
+  assert.equal((await x.event()).guestCount, 1);
+});
+
+test('changing one ambiguous candidate preserves the sibling', async t => {
+  const x = await invite(t),
+    a = await oldPartnerRow(x),
+    b = await oldPartnerRow(x);
+  await setPendingSeats(x, 4);
+  await eventCommand.run(
+    {
+      action: 'changeParty',
+      eventId: x.eventId,
+      guestId: a.id,
+      kind: 'individual_with_companion',
+      partner: { firstName: 'Ewa' },
+    },
+    x.ctx
+  );
+  assert.equal((await b.get()).get('ambiguousCompanion'), true);
+  assert.equal((await x.event()).guestCount, 5);
+  assert.equal((await copyGuestList(x)).length, 3);
+});
+
+async function secondContactInvitation(x, firstName) {
+  const { id: contactId } = await contactCommand.run(
+    {
+      action: 'create',
+      data: { firstName: 'Ola', lastName: 'Druga', email: 'ola@example.test' },
+    },
+    x.ctx
+  );
+  const { id } = await contactCommand.run(
+    {
+      action: 'invite',
+      eventId: x.eventId,
+      contactId,
+      data: firstName
+        ? {
+            invitationKind: 'couple',
+            plusOneDetails: { firstName, lastName: 'Test' },
+          }
+        : {},
+    },
+    x.ctx
+  );
+  return db.doc('guests/' + id);
+}
+
+for (const action of ['organizer', 'rsvp', 'invite'])
+  test(
+    'keeps the original legacy partner hidden when a second pair uses the name: ' +
+      action,
+    async t => {
+      const x = await invite(t);
+      const extra = await oldPartnerRow(x);
+      const token = await issue(x, extra);
+      assert.equal(await readInvitation.run({ token }, {}), null);
+      const main = await secondContactInvitation(
+        x,
+        action === 'invite' ? 'Jan' : undefined
+      );
+      const partner = { firstName: 'Jan', lastName: 'Test' };
+      if (action === 'organizer')
+        await eventCommand.run(
+          {
+            action: 'changeParty',
+            eventId: x.eventId,
+            guestId: main.id,
+            kind: 'couple',
+            partner,
+          },
+          x.ctx
+        );
+      if (action === 'rsvp')
+        await processRSVPResponse.run(
+          {
+            token: await issue(x, main),
+            response: {
+              status: 'accepted',
+              plusOne: true,
+              plusOneDetails: partner,
+            },
+          },
+          {}
+        );
+      assert.equal(
+        (await extra.get()).get('legacyCompanionOf'),
+        x.eventGuestId
+      );
+      assert.equal(await readInvitation.run({ token }, {}), null);
+      assert.ok(
+        (await db.collection('rsvpTokens').where('token', '==', token).get())
+          .empty
+      );
+      assert.equal((await x.event()).guestCount, 4);
+      assert.equal((await copyGuestList(x)).length, 2);
+    }
+  );
+
+test('one additional seat with two possible matches belongs to the separately invited guest', async t => {
+  const x = await invite(t);
+  const extra = await oldPartnerRow(x);
+  const main = await secondContactInvitation(x, 'Adam');
+  const independent = await oldPartnerRow(x, {
+    firstName: 'Adam',
+    invitedAt: (await main.get()).get('invitedAt'),
+  });
+  const token = await issue(x, independent, 'guestId');
+  await setPendingSeats(x, 5);
+  const copy = await copyGuestList(x);
+  assert.equal(
+    copy.reduce((n, g) => n + g.get('invitedSeatCount'), 0),
+    5
+  );
+  assert.equal(
+    copy.find(g => g.get('ambiguousCompanion')).get('firstName'),
+    'Adam'
+  );
+  await x.change('Maciej');
+  assert.equal((await extra.get()).get('legacyCompanionOf'), x.eventGuestId);
+  assert.ok((await readInvitation.run({ token }, {})).guest);
+  await removeGuestRow(x, main.id);
+  assert.equal((await independent.get()).get('legacyCompanionOf'), undefined);
+  assert.ok((await readInvitation.run({ token }, {})).guest);
+});
+
+test('conflicting links require a current organizer decision and preserve seat counts', async t => {
+  const x = await invite(t);
+  const main = await secondContactInvitation(x, 'Adam');
+  const a = await oldPartnerRow(x);
+  const b = await oldPartnerRow(x, {
+    firstName: 'Adam',
+    invitedAt: (await main.get()).get('invitedAt'),
+  });
+  const tokenA = await issue(x, a),
+    tokenB = await issue(x, b, 'guestId');
+  await setPendingSeats(x, 5);
+  for (const token of [tokenA, tokenB]) {
+    assert.equal(await readInvitation.run({ token }, {}), null);
+    await assert.rejects(
+      processRSVPResponse.run({ token, response: { status: 'accepted' } }, {}),
+      { code: 'failed-precondition' }
+    );
+  }
+  await assert.rejects(copyGuestList(x), { code: 'failed-precondition' });
+  await assert.rejects(removeGuestRow(x, main.id), {
+    code: 'failed-precondition',
+  });
+  const matches = [
+    [a.id, x.eventGuestId],
+    [b.id, main.id],
+  ].sort(([a], [b]) => (a < b ? -1 : 1));
+  const resolve = (keep, pairs = matches) =>
+    eventCommand.run(
+      {
+        action: 'resolveGuestConflict',
+        eventId: x.eventId,
+        matches: pairs,
+        keep,
+      },
+      x.ctx
+    );
+  await assert.rejects(resolve([a.id, b.id]), { code: 'aborted' });
+  await assert.rejects(resolve([a.id], matches.slice(1)), { code: 'aborted' });
+  await resolve([b.id]);
+  await assert.rejects(resolve([a.id]), { code: 'aborted' });
+  assert.equal((await a.get()).get('legacyCompanionOf'), x.eventGuestId);
+  assert.equal((await b.get()).get('invitedSeatCount'), 1);
+  assert.ok(
+    (await db.collection('rsvpTokens').where('token', '==', tokenA).get()).empty
+  );
+  const preview = (await readInvitation.run({ token: tokenB }, {})).guest;
+  await processRSVPResponse.run(
+    {
+      token: tokenB,
+      response: { status: 'accepted', partyVersion: preview.partyVersion },
+    },
+    {}
+  );
+  const event = await x.event();
+  assert.deepEqual(
+    [event.guestCount, event.pendingCount, event.acceptedCount],
+    [5, 4, 1]
+  );
+  assert.equal((await copyGuestList(x)).length, 3);
+});
+
+test('legacy members without IDs can select the partner and keep their diet', async t => {
+  const x = await invite(t);
+  const members = (await x.guest.get()).get('partyMembers');
+  for (const m of members) delete m.id;
+  delete members[1].dietaryRestrictions;
+  await x.guest.update({ partyMembers: members });
+  const result = await x.read();
+  assert.deepEqual(
+    result.partyMembers.map(m => m.id),
+    ['primary', 'companion']
+  );
+  assert.equal(result.partyMembers[1].dietaryRestrictions, 'stara');
+  await x.reply({ status: 'accepted', attendingMemberIds: ['companion'] });
+  assert.equal(x.mails[0].dietary_restrictions, 'Jan Test — stara');
+  assert.equal((await x.guest.get()).get('partyMembers')[1].id, 'companion');
+});
+
+test('explicit single seat suppresses stale partner details and member data', async t => {
+  const x = await invite(t);
+  await x.guest.update({ invitedSeatCount: 1 });
+  await setPendingSeats(x, 1);
+  const preview = await x.read();
+  assert.equal(preview.partyMembers.length, 1);
+  assert.equal(preview.plusOneDetails, undefined);
+  assert.equal(preview.invitationKind, 'individual');
+  await x.reply({ status: 'accepted' });
+  assert.equal((await x.event()).acceptedCount, 1);
+  assert.doesNotMatch(JSON.stringify(x.mails), /Jan Test|stara/);
 });

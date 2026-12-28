@@ -150,6 +150,33 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     });
   }
   await sdk.updateDoc(entry, { checkedInCount: 0 });
+  const oldPair = db.collection('guests').doc();
+  await oldPair.set({eventId,userId:uid,plusOneDetails:{lastName:'Test'}});
+  const oldEntry = sdk.doc(mine,oldPair.path);
+  for(const checkedInCount of [1,2]) await sdk.updateDoc(oldEntry,{checkedInCount});
+  await assert.rejects(sdk.updateDoc(oldEntry,{checkedInCount:3}),{code:'permission-denied'});
+  for(const patch of [{invitedSeatCount:1},{invitedSeatCount:admin.firestore.FieldValue.delete(),plusOneType:'none'}]){
+    await oldPair.update({...patch,checkedInCount:0});
+    await assert.rejects(sdk.updateDoc(oldEntry,{checkedInCount:2}),{code:'permission-denied'});
+  }
+  await oldPair.update({ legacyCompanionOf: guest.id });
+  for (const patch of [{ checkedInCount: 1 }, { status: 'accepted' }]) {
+    await assert.rejects(sdk.updateDoc(oldEntry, patch), {
+      code: 'permission-denied',
+    });
+  }
+  await assert.rejects(
+    sdk.setDoc(sdk.doc(mine, 'rsvpTokens', randomUUID()), {
+      eventId,
+      eventGuestId: oldPair.id,
+      token: randomUUID(),
+      isUsed: false,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 3600000),
+    }),
+    { code: 'permission-denied' }
+  );
+  await oldPair.delete();
   const tokensForEvent = store =>
     sdk.query(
       sdk.collection(store, 'rsvpTokens'),
@@ -853,7 +880,9 @@ test('RSVP z osobą towarzyszącą rezerwuje drugie miejsce dokładnie raz', asy
   );
   assert.equal((await event.get()).get('acceptedCount'), 1);
   assert.equal((await event.get()).get('declinedCount'), 1);
-  await run('removeGuest', { eventId, guestId: guest.id });
+  const currentGuest = await db.doc('guests/' + guest.id).get();
+  await run('removeGuest', { eventId, guestId: guest.id,
+    partyVersion: currentGuest.get('partyVersion'), replyVersion: currentGuest.get('replyVersion') });
   assert.equal((await event.get()).get('guestCount'), 0);
   assert.equal((await event.get()).get('acceptedCount'), 0);
   assert.equal(await readInvitation.run({ token }, {}), null);

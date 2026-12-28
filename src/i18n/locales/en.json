@@ -651,11 +651,13 @@
       "plusOne": "I'm bringing a plus-one (+1)",
       "partyWhoCouple": "Who from your party is coming?",
       "partyWhoCompanion": "Who is coming?",
+      "unknownAttendee": "The earlier reply included one person without identifying them. Select who will attend.",
       "partySelectOne": "Select at least one person",
       "partyUnnamed": "Companion",
       "placeholders": {
         "firstName": "First name",
         "lastName": "Last name",
+        "nameLimit": "First and last names can each contain up to {{limit}} characters.",
         "plusOneDietary": "Plus-one dietary needs (optional)",
         "dietaryRestrictions": "e.g. vegetarian, gluten-free...",
         "notes": "Have a question or request? Write it here..."

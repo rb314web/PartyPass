@@ -11,12 +11,13 @@ export async function eventCommand(
     | 'create'
     | 'duplicate'
     | 'delete'
+    | 'resolveGuestConflict'
     | 'removeGuest'
     | 'changeParty'
     | 'addGuest',
   data: Record<string, unknown>
 ) {
-  const command = httpsCallable<unknown, { id: string; seats?: number }>(
+  const command = httpsCallable<unknown, { id: string; seats?: number; partyVersion?: number }>(
     await getFirebaseFunctions(),
     'eventCommand'
   );

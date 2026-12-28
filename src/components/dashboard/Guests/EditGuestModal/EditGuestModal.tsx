@@ -130,7 +130,7 @@ export const EditGuestModal: React.FC<EditGuestModalProps> = ({
             : undefined,
       };
 
-      await GuestService.updateGuest(guest.id, updateData);
+      await GuestService.updateGuest(guest, updateData);
       showSuccess('Dane gościa zostały zaktualizowane!');
       onGuestUpdated();
       onClose();

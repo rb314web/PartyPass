@@ -333,9 +333,10 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                   {identity === 'new' && (
                     <>
                       <p>
-                        Wpisz sprawdzony telefon i dane nowej osoby. Każde
-                        aktywne zaproszenie otrzyma jedno miejsce. Osoby
-                        dopisane przez gości zostaną usunięte.
+                        Wpisz sprawdzony telefon i dane nowej osoby. Domyślnie
+                        każde aktywne zaproszenie otrzyma jedno miejsce.
+                        O zachowaniu drugiej osoby decyduje aktualny typ
+                        zaproszenia.
                       </p>
                       <label>
                         <input
@@ -343,8 +344,10 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                           checked={keepPartner}
                           onChange={e => setKeepPartner(e.target.checked)}
                         />
-                        Zachowaj drugą osobę we wszystkich parach utworzonych
-                        przez organizatora, bez poprzednich informacji o diecie.
+                        Zachowaj drugą osobę bez jej diety we wszystkich parach,
+                        także gdy organizator zmienił zaproszenie z osobą
+                        towarzyszącą na parę. Pozostałe osoby towarzyszące
+                        zostaną usunięte.
                       </label>
                     </>
                   )}

@@ -26,6 +26,7 @@ import {
 import { AnalyticsService } from './analyticsService';
 import { eventCommand } from './eventCommand';
 import { EventGuestService } from './eventGuestService';
+import { invitationDate } from '../../../functions/src/legacyInvitations';
 import { standalonePhone } from '../../../functions/src/phone';
 
 export interface GuestFilters {
@@ -39,17 +40,22 @@ const convertFirebaseGuestToGuest = (
   guestDoc: FirebaseGuest & { id: string },
   eventData?: FirebaseEvent
 ): Guest => {
+  const invited = invitationDate(guestDoc.invitedAt);
+  const created = invitationDate(guestDoc.createdAt);
   return {
     id: guestDoc.id,
+    missingInvitationDate: !invited && !created,
+    partyVersion: guestDoc.partyVersion ?? 0,
+    replyVersion: guestDoc.replyVersion ?? 0,
     userId: guestDoc.userId,
     eventId: guestDoc.eventId,
     firstName: guestDoc.firstName,
     lastName: guestDoc.lastName,
     email: guestDoc.email,
     status: guestDoc.status,
-    invitedAt: guestDoc.invitedAt.toDate(),
+    invitedAt: invited ?? created ?? new Date(0),
     respondedAt: guestDoc.respondedAt?.toDate(),
-    createdAt: guestDoc.createdAt.toDate(),
+    createdAt: created ?? invited ?? new Date(0),
     updatedAt: guestDoc.updatedAt?.toDate(),
     phone: standalonePhone(guestDoc) ?? undefined,
     dietaryRestrictions: guestDoc.dietaryRestrictions,
@@ -148,6 +154,7 @@ export class GuestService {
       const guests: Guest[] = [];
 
       for (const doc of querySnapshot.docs) {
+        if (doc.get('legacyCompanionOf')) continue;
         const guestData = doc.data() as FirebaseGuest;
 
         // Pobierz dane wydarzenia dla każdego gościa
@@ -287,9 +294,10 @@ export class GuestService {
 
   // Update guest
   static async updateGuest(
-    guestId: string,
+    selection: Guest,
     updateData: UpdateGuestData
   ): Promise<Guest> {
+    const guestId = selection.id;
     try {
       const guestRef = firebaseDoc(db, COLLECTIONS.GUESTS, guestId);
       const guestDoc = await getDoc(guestRef);
@@ -299,9 +307,13 @@ export class GuestService {
         throw new Error('Gość nie istnieje');
       }
 
-      const updateFields: Partial<FirebaseGuest> = {
-        updatedAt: Timestamp.now(),
-      };
+      if (oldData.eventId !== selection.eventId ||
+          (oldData.partyVersion ?? 0) !== (selection.partyVersion ?? 0) ||
+          (oldData.replyVersion ?? 0) !== (selection.replyVersion ?? 0)) {
+        throw new Error('Zaproszenie zmieniło się. Odśwież listę i sprawdź dane.');
+      }
+      let partyVersion = selection.partyVersion ?? 0;
+      const updateFields: Partial<FirebaseGuest> = {};
 
       if (updateData.firstName) updateFields.firstName = updateData.firstName;
       if (updateData.lastName) updateFields.lastName = updateData.lastName;
@@ -314,16 +326,17 @@ export class GuestService {
         updateFields.dietaryRestrictions = updateData.dietaryRestrictions;
       if (updateData.notes !== undefined) updateFields.notes = updateData.notes;
       if (typeof updateData.plusOne === 'boolean' || updateData.plusOneDetails !== undefined) {
-        await eventCommand('changeParty', {
+        const result = await eventCommand('changeParty', {
           guestId, eventId: oldData.eventId,
-          partyVersion: oldData.partyVersion ?? 0,
-          replyVersion: oldData.replyVersion ?? 0,
+          partyVersion,
+          replyVersion: selection.replyVersion ?? 0,
           kind: (updateData.plusOne ?? oldData.plusOne) ? 'individual_with_companion' : 'individual',
           partner: updateData.plusOneDetails ?? oldData.plusOneDetails ?? null,
         });
+        partyVersion = result.partyVersion ?? partyVersion;
       }
       if (updateData.status && updateData.status !== oldData.status) {
-        await EventGuestService.updateGuestStatus(oldData.eventId, guestId, updateData.status);
+        await EventGuestService.updateGuestStatus({ ...selection, partyVersion }, updateData.status);
         // Track analytics for guest response
         try {
           await AnalyticsService.trackMetric(
@@ -335,7 +348,7 @@ export class GuestService {
               oldStatus: oldData.status,
               newStatus: updateData.status,
               guestEmail: oldData.email,
-              responseTime: Date.now() - oldData.invitedAt.toMillis(),
+              responseTime: Date.now() - (invitationDate(oldData.invitedAt) ?? invitationDate(oldData.createdAt) ?? new Date()).getTime(),
             },
             oldData.eventId,
             guestId
@@ -348,7 +361,9 @@ export class GuestService {
         }
       }
 
-      await updateDoc(guestRef, updateFields);
+      if (Object.keys(updateFields).length) {
+        await updateDoc(guestRef, { ...updateFields, updatedAt: Timestamp.now() });
+      }
 
       // Get updated guest with event data
       const updatedDoc = await getDoc(guestRef);
@@ -368,19 +383,7 @@ export class GuestService {
   }
 
   // Delete guest
-  static async deleteGuest(guestId: string): Promise<void> {
-    try {
-      const guestRef = firebaseDoc(db, COLLECTIONS.GUESTS, guestId);
-      const guestDoc = await getDoc(guestRef);
-      const guestData = guestDoc.data() as FirebaseGuest | undefined;
-
-      if (!guestData) {
-        throw new Error('Gość nie istnieje');
-      }
-
-      await EventGuestService.removeGuestById(guestData.eventId, guestId);
-    } catch (error: any) {
-      throw new Error(`Błąd podczas usuwania gościa: ${error.message}`);
-    }
+  static async deleteGuest(selection: Guest): Promise<void> {
+    await EventGuestService.removeGuestById(selection);
   }
 }

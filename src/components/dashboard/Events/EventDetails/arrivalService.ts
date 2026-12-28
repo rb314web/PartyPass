@@ -1,4 +1,7 @@
-import { EventGuestService } from '../../../../services/firebase/eventGuestService';
+import {
+  EventGuestService,
+  hiddenGuestSelection,
+} from '../../../../services/firebase/eventGuestService';
 import {
   collection,
   doc,
@@ -114,7 +117,8 @@ export async function saveArrival(
       !event.exists() ||
       event.get('status') === 'cancelled' ||
       !row.exists() ||
-      row.get('eventId') !== eventId
+      row.get('eventId') !== eventId ||
+      (await hiddenGuestSelection(row.data(), guestId))
     )
       return false;
     if (

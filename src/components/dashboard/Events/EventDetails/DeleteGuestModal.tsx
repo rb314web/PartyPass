@@ -1,13 +1,14 @@
 import { Feedback } from '../../../common/Toast/Toast';
 import React from 'react';
 import { UserX } from 'lucide-react';
-import { Contact } from '../../../../types';
+import { getPartyDisplayLabel } from '../../../../utils/partyInvitationUtils';
+import { Contact, EventGuest } from '../../../../types';
 import Modal from '../../../common/Modal/Modal';
 import './DeleteGuestModal.scss';
 
 interface DeleteGuestModalProps {
   open: boolean;
-  contact: Contact | null;
+  guest: (EventGuest & { contact: Contact }) | null;
   onClose: () => void;
   onConfirm: () => void;
   isDeleting?: boolean;
@@ -15,12 +16,14 @@ interface DeleteGuestModalProps {
 
 const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
   open,
-  contact,
+  guest,
   onClose,
   onConfirm,
   isDeleting = false,
 }) => {
-  if (!contact) return null;
+  if (!guest) return null;
+  const { contact } = guest;
+  const present = guest.checkedInCount ?? 0;
 
   return (
     <Modal
@@ -45,7 +48,7 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
             type="button"
             className="pp-btn pp-btn--danger"
             onClick={onConfirm}
-            disabled={isDeleting}
+            disabled={isDeleting || present > 0}
           >
             {isDeleting ? 'Usuwanie...' : 'Usuń gościa'}
           </button>
@@ -59,7 +62,8 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
         </div>
         <div className="delete-guest-modal__details">
           <div className="delete-guest-modal__name">
-            {contact.firstName} {contact.lastName}
+            {getPartyDisplayLabel(guest) ||
+              [contact.firstName, contact.lastName].join(' ')}
           </div>
           {contact.email && (
             <div className="delete-guest-modal__email">{contact.email}</div>
@@ -68,8 +72,17 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
       </div>
       <Feedback type="warning">
         <p className="delete-guest-modal__message">
-          Czy na pewno chcesz usunąć tego gościa z wydarzenia?
-          <strong> Ta akcja jest nieodwracalna.</strong>
+          {present > 0 ? (
+            <>
+              Na miejscu: {present}. Przed usunięciem zaproszenia cofnij
+              obecność w panelu wejścia.
+            </>
+          ) : (
+            <>
+              Usunąć całe zaproszenie z wydarzenia?{' '}
+              <strong>Ta akcja jest nieodwracalna.</strong>
+            </>
+          )}
         </p>
       </Feedback>
     </Modal>

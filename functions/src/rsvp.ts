@@ -1,5 +1,7 @@
 import { exceededRsvpLimit, RSVP_TEXT_LIMIT } from './rsvpLimits';
 import { groupDiet, invitationDiet } from './invitationDiet';
+import { hiddenCompanion, preserveCompanions } from './legacyLinks';
+import { companionDetails, invitationMembers } from './primaryMember';
 import { effectivePlan } from './effectivePlan';
 import { eventZone } from './delivery';
 import { accountUsage, planLimitsFor } from './contacts';
@@ -179,54 +181,6 @@ export function organizerEmailEnabled(email?: {
 
 type GuestData = FirebaseFirestore.DocumentData;
 
-function companionDetails(details: RSVPResponsePayload['plusOneDetails']) {
-  return {
-    firstName: trimText(details?.firstName, 100) ?? '',
-    lastName: trimText(details?.lastName, 100) ?? '',
-    dietaryRestrictions:
-      typeof details?.dietaryRestrictions === 'string'
-        ? details.dietaryRestrictions.trim()
-        : '',
-  };
-}
-
-// Old invitations can have a seat count and plusOneDetails without member IDs.
-// Use the same invitation-local IDs in the preview, the form and the transaction.
-type InvitationMember = GuestData & { id: string };
-function invitationMembers(
-  row: GuestData,
-  source: GuestData
-): InvitationMember[] {
-  const members: InvitationMember[] = row.partyMembers?.slice() ?? [];
-  if (!members.length) {
-    members.push({
-      id: 'primary',
-      role: 'primary',
-      firstName: source.firstName || '',
-      lastName: source.lastName || '',
-      dietaryRestrictions:
-        getInvitedSeatCountFromData(row) > 1
-          ? (source.dietaryRestrictions ?? '')
-          : (row.rsvpDietaryRestrictions ?? source.dietaryRestrictions ?? ''),
-    });
-  }
-  if (source !== row) {
-    members[0] = {
-      ...members[0],
-      firstName: source.firstName || '',
-      lastName: source.lastName || '',
-    };
-  }
-  if (members.length === 1 && getInvitedSeatCountFromData(row) === 2) {
-    members.push({
-      id: 'companion',
-      role: row.invitationKind === 'couple' ? 'partner' : 'companion',
-      ...companionDetails(row.plusOneDetails),
-    });
-  }
-  return members;
-}
-
 function partyChanged(): never {
   throw new functions.https.HttpsError(
     'failed-precondition',
@@ -403,7 +357,7 @@ async function handleProcessRSVPResponse(
   data: ProcessRSVPRequest
 ): Promise<{ success: boolean }> {
   const token = typeof data?.token === 'string' ? data.token.trim() : '';
-  const response = data?.response;
+  const submitted = data?.response;
 
   if (!token || token.length > 512) {
     throw new functions.https.HttpsError(
@@ -412,13 +366,23 @@ async function handleProcessRSVPResponse(
     );
   }
 
-  if (!response || !VALID_STATUSES.includes(response.status)) {
+  if (!submitted || !VALID_STATUSES.includes(submitted.status)) {
     throw new functions.https.HttpsError(
       'invalid-argument',
       'Nieprawidłowy status odpowiedzi'
     );
   }
 
+  // Older clients submit hidden diet and companion fields on decline.
+  const response: RSVPResponsePayload =
+    submitted.status === 'declined'
+      ? {
+          status: submitted.status,
+          partyVersion: submitted.partyVersion,
+          replyVersion: submitted.replyVersion,
+          notes: submitted.notes,
+        }
+      : submitted;
   const limit = exceededRsvpLimit(response);
   if (limit) {
     throw new functions.https.HttpsError(
@@ -454,7 +418,7 @@ async function handleProcessRSVPResponse(
         'Zaproszenie nie jest aktywne.'
       );
 
-    if (!eventGuestSnap.exists) {
+    if (!eventGuestSnap.exists || eventGuestSnap.get('legacyCompanionOf')) {
       throw new functions.https.HttpsError(
         'not-found',
         'Gość wydarzenia nie istnieje'
@@ -561,7 +525,10 @@ async function handleProcessRSVPResponse(
         attendingCount,
       };
 
-    if (members.length !== stored.partyMembers?.length)
+    if (
+      members.length !== stored.partyMembers?.length ||
+      members.some((member, i) => member.id !== stored.partyMembers?.[i]?.id)
+    )
       guestUpdate.partyMembers = members;
     if (response.memberDietary) {
       guestUpdate.partyMembers = members.map(member => {
@@ -621,7 +588,18 @@ async function handleProcessRSVPResponse(
       guestUpdate.rsvpDietaryRestrictions = dietaryRestrictions ?? '';
     }
     const extraSeats = afterState.invitedSeatCount - invitedSeatCount;
+    const checkReplyVersion = () => {
+      if ((response.replyVersion ?? 0) !== (stored.replyVersion ?? 0)) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Odpowiedź została zmieniona. Odśwież zaproszenie.',
+          { reason: 'reply-changed' }
+        );
+      }
+    };
     if (extraSeats) {
+      // A real expansion cannot be a no-op. A repeated expansion already has two seats.
+      checkReplyVersion();
       if (
         !event.allowPlusOne ||
         (event.maxGuests > 0 &&
@@ -670,13 +648,7 @@ async function handleProcessRSVPResponse(
     if (replyState(committed) === replyState(eventGuestData)) return null;
     if (stale) partyChanged();
     // Identical retries above are harmless, even after the version advanced.
-    if ((response.replyVersion ?? 0) !== (stored.replyVersion ?? 0)) {
-      throw new functions.https.HttpsError(
-        'failed-precondition',
-        'Odpowiedź została zmieniona. Odśwież zaproszenie.',
-        { reason: 'reply-changed' }
-      );
-    }
+    checkReplyVersion();
     const guest = describeReply(committed, source);
     const counters: Record<string, number> = {};
     for (const [key, change] of Object.entries(
@@ -684,6 +656,16 @@ async function handleProcessRSVPResponse(
     )) {
       if (change) counters[key] = Math.max(0, (event[key] || 0) + change);
     }
+    if (
+      !(await preserveCompanions(tx, [eventGuestSnap], {
+        replying: true,
+        nextPartner: extraSeats ? committed.plusOneDetails : undefined,
+      }))
+    )
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Wpis należy do zaproszenia pary.'
+      );
     // The timeline must follow the committed reply, regardless of email settings.
     if (response.status !== 'pending') {
       const guestName = guest.name;
@@ -756,7 +738,8 @@ export const readInvitation = functions.https.onCall(async input => {
         !event.exists ||
         event.get('status') === 'cancelled' ||
         !data ||
-        data.eventId !== eventId
+        data.eventId !== eventId ||
+        (await hiddenCompanion(tx, guest, event.get('guestCount')))
       )
         return null;
       const date = parseDate(event.get('date'));
@@ -814,15 +797,18 @@ export const readInvitation = functions.https.onCall(async input => {
         'plusOneDetails',
       ])
         if (data[key] !== undefined) result[key] = data[key];
-      result.partyMembers = invitationMembers(data, source).map(
-        (member: Record<string, unknown>) => ({
-          id: member.id,
-          role: member.role,
-          firstName: member.firstName || '',
-          lastName: member.lastName || '',
-          dietaryRestrictions: member.dietaryRestrictions || '',
-        })
-      );
+      if (data.invitedSeatCount === 1) {
+        result.invitationKind = 'individual';
+        result.plusOneType = 'none';
+        delete result.plusOneDetails;
+      }
+      result.partyMembers = invitationMembers(data, source).map(member => ({
+        id: member.id,
+        role: member.role,
+        firstName: member.firstName || '',
+        lastName: member.lastName || '',
+        dietaryRestrictions: member.dietaryRestrictions || '',
+      }));
       for (const key of ['firstName', 'lastName', 'email'])
         result[key] = source[key] || '';
       result.notes = data.rsvpNotes ?? '';

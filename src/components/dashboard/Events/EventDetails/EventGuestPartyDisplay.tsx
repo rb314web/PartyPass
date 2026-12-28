@@ -27,6 +27,10 @@ const EventGuestPartyDisplay: React.FC<EventGuestPartyDisplayProps> = ({
     );
   }
 
+  if (status !== 'pending' && !attendingIds.length && eventGuest.attendingCount === 1) {
+    return <p className="event-details__guest-party-note">1 z 2 osób · nie wskazano której</p>;
+  }
+
   const isMemberAttending = (memberId: string) => {
     if (attendingIds.length) return attendingIds.includes(memberId);
     return status === 'accepted' || status === 'maybe';
