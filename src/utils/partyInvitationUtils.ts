@@ -1,3 +1,4 @@
+import { tr } from '../i18n/tr';
 import {invitationSeats,legacyLinks} from '../../functions/src/legacyInvitations';
 import type {
   CreateEventGuestData,
@@ -109,7 +110,7 @@ export function getPartyDisplayLabel(guest: Partial<EventGuest>): string {
   if (members.length >= 2) {
     const first = formatMemberName(members[0]);
     const second = formatMemberName(members[1]);
-    if (first && second) return `${first} i ${second}`;
+    if (first && second) return tr('{{first}} i {{second}}', { first, second });
     return first || second || '';
   }
   return formatMemberName(members[0]) || '';
@@ -321,7 +322,7 @@ export function resolveRsvpAttendance(
       attendingMemberIds.length === 0
     ) {
       if (guest.attendingCount === 1 && !guest.attendingMemberIds?.length)
-        throw new Error('Zaznacz, kto przyjdzie.');
+        throw new Error(tr('Zaznacz, kto przyjdzie.'));
       attendingMemberIds = members.map(m => m.id);
     }
 
@@ -410,9 +411,9 @@ export function formatRsvpParticipants(guest: Partial<EventGuest>): string {
   const seats = getInvitedSeatCount(guest);
   const selected = members.filter(member => guest.attendingMemberIds?.includes(member.id));
   const attending = count === seats ? members : selected;
-  if (attending.length !== count) return `${count} z ${seats} osób · nie wskazano której`;
+  if (attending.length !== count) return tr('{{count}} z {{seats}} osób · nie wskazano której', { count, seats });
   return attending.map(member => formatMemberName(member) ||
-    (member.role === 'primary' ? 'Główny gość' : 'Osoba towarzysząca')
+    (member.role === 'primary' ? tr('Główny gość') : tr('Osoba towarzysząca'))
   ).join(', ');
 }
 

@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 // services/firebase/guestService.ts
 import type { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import {
@@ -111,8 +112,8 @@ export class GuestService {
       );
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : 'Nieznany błąd';
-      throw new Error(`Błąd podczas pobierania gościa: ${message}`);
+        error instanceof Error ? error.message : tr('Nieznany błąd');
+      throw new Error(tr('Błąd podczas pobierania gościa: {{message}}', { message }));
     }
   }
 
@@ -190,7 +191,7 @@ export class GuestService {
         hasMore,
       };
     } catch (error: any) {
-      throw new Error(`Błąd podczas pobierania gości: ${error.message}`);
+      throw new Error(tr('Błąd podczas pobierania gości: {{message}}', { message: error.message }));
     }
   }
 
@@ -288,7 +289,7 @@ export class GuestService {
         eventData
       );
     } catch (error: any) {
-      throw new Error(`Błąd podczas dodawania gościa: ${error.message}`);
+      throw new Error(tr('Błąd podczas dodawania gościa: {{message}}', { message: error.message }));
     }
   }
 
@@ -304,13 +305,13 @@ export class GuestService {
       const oldData = guestDoc.data() as FirebaseGuest | undefined;
 
       if (!oldData) {
-        throw new Error('Gość nie istnieje');
+        throw new Error(tr('Gość nie istnieje'));
       }
 
       if (oldData.eventId !== selection.eventId ||
           (oldData.partyVersion ?? 0) !== (selection.partyVersion ?? 0) ||
           (oldData.replyVersion ?? 0) !== (selection.replyVersion ?? 0)) {
-        throw new Error('Zaproszenie zmieniło się. Odśwież listę i sprawdź dane.');
+        throw new Error(tr('Zaproszenie zmieniło się. Odśwież listę i sprawdź dane.'));
       }
       let partyVersion = selection.partyVersion ?? 0;
       const updateFields: Partial<FirebaseGuest> = {};
@@ -378,7 +379,7 @@ export class GuestService {
         eventData
       );
     } catch (error: any) {
-      throw new Error(`Błąd podczas aktualizacji gościa: ${error.message}`);
+      throw new Error(tr('Błąd podczas aktualizacji gościa: {{message}}', { message: error.message }));
     }
   }
 

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/EventsChart/EventsChart.tsx
 import React, { useState, useEffect } from 'react';
 import {
@@ -45,7 +46,7 @@ const EventsChart: React.FC<EventsChartProps> = ({
       <div className="events-chart">
         <div className="events-chart__loading">
           <div className="events-chart__spinner"></div>
-          <p>Ładowanie danych wykresu...</p>
+          <p>{tr('Ładowanie danych wykresu...')}</p>
         </div>
       </div>
     );
@@ -54,8 +55,8 @@ const EventsChart: React.FC<EventsChartProps> = ({
   if (failed) {
     return (
       <div role="alert">
-        Nie udało się pobrać danych wykresu.{' '}
-        <button type="button" onClick={() => setAttempt(value => value + 1)}>Spróbuj ponownie</button>
+        {tr('Nie udało się pobrać danych wykresu.')}{' '}
+        <button type="button" onClick={() => setAttempt(value => value + 1)}>{tr('Spróbuj ponownie')}</button>
       </div>
     );
   }
@@ -64,7 +65,7 @@ const EventsChart: React.FC<EventsChartProps> = ({
     return (
       <div className="events-chart">
         <div className="events-chart__empty">
-          <p>Brak danych do wyświetlenia wykresu</p>
+          <p>{tr('Brak danych do wyświetlenia wykresu')}</p>
         </div>
       </div>
     );
@@ -78,11 +79,11 @@ const EventsChart: React.FC<EventsChartProps> = ({
       <div className="events-chart__legend">
         <div className="events-chart__legend-item">
           <div className="events-chart__legend-color events-chart__legend-color--events"></div>
-          <span>Wydarzenia</span>
+          <span>{tr('Wydarzenia')}</span>
         </div>
         <div className="events-chart__legend-item">
           <div className="events-chart__legend-color events-chart__legend-color--guests"></div>
-          <span>Goście</span>
+          <span>{tr('Goście')}</span>
         </div>
       </div>
 
@@ -102,12 +103,12 @@ const EventsChart: React.FC<EventsChartProps> = ({
                 <div
                   className="events-chart__bar events-chart__bar--events"
                   style={{ height: `${(data.events / maxEvents) * 100}%` }}
-                  title={`${data.events} wydarzeń`}
+                  title={tr('{{events}} wydarzeń', { events: data.events })}
                 />
                 <div
                   className="events-chart__bar events-chart__bar--guests"
                   style={{ height: `${(data.guests / maxGuests) * 100}%` }}
-                  title={`${data.guests} gości`}
+                  title={tr('{{guests}} gości', { guests: data.guests })}
                 />
               </div>
               <span className="events-chart__month">{data.month}</span>

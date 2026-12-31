@@ -1,3 +1,4 @@
+import { tr } from '../i18n/tr';
 // services/emailService.ts
 import type { Event } from '../types';
 type EmailJsClient = typeof import('@emailjs/browser').default;
@@ -126,7 +127,7 @@ export class EmailService {
       const errorMessage =
         err.text ||
         err.message ||
-        'Nie udało się wysłać wiadomości. Spróbuj ponownie później.';
+        tr('Nie udało się wysłać wiadomości. Spróbuj ponownie później.');
       throw new Error(errorMessage);
     }
   }

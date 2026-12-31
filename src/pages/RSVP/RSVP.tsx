@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 // pages/RSVP/RSVP.tsx
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -21,12 +22,13 @@ import {
 } from 'lucide-react';
 import RSVPStatusOptions from '../../components/rsvp/RSVPStatusOptions';
 import { useRsvpStatusOptions } from '../../components/rsvp/useRsvpStatusOptions';
+import { useRsvpDeadline } from '../../hooks/useRsvpDeadline';
 import AppLoader from '../../components/common/AppLoader/AppLoader';
 import LanguageSwitcher from '../../components/common/LanguageSwitcher/LanguageSwitcher';
 import LazyEventLocationMap from '../../components/dashboard/Events/EventDetails/EventLocationMap/LazyEventLocationMap';
 import EventWeatherPanel from '../../components/common/EventWeatherPanel/EventWeatherPanel';
 import { exceededRsvpLimit, RSVP_NAME_LIMIT } from '../../../functions/src/rsvpLimits';
-import { ReplyChangedError, InvitationChangedError, NewRSVPService, type InvitationEvent } from '../../services/firebase/newRSVPService';
+import { ReplyChangedError, InvitationChangedError, NewRSVPService, type ClosedInvitation, type InvitationEvent } from '../../services/firebase/newRSVPService';
 import { RSVPResponse, Guest, GuestStatus, PartyMember, GuestInvitationKind } from '../../types';
 import RSVPEventCountdown from './RSVPEventCountdown';
 import RSVPCalendarActions from './RSVPCalendarActions';
@@ -42,8 +44,6 @@ import {
   formatRsvpLocationDisplay,
   formatRsvpDeadlineLabel,
   getRsvpResponseDeadline,
-  resolveRsvpDeadlineFromDates,
-  isRsvpDeadlinePassed,
 } from '../../utils/rsvpEventHelpers';
 import { formatAppDate } from '../../utils/locale';
 import '../../components/common/LanguageSwitcher/LanguageSwitcher.scss';
@@ -101,6 +101,7 @@ const InvitationPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [guest, setGuest] = useState<Guest | null>(null);
   const [event, setEvent] = useState<InvitationEvent | null>(null);
+  const { closed: deadlinePassed, checkDeadline } = useRsvpDeadline(event);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<'missingToken' | 'tokenNotFound' | 'loadFailed' | null>(null);
   const [partyChanged, setPartyChanged] = useState(false);
@@ -108,6 +109,8 @@ const InvitationPage: React.FC = () => {
   const [alreadyResponded, setAlreadyResponded] = useState(false);
   const [eventPassed, setEventPassed] = useState(false);
   const [deadlineExpired, setDeadlineExpired] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  const [closed, setClosed] = useState<ClosedInvitation | null>(null);
   // Ostatnia zapisana odpowiedź gościa (do odznacznika) — niezależna od bieżącego wyboru w formularzu
   const [savedStatus, setSavedStatus] = useState<GuestStatus>('pending');
 
@@ -159,6 +162,8 @@ const InvitationPage: React.FC = () => {
       setLoadError(null);
       setError(null);
       setDeadlineExpired(false);
+      setCancelled(false);
+      setClosed(null);
 
       if (!token) {
         setLoadError('missingToken');
@@ -176,7 +181,9 @@ const InvitationPage: React.FC = () => {
         setEvent(null);
         setGuest(null);
         setEventPassed(Boolean(rsvpData.eventPassed));
-        setSavedStatus('pending');
+        setCancelled(Boolean(rsvpData.cancelled));
+        setClosed(rsvpData.closed ?? null);
+        setSavedStatus(rsvpData.closed?.status ?? 'pending');
         setDeadlineExpired(true);
         return;
       }
@@ -233,14 +240,6 @@ const InvitationPage: React.FC = () => {
       } else {
         setAttendingMemberIds(members.map(m => m.id));
       }
-
-      const deadline = resolveRsvpDeadlineFromDates(
-        eventData.rsvpDeadline,
-        eventData.date
-      );
-      if (isRsvpDeadlinePassed(deadline)) {
-        setDeadlineExpired(true);
-      }
     } catch {
       setLoadError('loadFailed');
     } finally {
@@ -255,7 +254,7 @@ const InvitationPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!token || !guest || partyChanged || submitting || selectedStatus === 'pending') return;
+    if (!token || !guest || partyChanged || submitting || selectedStatus === 'pending' || checkDeadline()) return;
 
     if (
       isMultiSeat &&
@@ -327,7 +326,7 @@ const InvitationPage: React.FC = () => {
 
   const formatFullDate = (date: Date) =>
     formatAppDate(date, {
-      timeZone: event?.timeZone || 'Europe/Warsaw',
+      timeZone: (event ?? closed)?.timeZone || 'Europe/Warsaw',
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -336,12 +335,12 @@ const InvitationPage: React.FC = () => {
 
   const formatTime = (date: Date) =>
     formatAppDate(date, {
-      timeZone: event?.timeZone || 'Europe/Warsaw',
+      timeZone: (event ?? closed)?.timeZone || 'Europe/Warsaw',
       hour: '2-digit',
       minute: '2-digit',
     });
 
-  const renderStateEventBlock = (eventData: InvitationEvent) => {
+  const renderStateEventBlock = (eventData: Pick<InvitationEvent, 'title' | 'date' | 'location'>) => {
     const location = eventData.location
       ? formatRsvpLocationDisplay(eventData.location, { maxLength: 48 })
       : null;
@@ -425,7 +424,7 @@ const InvitationPage: React.FC = () => {
       selectedStatus === 'declined'
         ? selectedStatus
         : 'accepted';
-    const guestDisplayName = guest
+    const guestDisplayName = guest && !deadlinePassed
       ? getPartyDisplayLabel({
           ...guest,
           partyMembers,
@@ -446,7 +445,6 @@ const InvitationPage: React.FC = () => {
     const { date: responseDeadline } = event
       ? getRsvpResponseDeadline(event)
       : { date: new Date() };
-    const deadlinePassed = isRsvpDeadlinePassed(responseDeadline);
     const deadlineLabel = formatRsvpDeadlineLabel(responseDeadline, event?.timeZone);
 
     return (
@@ -466,7 +464,7 @@ const InvitationPage: React.FC = () => {
             submittedCopy.message
           )}
 
-          {submittedCopy.showEventDetails && event && renderStateEventBlock(event)}
+          {submittedCopy.showEventDetails && event && !deadlinePassed && renderStateEventBlock(event)}
 
           {event && !deadlinePassed && (
             <p className="rsvp-state-card__hint rsvp-state-card__hint--deadline">
@@ -510,35 +508,58 @@ const InvitationPage: React.FC = () => {
     );
   }
 
-  if (deadlineExpired) {
-    const savedLabel =
-      savedStatus !== 'pending' ? statusBadge[savedStatus]?.label : null;
-    // Rozróżnienie: wydarzenie już się odbyło vs. minął tylko termin RSVP (wydarzenie wciąż przed nami)
-    const eventHasPassed = event ? event.date.getTime() < Date.now() : eventPassed;
+  if (deadlineExpired || (deadlinePassed && !submitting)) {
+    const eventHasPassed = event ? event.date.getTime() <= Date.now() : eventPassed;
+    const reason = cancelled
+      ? 'cancelled'
+      : eventHasPassed
+        ? 'eventPassed'
+        : 'rsvpDeadlinePassed';
+    const details = eventHasPassed ? null : (event ?? closed);
     return (
       <div className="rsvp rsvp--state">
         <div className="rsvp-state-card">
           {renderStateCardHead(
-            eventHasPassed ? <Calendar size={32} /> : <Clock size={32} />,
-            'info',
-            eventHasPassed
-              ? t('rsvp.deadlineExpired.eventPassed.title')
-              : t('rsvp.deadlineExpired.rsvpDeadlinePassed.title'),
-            `${eventHasPassed
-              ? t('rsvp.deadlineExpired.eventPassed.body')
-              : t('rsvp.deadlineExpired.rsvpDeadlinePassed.body')}${
-              savedLabel
-                ? t('rsvp.deadlineExpired.lastResponseSuffix', { status: savedLabel })
-                : ''
-            }`
+            cancelled ? (
+              <XCircle size={32} />
+            ) : eventHasPassed ? (
+              <Calendar size={32} />
+            ) : (
+              <Clock size={32} />
+            ),
+            cancelled ? 'declined' : 'info',
+            t(`rsvp.deadlineExpired.${reason}.title`),
+            t(`rsvp.deadlineExpired.${reason}.body`)
           )}
 
-          {event && renderStateEventBlock(event)}
+          {details && renderStateEventBlock(details)}
+
+          {!cancelled && savedStatus !== 'pending' && (
+            <p className="rsvp-state-card__hint">
+              {t('rsvp.deadlineExpired.lastResponse', {
+                status: statusBadge[savedStatus].label,
+              })}
+            </p>
+          )}
 
           <p className="rsvp-state-card__hint">
-            {eventHasPassed
-              ? t('rsvp.deadlineExpired.eventPassed.hint')
-              : t('rsvp.deadlineExpired.rsvpDeadlinePassed.hint')}
+            {t(`rsvp.deadlineExpired.${reason}.hint`)}
+            {[details?.organizerEmail, details?.organizerPhone]
+              .filter((contact): contact is string => Boolean(contact))
+              .map(contact => (
+                <React.Fragment key={contact}>
+                  {' '}
+                  <a
+                    href={
+                      contact.includes('@')
+                        ? `mailto:${contact}`
+                        : `tel:${contact.replace(/[^+\d]/g, '')}`
+                    }
+                  >
+                    {contact}
+                  </a>
+                </React.Fragment>
+              ))}
           </p>
 
           <div className="rsvp-state-card__actions">
@@ -592,7 +613,6 @@ const InvitationPage: React.FC = () => {
 
   // Termin na zmianę odpowiedzi
   const { date: responseDeadline } = getRsvpResponseDeadline(event);
-  const deadlinePassed = isRsvpDeadlinePassed(responseDeadline);
   const deadlineLabel = formatRsvpDeadlineLabel(responseDeadline, event?.timeZone);
   const savedBadge =
     savedStatus !== 'pending' ? statusBadge[savedStatus] : null;
@@ -639,7 +659,7 @@ const InvitationPage: React.FC = () => {
     <div className="rsvp">
       <main className="rsvp__shell" id="main-content">
         <header className="invite-bar">
-          <div><img src="/favicon.svg" height="32" width="32" alt="" />Party<span>Pass</span></div>
+          <div><img src="/favicon.svg" height="32" width="32" alt="" />{tr('Party')}<span>{tr('Pass')}</span></div>
           <LanguageSwitcher compact />
         </header>
         <section
@@ -695,7 +715,7 @@ const InvitationPage: React.FC = () => {
                 </div>
               </div>
             )}
-            {!heroLocation && event.description && <p className="invite-pass__description">{event.description}</p>}
+            {event.description && <p className="invite-pass__description">{event.description}</p>}
           </section>
         )}
         <aside className="rsvp__aside">

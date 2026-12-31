@@ -2,7 +2,7 @@
    których Testing Library nie odpytuje (to nie jest DOM komponentu). */
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n';
 import { changeAppLanguage } from '../i18n';
@@ -36,10 +36,11 @@ describe('useLandingSeo', () => {
   });
 
   it('updates meta tags when language switches to English', async () => {
-    const { rerender } = renderHook(() => useLandingSeo(), { wrapper });
+    renderHook(() => useLandingSeo(), { wrapper });
 
-    await changeAppLanguage('en');
-    rerender();
+    await act(async () => {
+      await changeAppLanguage('en');
+    });
 
     expect(document.title).toBe('PartyPass — event management and RSVP');
     expect(document.documentElement.lang).toBe('en');
@@ -56,17 +57,19 @@ describe('useLandingSeo', () => {
 
   it('keeps the URL in sync with the language and preserves the hash', async () => {
     window.history.replaceState({ key: 'r1' }, '', '/#pricing');
-    const { rerender } = renderHook(() => useLandingSeo(), { wrapper });
+    renderHook(() => useLandingSeo(), { wrapper });
     expect(window.location.search).toBe('');
 
-    await changeAppLanguage('en');
-    rerender();
+    await act(async () => {
+      await changeAppLanguage('en');
+    });
     expect(window.location.search).toBe('?lang=en');
     expect(window.location.hash).toBe('#pricing');
     expect(window.history.state).toEqual({ key: 'r1' });
 
-    await changeAppLanguage('pl');
-    rerender();
+    await act(async () => {
+      await changeAppLanguage('pl');
+    });
     expect(window.location.search).toBe('');
 
     window.history.replaceState(null, '', '/');

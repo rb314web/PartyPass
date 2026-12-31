@@ -21,7 +21,7 @@ function renderGuard(
   options: { requireAuth?: boolean; user?: object | null; loading?: boolean } = {}
 ) {
   const { requireAuth = true, user = null, loading = false } = options;
-  mockUseAuth.mockReturnValue({ user, loading });
+  mockUseAuth.mockReturnValue({ user, initializing: loading, loading });
 
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
@@ -81,6 +81,16 @@ describe('AuthGuard', () => {
 
   it('renders login for guests when requireAuth is false', () => {
     renderGuard('/login', { requireAuth: false, user: null, loading: false });
+    expect(screen.getByText('Login page')).toBeInTheDocument();
+  });
+
+  it('keeps a form mounted during an account operation', () => {
+    mockUseAuth.mockReturnValue({ user: null, initializing: false, loading: true });
+    render(
+      <MemoryRouter>
+        <AuthGuard requireAuth={false}><LoginPage /></AuthGuard>
+      </MemoryRouter>
+    );
     expect(screen.getByText('Login page')).toBeInTheDocument();
   });
 });

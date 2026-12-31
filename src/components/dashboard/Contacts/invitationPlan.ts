@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import type { Contact, Event } from '../../../types';
 
 export function availableSeats(event: Event) {
@@ -18,13 +19,13 @@ export function planInvitations(
   const needed = guests.length * (kind === 'individual' ? 1 : 2);
   const free = event ? Math.min(planRemaining, availableSeats(event)) : 0;
   const problem = !event
-    ? 'Wybierz wydarzenie'
+    ? tr('Wybierz wydarzenie')
     : !needed
-      ? 'Wszystkie wybrane osoby są już na liście gości.'
+      ? tr('Wszystkie wybrane osoby są już na liście gości.')
       : kind === 'individual_with_companion' && !event.allowPlusOne
-        ? 'Wydarzenie nie przewiduje osoby towarzyszącej.'
+        ? tr('Wydarzenie nie przewiduje osoby towarzyszącej.')
         : needed > free
-          ? 'Brak miejsc w wydarzeniu lub w planie.'
+          ? tr('Brak miejsc w wydarzeniu lub w planie.')
           : '';
   return {
     guests,

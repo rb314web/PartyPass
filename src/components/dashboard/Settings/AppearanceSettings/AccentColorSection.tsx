@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React, { useState, useCallback } from 'react';
 import { Check, Pipette } from 'lucide-react';
 import Modal from '../../../common/Modal/Modal';
@@ -94,7 +95,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
   return (
     <>
       <fieldset className="appearance-settings__colors">
-        <legend>Kolor akcentu</legend>
+        <legend>{tr('Kolor akcentu')}</legend>
         <div className="appearance-settings__swatches">
           {accentColors.map(color => (
             <label
@@ -119,8 +120,8 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
           <button
             type="button"
             className="appearance-settings__swatch"
-            aria-label="Własny kolor"
-            title="Własny kolor"
+            aria-label={tr('Własny kolor')}
+            title={tr('Własny kolor')}
             aria-pressed={settings.accentColor === 'custom'}
             style={
               settings.accentColor === 'custom'
@@ -137,7 +138,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
       <Modal
         open={showColorPicker}
         onClose={handleColorCancel}
-        title="Wybierz kolor"
+        title={tr('Wybierz kolor')}
         icon={<Pipette size={20} />}
         size="sm"
         footer={
@@ -147,7 +148,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
               className="pp-btn pp-btn--outline"
               onClick={handleColorCancel}
             >
-              Anuluj
+              {tr('Anuluj')}
             </button>
             <button
               type="button"
@@ -155,14 +156,14 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
               disabled={!validColor}
               onClick={handleColorConfirm}
             >
-              Zastosuj
+              {tr('Zastosuj')}
             </button>
           </>
         }
       >
         <div className="appearance-settings__color-picker-section">
           <label className="pp-label" htmlFor="customColor">
-            Wybierz kolor
+            {tr('Wybierz kolor')}
           </label>
           <div className="appearance-settings__color-input-wrapper">
             <input
@@ -179,7 +180,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
         </div>
 
         <div className="appearance-settings__color-palette-section">
-          <span className="pp-label">Popularne kolory</span>
+          <span className="pp-label">{tr('Popularne kolory')}</span>
           <div className="appearance-settings__color-palette">
             {colorPalette.map((color, index) => (
               <button
@@ -198,7 +199,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
 
         <div className="pp-field appearance-settings__color-input-group">
           <label className="pp-label" htmlFor="hex-input">
-            HEX
+            {tr('HEX')}
           </label>
           <input
             id="hex-input"
@@ -211,7 +212,7 @@ const AccentColorSection: React.FC<AccentColorSectionProps> = ({
           />
           {!validColor && (
             <span className="pp-field-error">
-              Wpisz kolor w formacie #123ABC.
+              {tr('Wpisz kolor w formacie #123ABC.')}
             </span>
           )}
         </div>

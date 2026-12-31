@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import { Copy, Download, Eye, Users } from 'lucide-react';
 import { GuestInvitation } from '../../../../types';
@@ -50,7 +51,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
     <div className="inv-modal__panel-head">
       <h3>
         <Users size={18} aria-hidden />
-        Goście
+        {tr('Goście')}
         <span className="inv-modal__muted">
           {selectedIds.length}/{totalCount}
         </span>
@@ -61,11 +62,11 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
         disabled={sending || !hasSelectable}
         onClick={onToggleAllVisible}
       >
-        {allVisibleSelected ? 'Odznacz widocznych' : 'Zaznacz widocznych'}
+        {allVisibleSelected ? tr('Odznacz widocznych') : tr('Zaznacz widocznych')}
       </button>
     </div>
 
-    <div className="inv-modal__chips" role="tablist" aria-label="Filtr gości">
+    <div className="inv-modal__chips" role="tablist" aria-label={tr('Filtr gości')}>
       {FILTER_OPTIONS.map(option => (
         <button
           key={option.id}
@@ -83,7 +84,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
 
     <div className="inv-modal__list" role="list">
       {visible.length === 0 ? (
-        <p className="inv-modal__empty">Brak gości dla wybranego filtra.</p>
+        <p className="inv-modal__empty">{tr('Brak gości dla wybranego filtra.')}</p>
       ) : (
         visible.map(guest => {
           const invalidPhone = sms && !normalizePhone(guest.phone);
@@ -101,7 +102,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                 disabled={sending || state === 'pending' || invalidPhone}
                 checked={checked}
                 onChange={() => onToggleGuest(guest.eventGuestId)}
-                aria-label={`Zaznacz ${guest.firstName} ${guest.lastName}`}
+                aria-label={tr('Zaznacz {{firstName}} {{lastName}}', { firstName: guest.firstName, lastName: guest.lastName })}
               />
 
               <div className="inv-modal__row-main">
@@ -117,29 +118,29 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                 </div>
                 <p className="inv-modal__contact">
                   {guest.email?.trim() || (
-                    <span className="inv-modal__warn">Brak e-mail</span>
+                    <span className="inv-modal__warn">{tr('Brak e-mail')}</span>
                   )}
                   {guest.phone?.trim() ? ` · ${guest.phone}` : ''}
                 </p>
                 {invalidPhone && (
                   <p className="inv-modal__warn">
                     {guest.phoneConflict
-                      ? 'Rozbieżne numery. Potwierdź telefon na liście gości wydarzenia.'
-                      : guest.phone?.trim() ? 'Popraw numer telefonu w kontaktach.' : 'Brak numeru telefonu.'}
+                      ? tr('Rozbieżne numery. Potwierdź telefon na liście gości wydarzenia.')
+                      : guest.phone?.trim() ? tr('Popraw numer telefonu w kontaktach.') : tr('Brak numeru telefonu.')}
                   </p>
                 )}
                 {guest.latestAttempt && (
                   <p className="inv-modal__sent">
                     {guest.latestAttempt.channel === 'sms' ? 'SMS' : 'E-mail'} · {' '}
-                    {guest.latestAttempt.status === 'processing' ? 'oczekuje na potwierdzenie' : guest.latestAttempt.status === 'sent' ? 'przyjęto' : guest.latestAttempt.status === 'failed' ? 'błąd' : 'pominięto'}
+                    {guest.latestAttempt.status === 'processing' ? tr('oczekuje na potwierdzenie') : guest.latestAttempt.status === 'sent' ? tr('przyjęto') : guest.latestAttempt.status === 'failed' ? tr('błąd') : tr('pominięto')}
                     {' · '}{formatLastSent(guest.latestAttempt.sentAt)}
                   </p>
                 )}
-                {state === 'pending' && <p>Wysyłka trwa lub wynik jest nieznany.</p>}
-                {state === 'sent' && !guest.lastInvitationSentAt && <p>Wysłano e-mail.</p>}
+                {state === 'pending' && <p>{tr('Wysyłka trwa lub wynik jest nieznany.')}</p>}
+                {state === 'sent' && !guest.lastInvitationSentAt && <p>{tr('Wysłano e-mail.')}</p>}
                 {guest.lastInvitationSentAt && guest.latestAttempt?.status !== 'sent' && (
                   <p className="inv-modal__sent">
-                    Ostatnia wysyłka: {formatLastSent(guest.lastInvitationSentAt)}
+                    {tr('Ostatnia wysyłka: {{formatLastSent}}', { formatLastSent: formatLastSent(guest.lastInvitationSentAt) })}
                   </p>
                 )}
               </div>
@@ -148,7 +149,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                 <button
                   type="button"
                   className="inv-modal__icon-btn"
-                  title="Podgląd QR"
+                  title={tr('Podgląd QR')}
                   onClick={() => onPreview(guest.rsvpToken)}
                 >
                   <Eye size={15} />
@@ -156,7 +157,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                 <button
                   type="button"
                   className="inv-modal__icon-btn"
-                  title="Kopiuj link RSVP"
+                  title={tr('Kopiuj link RSVP')}
                   onClick={() => onCopy(guest.rsvpUrl)}
                 >
                   <Copy size={15} />
@@ -164,7 +165,7 @@ const GuestListPanel: React.FC<GuestListPanelProps> = ({
                 <button
                   type="button"
                   className="inv-modal__icon-btn"
-                  title="Pobierz QR"
+                  title={tr('Pobierz QR')}
                   onClick={() => onDownloadQr(guest)}
                 >
                   <Download size={15} />

@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import { Feedback } from '../../../common/Toast/Toast';
 import { validateContact } from '../contactValidation';
 // components/dashboard/Contacts/EditContactModal/EditContactModal.tsx
@@ -95,7 +96,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
     e.preventDefault();
 
     if (!contact) {
-      setError('Brak danych kontaktu');
+      setError(tr('Brak danych kontaktu'));
       return;
     }
 
@@ -106,7 +107,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
       return;
     }
     if (newTag.trim()) {
-      setError('Dodaj wpisany tag lub wyczyść pole tagu.');
+      setError(tr('Dodaj wpisany tag lub wyczyść pole tagu.'));
       return;
     }
     setLoading(true);
@@ -121,7 +122,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
       );
 
       if (emailExists) {
-        setError('Kontakt z tym adresem email już istnieje');
+        setError(tr('Kontakt z tym adresem email już istnieje'));
         setLoading(false);
         return;
       }
@@ -146,7 +147,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
       onClose();
     } catch (error: any) {
       console.error('Error updating contact:', error);
-      setError(error.message || 'Wystąpił błąd podczas aktualizacji kontaktu');
+      setError(error.message || tr('Wystąpił błąd podczas aktualizacji kontaktu'));
     } finally {
       setLoading(false);
     }
@@ -164,7 +165,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
       );
     });
   const handleClose = () => {
-    if (!loading && (!dirty || window.confirm('Odrzucić niezapisane zmiany?')))
+    if (!loading && (!dirty || window.confirm(tr('Odrzucić niezapisane zmiany?'))))
       onClose();
   };
 
@@ -196,7 +197,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Edytuj kontakt"
+      title={tr('Edytuj kontakt')}
       icon={<User size={24} />}
       size="lg"
       closeDisabled={loading}
@@ -208,7 +209,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
             onClick={handleClose}
             disabled={loading}
           >
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button
             type="submit"
@@ -216,7 +217,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
             className="pp-btn pp-btn--primary"
             disabled={loading || !dirty || (emailChanged && !identity)}
           >
-            {loading ? 'Zapisywanie...' : 'Zapisz zmiany'}
+            {loading ? tr('Zapisywanie...') : tr('Zapisz zmiany')}
           </button>
         </>
       }
@@ -252,7 +253,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                   className="pp-label"
                   htmlFor="edit-contact-modal-firstName"
                 >
-                  Imię <span className="contact-form__required">*</span>
+                  {tr('Imię')} <span className="contact-form__required">*</span>
                 </label>
                 <input
                   id="edit-contact-modal-firstName"
@@ -262,7 +263,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                   onChange={handleInputChange('firstName')}
                   required
                   disabled={loading}
-                  placeholder="Wprowadź imię"
+                  placeholder={tr('Wprowadź imię')}
                 />
               </div>
               <div className="pp-field">
@@ -270,7 +271,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                   className="pp-label"
                   htmlFor="edit-contact-modal-lastName"
                 >
-                  Nazwisko <span className="contact-form__required">*</span>
+                  {tr('Nazwisko')} <span className="contact-form__required">*</span>
                 </label>
                 <input
                   id="edit-contact-modal-lastName"
@@ -280,14 +281,14 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                   onChange={handleInputChange('lastName')}
                   required
                   disabled={loading}
-                  placeholder="Wprowadź nazwisko"
+                  placeholder={tr('Wprowadź nazwisko')}
                 />
               </div>
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="edit-contact-modal-email">
-                E-mail <span className="contact-form__required">*</span>
+                {tr('E-mail')} <span className="contact-form__required">*</span>
               </label>
               <input
                 id="edit-contact-modal-email"
@@ -297,17 +298,16 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                 onChange={handleInputChange('email')}
                 required
                 disabled={loading}
-                placeholder="np. anna@example.com"
+                placeholder={tr('np. anna@example.com')}
               />
               {emailChanged && (
                 <p role="status">
-                  Zmiana adresu unieważni dotychczasowe linki RSVP. Wyślij nowe
-                  zaproszenia.
+                  {tr('Zmiana adresu unieważni dotychczasowe linki RSVP. Wyślij nowe zaproszenia.')}
                 </p>
               )}
               {emailChanged && (
                 <fieldset className="pp-field">
-                  <legend>Czy to nadal ta sama osoba?</legend>
+                  <legend>{tr('Czy to nadal ta sama osoba?')}</legend>
                   <label>
                     <input
                       type="radio"
@@ -316,7 +316,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                       checked={identity === 'same'}
                       onChange={() => chooseIdentity('same')}
                     />
-                    Tak, poprawiam dane i zachowuję odpowiedzi.
+                    {tr('Tak, poprawiam dane i zachowuję odpowiedzi.')}
                   </label>
                   <label>
                     <input
@@ -326,17 +326,12 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                       checked={identity === 'new'}
                       onChange={() => chooseIdentity('new')}
                     />
-                    Nie, zmieniam adresata. Aktywne zaproszenia wrócą do statusu
-                    „Oczekuje”. Historia udziału pozostanie przy poprzedniej
-                    osobie.
+                    {tr('Nie, zmieniam adresata. Aktywne zaproszenia wrócą do statusu „Oczekuje”. Historia udziału pozostanie przy poprzedniej osobie.')}
                   </label>
                   {identity === 'new' && (
                     <>
                       <p>
-                        Wpisz sprawdzony telefon i dane nowej osoby. Domyślnie
-                        każde aktywne zaproszenie otrzyma jedno miejsce.
-                        O zachowaniu drugiej osoby decyduje aktualny typ
-                        zaproszenia.
+                        {tr('Wpisz sprawdzony telefon i dane nowej osoby. Domyślnie każde aktywne zaproszenie otrzyma jedno miejsce. O zachowaniu drugiej osoby decyduje aktualny typ zaproszenia.')}
                       </p>
                       <label>
                         <input
@@ -344,10 +339,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                           checked={keepPartner}
                           onChange={e => setKeepPartner(e.target.checked)}
                         />
-                        Zachowaj drugą osobę bez jej diety we wszystkich parach,
-                        także gdy organizator zmienił zaproszenie z osobą
-                        towarzyszącą na parę. Pozostałe osoby towarzyszące
-                        zostaną usunięte.
+                        {tr('Zachowaj drugą osobę bez jej diety we wszystkich parach, także gdy organizator zmienił zaproszenie z osobą towarzyszącą na parę. Pozostałe osoby towarzyszące zostaną usunięte.')}
                       </label>
                     </>
                   )}
@@ -357,7 +349,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="edit-contact-modal-phone">
-                Telefon
+                {tr('Telefon')}
               </label>
               <input
                 id="edit-contact-modal-phone"
@@ -366,7 +358,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                 value={formData.phone}
                 onChange={handleInputChange('phone')}
                 disabled={loading}
-                placeholder="np. +48 500 123 456"
+                placeholder={tr('np. +48 500 123 456')}
               />
             </div>
 
@@ -375,7 +367,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                 className="pp-label"
                 htmlFor="edit-contact-modal-dietaryRestrictions"
               >
-                Preferencje dietetyczne
+                {tr('Preferencje dietetyczne')}
               </label>
               <textarea
                 id="edit-contact-modal-dietaryRestrictions"
@@ -383,14 +375,14 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                 value={formData.dietaryRestrictions}
                 onChange={handleInputChange('dietaryRestrictions')}
                 disabled={loading}
-                placeholder="Np. dieta wegetariańska"
+                placeholder={tr('Np. dieta wegetariańska')}
                 rows={2}
               />
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="edit-contact-modal-notes">
-                Notatki
+                {tr('Notatki')}
               </label>
               <textarea
                 id="edit-contact-modal-notes"
@@ -398,14 +390,14 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                 value={formData.notes}
                 onChange={handleInputChange('notes')}
                 disabled={loading}
-                placeholder="Dodaj notatki..."
+                placeholder={tr('Dodaj notatki...')}
                 rows={2}
               />
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="edit-contact-modal-tag">
-                Tagi
+                {tr('Tagi')}
               </label>
 
               <div className="contact-form__tag-container">
@@ -423,7 +415,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                       }
                     }}
                     disabled={loading}
-                    placeholder="Dodaj tag"
+                    placeholder={tr('Dodaj tag')}
                   />
                   <button
                     type="button"
@@ -431,7 +423,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                     onClick={handleAddTag}
                     disabled={loading || !newTag.trim()}
                   >
-                    <Tag size={16} /> Dodaj
+                    <Tag size={16} /> {tr('Dodaj')}
                   </button>
                 </div>
 
@@ -443,7 +435,7 @@ const EditContactModal: React.FC<EditContactModalProps> = ({
                         <span>{tag}</span>
                         <button
                           type="button"
-                          aria-label={`Usuń tag ${tag}`}
+                          aria-label={tr('Usuń tag {{tag}}', { tag })}
                           onClick={() => handleRemoveTag(tag)}
                           className="contact-form__tag-remove"
                           disabled={loading}

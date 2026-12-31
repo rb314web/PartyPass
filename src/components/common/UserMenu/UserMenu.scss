@@ -1,144 +1,71 @@
-@use '../../../styles/globals/index' as *;
-
 .user-menu {
+  --menu-bg: #fff;
+  --menu-hover: #f1f5f9;
+  --menu-trigger: rgba(255, 255, 255, 0.8);
+  --menu-ink: var(--l-ink, var(--text-primary, #0f172a));
+  --menu-muted: var(--l-muted, var(--text-secondary, #64748b));
+  --menu-line: var(--l-line, rgba(15, 23, 42, 0.1));
+  --menu-accent: var(--l-accent, #1d4ed8);
+  --menu-danger: #dc2626;
+  --menu-danger-soft: #fef2f2;
+  --menu-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 44px -12px rgba(15, 23, 42, 0.24);
+  --menu-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
   position: relative;
+  color: var(--menu-ink);
+
+  .dark & {
+    --menu-bg: var(--night-surface);
+    --menu-hover: var(--night-hover);
+    --menu-trigger: rgba(255, 255, 255, 0.05);
+    --menu-danger: #fca5a5;
+    --menu-danger-soft: rgba(248, 113, 113, 0.14);
+    --menu-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.3), 0 22px 50px -12px rgba(0, 0, 0, 0.7);
+  }
 
   &__trigger {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-md);
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 0.75rem 0 0.25rem;
+    border: 1px solid var(--menu-line);
+    border-radius: 999px;
+    color: inherit;
+    background: var(--menu-trigger);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease;
 
     &:hover {
-      background: var(--gray-50);
-      border-color: var(--gray-200);
+      background: var(--menu-hover);
     }
+  }
 
-    &:focus {
-      outline: 2px solid var(--primary);
-      outline-offset: 2px;
-    }
+  &--open &__trigger {
+    background: var(--menu-hover);
   }
 
   &__avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: linear-gradient(135deg, #6366f1, #8b5cf6);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
     flex-shrink: 0;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    border: 1.5px solid #ffffff;
-  }
-
-  &__avatar-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  &__avatar-initials {
-    color: white;
-    font-weight: 600;
-    font-size: 0.875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-  }
-
-  &__info {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.125rem;
-  }
-
-  &__name {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--gray-900);
-    line-height: 1.2;
-  }
-
-  &__plan {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    overflow: hidden;
+    border-radius: 50%;
+    color: #fff;
+    background: linear-gradient(
+      135deg,
+      var(--l-btn-from, #2563eb),
+      var(--l-btn-to, #1d4ed8)
+    );
     font-size: 0.75rem;
-    font-weight: 500;
-    padding: 0.125rem 0.5rem;
-    border-radius: var(--radius-sm);
-    line-height: 1;
-
-    &--gray {
-      background: var(--gray-100);
-      color: var(--gray-600);
-    }
-
-    &--primary {
-      background: var(--primary-50);
-      color: var(--primary);
-    }
-
-    &--gold {
-      background: linear-gradient(135deg, #ffd700, #ffed4e);
-      color: #000;
-    }
-  }
-
-  &__chevron {
-    color: var(--gray-500);
-    transition: transform 0.2s ease;
-    flex-shrink: 0;
-
-    &--open {
-      transform: rotate(180deg);
-    }
-  }
-
-  // Dropdown
-  &__dropdown {
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    right: 0;
-    min-width: 280px;
-    background: white;
-    border: 1px solid var(--gray-200);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    z-index: var(--z-dropdown);
-    animation: dropdownFadeIn 0.2s ease;
-    overflow: hidden;
-  }
-
-  &__dropdown-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 1rem;
-    background: var(--gray-50);
-  }
-
-  &__dropdown-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    color: white;
-    font-weight: 700;
-    font-size: 1.125rem;
+    text-transform: uppercase;
 
     img {
       width: 100%;
@@ -147,272 +74,156 @@
     }
   }
 
-  &__dropdown-info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  &__dropdown-name {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    color: var(--gray-900);
-    margin-bottom: 0.25rem;
+  &__name {
+    max-width: 8rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__dropdown-email {
-    font-size: 0.75rem;
-    color: var(--gray-600);
-    margin-bottom: 0.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  &__chevron {
+    flex-shrink: 0;
+    opacity: 0.7;
+    transition: transform 0.35s var(--menu-ease);
   }
 
-  &__dropdown-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-sm);
+  &--open &__chevron {
+    transform: rotate(180deg);
+  }
 
-    &--gray {
-      background: var(--gray-100);
-      color: var(--gray-700);
+  // Always rendered, so opening and closing both run (and can be reversed).
+  &__panel {
+    position: absolute;
+    top: calc(100% + 0.625rem);
+    right: 0;
+    z-index: var(--z-dropdown);
+    width: 17rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.375rem;
+    border: 1px solid var(--menu-line);
+    border-radius: 1rem;
+    background: var(--menu-bg);
+    box-shadow: var(--menu-shadow);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.97);
+    transform-origin: top right;
+    transition:
+      opacity 0.2s ease,
+      transform 0.24s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.24s;
+  }
+
+  &--open &__panel {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.18s ease,
+      transform 0.38s var(--menu-ease),
+      visibility 0s;
+  }
+
+  &__account {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0;
+    padding: 0.625rem 0.75rem 0.75rem;
+    line-height: 1.35;
+
+    strong,
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    &--primary {
-      background: var(--primary-50);
-      color: var(--primary);
+    strong {
+      font-size: 0.9375rem;
+      font-weight: 600;
     }
 
-    &--gold {
-      background: linear-gradient(135deg, #ffd700, #ffed4e);
-      color: #000;
+    span {
+      color: var(--menu-muted);
+      font-size: 0.8125rem;
     }
   }
 
-  &__dropdown-divider {
-    height: 1px;
-    background: var(--gray-200);
-    margin: 0.5rem 0;
+  &__group {
+    padding: 0.375rem 0 0;
+    border-top: 1px solid var(--menu-line);
+
+    & + & {
+      margin-top: 0.375rem;
+    }
   }
 
-  &__dropdown-item {
+  &__item {
     display: flex;
     align-items: center;
     gap: 0.75rem;
     width: 100%;
-    padding: 0.75rem 1rem;
-    border: none;
-    background: transparent;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 0.625rem;
+    color: inherit;
+    background: none;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
     text-align: left;
-    font-size: 0.875rem;
-    color: var(--gray-900);
+    text-decoration: none;
     cursor: pointer;
-    transition: background 0.2s ease;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
 
     svg {
-      color: var(--gray-500);
       flex-shrink: 0;
+      color: var(--menu-muted);
+      transition: color 0.15s ease;
     }
 
     &:hover {
-      background: var(--gray-50);
-    }
-
-    &:focus {
-      outline: 2px solid var(--primary);
-      outline-offset: -2px;
-    }
-
-    &--danger {
-      color: var(--error);
+      background: var(--menu-hover);
 
       svg {
-        color: var(--error);
-      }
-
-      &:hover {
-        background: var(--error-50);
-      }
-    }
-  }
-
-  // Sidebar variant
-  &--sidebar {
-    .user-menu__trigger {
-      width: 100%;
-      justify-content: flex-start;
-      padding: 1rem;
-      border-radius: 0;
-      border: none;
-      border-top: 1px solid var(--gray-200);
-
-      &:hover {
-        background: var(--gray-50);
+        color: var(--menu-accent);
       }
     }
 
-    .user-menu__dropdown {
-      left: 0;
-      right: auto;
-      bottom: calc(100% + 0.5rem);
-      top: auto;
+    // Signing out is safe, so it turns red only when pointed at.
+    &--logout:hover {
+      color: var(--menu-danger);
+      background: var(--menu-danger-soft);
+
+      svg {
+        color: inherit;
+      }
     }
-  }
-
-  // Mobile adjustments
-  @include respond-below('tablet') {
-    &__info {
-      display: none;
-    }
-
-    &__chevron {
-      display: none;
-    }
-
-    &__dropdown {
-      position: fixed;
-      top: auto;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      min-width: 100%;
-      border-radius: 16px 16px 0 0;
-      animation: modalSlideUp 0.3s ease;
-    }
-  }
-}
-
-// ============================================
-// DARK MODE SUPPORT
-// ============================================
-
-.dark .user-menu {
-  &__trigger {
-    &:hover {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: var(--border-primary);
-    }
-  }
-
-  &__avatar {
-    border-color: rgba(255, 255, 255, 0.2);
-  }
-
-  &__name {
-    color: var(--text-primary);
   }
 
   &__plan {
-    &--gray {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text-secondary);
+    margin-left: auto;
+    color: var(--menu-muted);
+    font-size: 0.8125rem;
+  }
+
+  &__trigger:focus-visible,
+  &__item:focus-visible {
+    outline: 2px solid var(--menu-accent);
+    outline-offset: 2px;
+  }
+
+  &__item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    & * {
+      transition: none !important;
     }
-
-    &--primary {
-      background: rgba(99, 102, 241, 0.2);
-      color: #60a5fa;
-    }
-
-    &--gold {
-      background: linear-gradient(135deg, rgba(255, 215, 0, 0.3), rgba(255, 237, 78, 0.3));
-      color: #ffd700;
-    }
-  }
-
-  &__chevron {
-    color: var(--text-secondary);
-  }
-
-  &__dropdown {
-    background: var(--bg-elevated);
-    border-color: var(--border-primary);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  }
-
-  &__dropdown-header {
-    background: var(--bg-secondary);
-  }
-
-  &__dropdown-name {
-    color: var(--text-primary);
-  }
-
-  &__dropdown-email {
-    color: var(--text-secondary);
-  }
-
-  &__dropdown-badge {
-    &--gray {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text-secondary);
-    }
-
-    &--primary {
-      background: rgba(99, 102, 241, 0.2);
-      color: #60a5fa;
-    }
-
-    &--gold {
-      background: linear-gradient(135deg, rgba(255, 215, 0, 0.3), rgba(255, 237, 78, 0.3));
-      color: #ffd700;
-    }
-  }
-
-  &__dropdown-divider {
-    background: var(--border-primary);
-  }
-
-  &__dropdown-item {
-    color: var(--text-primary);
-
-    svg {
-      color: var(--text-secondary);
-    }
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    &--danger {
-      color: var(--color-error, #ef4444);
-
-      svg {
-        color: var(--color-error, #ef4444);
-      }
-
-      &:hover {
-        background: rgba(239, 68, 68, 0.15);
-      }
-    }
-  }
-}
-
-// Animation
-@keyframes dropdownFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes modalSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }

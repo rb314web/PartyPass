@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/Settings/Settings.tsx
 import React, { Suspense, lazy } from 'react';
 import {
@@ -24,22 +25,22 @@ const AppearanceSettings = lazy(
 );
 
 const tabs = [
-  { id: 'profile', label: 'Profil', icon: User, panel: ProfileSettings },
+  { id: 'profile', get label() { return tr('Profil'); }, icon: User, panel: ProfileSettings },
   {
     id: 'notifications',
-    label: 'Powiadomienia',
+    get label() { return tr('Powiadomienia'); },
     icon: Bell,
     panel: NotificationSettings,
   },
   {
     id: 'security',
-    label: 'Bezpieczeństwo',
+    get label() { return tr('Bezpieczeństwo'); },
     icon: Shield,
     panel: SecuritySettings,
   },
   {
     id: 'appearance',
-    label: 'Wygląd',
+    get label() { return tr('Wygląd'); },
     icon: Palette,
     panel: AppearanceSettings,
   },
@@ -54,13 +55,13 @@ const Settings: React.FC = () => {
   return (
     <div className={viewClassName}>
       <PageHeader
-        title="Ustawienia"
-        subtitle="Zarządzaj swoim kontem i preferencjami"
+        title={tr('Ustawienia')}
+        subtitle={tr('Zarządzaj swoim kontem i preferencjami')}
         icon={SettingsIcon}
         className="settings__header"
       />
 
-      <SettingsTabs id="settings" label="Sekcje ustawień" tabs={tabs}>
+      <SettingsTabs id="settings" label={tr('Sekcje ustawień')} tabs={tabs}>
         {index => {
           const ActivePanel = tabs[index].panel;
           return (

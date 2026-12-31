@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 // services/firebase/authService.ts
 import {
   createUserWithEmailAndPassword,
@@ -18,6 +19,7 @@ import {
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
+  type User as AuthAccount,
 } from 'firebase/auth';
 import { auth, getFirebaseStorage } from '../../config/firebase';
 import { FirebaseUser as AppUser, COLLECTIONS } from '../../types/firebase';
@@ -62,6 +64,47 @@ const loadFirestore = async () => {
   return { ...firestore, db };
 };
 
+type Profile = Omit<AppUser, 'uid'>;
+
+function newProfile(
+  now: Profile['createdAt'],
+  data: Pick<Profile, 'email' | 'firstName' | 'lastName'> & Partial<Profile>
+): Profile {
+  return {
+    planType: 'starter',
+    showOnboarding: true,
+    requestedPlan: 'starter',
+    createdAt: now,
+    updatedAt: now,
+    isEmailVerified: false,
+    lastLoginAt: now,
+    preferences: {
+      notifications: { email: true, push: true, sms: false },
+      theme: 'light',
+      language: 'pl',
+    },
+    ...data,
+  };
+}
+
+function profileFromAccount(account: AuthAccount, now: Profile['createdAt']) {
+  const [firstName = '', ...rest] = (account.displayName ?? '').split(' ');
+  return newProfile(now, {
+    email: account.email ?? '',
+    firstName,
+    lastName: rest.join(' '),
+    isEmailVerified: account.emailVerified,
+  });
+}
+
+// Przy włączonej ochronie adresów Firebase nie rozróżnia złego hasła od braku konta.
+// Zalogowana osoba potwierdza tylko hasło, więc komunikat może być konkretny.
+function reauthError(error: any) {
+  return ['auth/invalid-credential', 'auth/invalid-login-credentials'].includes(error?.code)
+    ? { code: 'auth/wrong-password' }
+    : error;
+}
+
 export class AuthService {
   // Register new user
   static async register(userData: RegisterData): Promise<User> {
@@ -78,27 +121,12 @@ export class AuthService {
       const firebaseUser = userCredential.user;
 
       // Create user profile in Firestore
-      const userProfile: Omit<AppUser, 'uid'> = {
+      const userProfile = newProfile(Timestamp.now(), {
         email: userData.email,
         firstName: userData.firstName,
         lastName: userData.lastName,
-        planType: 'starter',
-        showOnboarding: true,
         requestedPlan: userData.planType,
-        createdAt: Timestamp.now(),
-        updatedAt: Timestamp.now(),
-        isEmailVerified: false,
-        lastLoginAt: Timestamp.now(),
-        preferences: {
-          notifications: {
-            email: true,
-            push: true,
-            sms: false,
-          },
-          theme: 'light',
-          language: 'pl',
-        },
-      };
+      });
 
       await setDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid), userProfile);
 
@@ -119,7 +147,7 @@ export class AuthService {
     rememberMe = true
   ): Promise<User> {
     try {
-      const { doc, getDoc, updateDoc, Timestamp, db } = await loadFirestore();
+      const { doc, getDoc, setDoc, updateDoc, Timestamp, db } = await loadFirestore();
 
       await setPersistence(
         auth,
@@ -139,7 +167,11 @@ export class AuthService {
       );
 
       if (!userDoc.exists()) {
-        throw new Error('Profil użytkownika nie został znaleziony');
+        // Przerwana rejestracja zostawia konto bez profilu. Uzupełnij go,
+        // bo ponowna rejestracja na ten sam adres nie jest możliwa.
+        const profile = profileFromAccount(firebaseUser, Timestamp.now());
+        await setDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid), profile);
+        return this.convertFirebaseUserToUser(firebaseUser.uid, profile);
       }
 
       const userData = userDoc.data() as Omit<AppUser, 'uid'>;
@@ -183,22 +215,8 @@ export class AuthService {
       if (!userDoc.exists()) {
         // Create new profile
         userData = {
-          email: firebaseUser.email || '',
-          firstName: firebaseUser.displayName?.split(' ')[0] || '',
-          lastName:
-            firebaseUser.displayName?.split(' ').slice(1).join(' ') || '',
-          planType: 'starter',
-          showOnboarding: true,
+          ...profileFromAccount(firebaseUser, Timestamp.now()),
           requestedPlan: options?.planType ?? 'starter',
-          createdAt: Timestamp.now(),
-          updatedAt: Timestamp.now(),
-          isEmailVerified: firebaseUser.emailVerified,
-          lastLoginAt: Timestamp.now(),
-          preferences: {
-            notifications: { email: true, push: true, sms: false },
-            theme: 'light',
-            language: 'pl',
-          },
           avatar: firebaseUser.photoURL || '',
         };
         await setDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid), userData);
@@ -343,7 +361,7 @@ export class AuthService {
     try {
       const firebaseUser = auth.currentUser;
       if (!firebaseUser || !firebaseUser.email) {
-        throw new Error('Użytkownik nie jest zalogowany');
+        throw new Error(tr('Użytkownik nie jest zalogowany'));
       }
 
       // Re-authenticate user
@@ -356,7 +374,7 @@ export class AuthService {
       // Update password
       await updatePassword(firebaseUser, newPassword);
     } catch (error: any) {
-      throw this.handleAuthError(error);
+      throw this.handleAuthError(reauthError(error));
     }
   }
 
@@ -374,7 +392,7 @@ export class AuthService {
     try {
       const firebaseUser = auth.currentUser;
       if (!firebaseUser || !firebaseUser.email) {
-        throw new Error('Użytkownik nie jest zalogowany');
+        throw new Error(tr('Użytkownik nie jest zalogowany'));
       }
 
       if (firebaseUser.providerData.some(provider => provider.providerId === 'password')) {
@@ -385,7 +403,7 @@ export class AuthService {
       // cleanupDeletedAccount usuwa dane po potwierdzonym usunięciu konta Auth.
       await deleteUser(firebaseUser);
     } catch (error: any) {
-      throw this.handleAuthError(error);
+      throw this.handleAuthError(reauthError(error));
     }
   }
 
@@ -454,44 +472,54 @@ export class AuthService {
 
   // Handle Firebase auth errors
   private static handleAuthError(error: any): AuthError {
-    let message = 'Wystąpił nieoczekiwany błąd';
+    let message = tr('Wystąpił nieoczekiwany błąd');
 
     switch (error.code) {
       case 'auth/internal-error':
-        message = 'Nie udało się połączyć z usługą logowania. Spróbuj ponownie za chwilę.';
+        message = tr('Nie udało się połączyć z usługą logowania. Spróbuj ponownie za chwilę.');
         break;
       case 'auth/auth-domain-config-required':
       case 'auth/unauthorized-domain':
       case 'auth/operation-not-allowed':
-        message = 'Ta metoda logowania jest niedostępna. Spróbuj zalogować się przez e-mail.';
+        message = tr('Ta metoda logowania jest niedostępna. Spróbuj zalogować się przez e-mail.');
         break;
       case 'auth/popup-blocked':
-        message = 'Zezwól na wyskakujące okna dla tej strony i spróbuj ponownie.';
+        message = tr('Zezwól na wyskakujące okna dla tej strony i spróbuj ponownie.');
         break;
       case 'auth/popup-closed-by-user':
       case 'auth/cancelled-popup-request':
-        message = 'Logowanie przez Google zostało anulowane.';
+        message = tr('Logowanie przez Google zostało anulowane.');
         break;
       case 'auth/user-not-found':
-        message = 'Użytkownik z tym adresem email nie istnieje';
+        message = tr('Użytkownik z tym adresem email nie istnieje');
+        break;
+      case 'auth/invalid-credential':
+      case 'auth/invalid-login-credentials':
+        message = tr('Nieprawidłowy adres e-mail lub hasło');
+        break;
+      case 'auth/user-disabled':
+        message = tr('To konto zostało zablokowane. Skontaktuj się z nami.');
+        break;
+      case 'auth/requires-recent-login':
+        message = tr('Zaloguj się ponownie, aby potwierdzić tę zmianę.');
         break;
       case 'auth/wrong-password':
-        message = 'Nieprawidłowe hasło';
+        message = tr('Nieprawidłowe hasło');
         break;
       case 'auth/email-already-in-use':
-        message = 'Użytkownik z tym adresem email już istnieje';
+        message = tr('Użytkownik z tym adresem email już istnieje');
         break;
       case 'auth/weak-password':
-        message = 'Hasło jest zbyt słabe';
+        message = tr('Hasło jest zbyt słabe');
         break;
       case 'auth/invalid-email':
-        message = 'Nieprawidłowy adres email';
+        message = tr('Nieprawidłowy adres email');
         break;
       case 'auth/too-many-requests':
-        message = 'Zbyt wiele prób logowania. Spróbuj ponownie później';
+        message = tr('Zbyt wiele prób logowania. Spróbuj ponownie później');
         break;
       case 'auth/network-request-failed':
-        message = 'Błąd połączenia z siecią';
+        message = tr('Błąd połączenia z siecią');
         break;
       default:
         message = error.message || message;

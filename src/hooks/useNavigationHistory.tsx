@@ -1,3 +1,4 @@
+import { tr } from '../i18n/tr';
 // hooks/useNavigationHistory.tsx
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -18,14 +19,14 @@ export const useNavigationHistory = () => {
   // Mapowanie ścieżek na tytuły
   const getPageTitle = (path: string): string => {
     const titleMap: Record<string, string> = {
-      '/': 'Strona główna',
+      '/': tr('Strona główna'),
       '/dashboard': 'Dashboard',
-      '/dashboard/events': 'Wydarzenia',
-      '/dashboard/guests': 'Goście',
-      '/dashboard/analytics': 'Analityka',
-      '/dashboard/settings': 'Ustawienia',
-      '/login': 'Logowanie',
-      '/register': 'Rejestracja',
+      '/dashboard/events': tr('Wydarzenia'),
+      '/dashboard/guests': tr('Goście'),
+      '/dashboard/analytics': tr('Analityka'),
+      '/dashboard/settings': tr('Ustawienia'),
+      '/login': tr('Logowanie'),
+      '/register': tr('Rejestracja'),
     };
 
     // Sprawdź dokładne dopasowanie
@@ -41,7 +42,7 @@ export const useNavigationHistory = () => {
     }
 
     // Domyślny tytuł
-    return 'Strona';
+    return tr('Strona');
   };
 
   // Dodaj nową pozycję do historii

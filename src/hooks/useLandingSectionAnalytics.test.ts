@@ -13,7 +13,7 @@ describe('useLandingSectionAnalytics', () => {
     vi.clearAllMocks();
     document.body.innerHTML = '';
 
-    global.IntersectionObserver = vi.fn((callback: IntersectionObserverCallback) => {
+    global.IntersectionObserver = vi.fn(function (callback: IntersectionObserverCallback) {
       observerCallback = callback;
       return {
         observe: vi.fn(),

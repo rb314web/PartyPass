@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import type { Contact } from '../../../types';
 import { normalize } from '../../../utils/normalizeSearch';
 export { normalize };
@@ -42,7 +43,7 @@ export function matchFields(
     return ['telefon'];
   const names = normalize(c.firstName + ' ' + c.lastName);
   const fields = [
-    ['imię lub nazwisko', names],
+    [tr('imię lub nazwisko'), names],
     ['e-mail', c.email],
     ['telefon', c.phone ?? ''],
     ['tag', c.tags?.join(' ') ?? ''],
@@ -58,7 +59,7 @@ export function matchFields(
       /^[a-z]+$/.test(term) &&
       names.split(/\s+/).some(word => near(term, word))
     )
-      reasons.add('podobne nazwisko lub imię');
+      reasons.add(tr('podobne nazwisko lub imię'));
     else return null;
   }
   return [...reasons];

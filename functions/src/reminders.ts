@@ -1,7 +1,7 @@
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
 import { createHash } from 'crypto';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAppBaseUrl, getEmailJsConfig } from './emailjsClient';
 import { eventZone } from './delivery';
 import { isEmailRejection, sendInvitationEmail } from './invitations';
@@ -10,8 +10,26 @@ const hour = 3600000;
 const day = 24 * hour;
 type Data = FirebaseFirestore.DocumentData;
 
+function usableLink(link: Data, now: number) {
+  return (
+    typeof link.token === 'string' &&
+    link.token.length > 0 &&
+    (link.expiresAt == null ||
+      (link.expiresAt instanceof Timestamp && link.expiresAt.toMillis() > now))
+  );
+}
+
+function blocksReminder(marker: Data | undefined, due: number) {
+  return (
+    marker?.status === 'pending' ||
+    (marker?.status === 'sent' &&
+      (!(marker.at instanceof Timestamp) || marker.at.toMillis() >= due))
+  );
+}
+
 export function isDue(event: Data, days: number, now: number) {
-  const start = event.date?.toMillis?.();
+  if (!(event.date instanceof Timestamp)) return false;
+  const start = event.date.toMillis();
   const due = start - days * day;
   return (
     event.status === 'active' &&
@@ -21,7 +39,10 @@ export function isDue(event: Data, days: number, now: number) {
     event.settings.reminderDays.includes(days) &&
     now >= due &&
     now < due + hour &&
-    now < (event.rsvpDeadline?.toMillis?.() ?? start)
+    now < start &&
+    (event.rsvpDeadline == null ||
+      (event.rsvpDeadline instanceof Timestamp &&
+        now < event.rsvpDeadline.toMillis()))
   );
 }
 
@@ -55,7 +76,8 @@ export async function runReminders(
         )
       );
       const start = doc.get('date').toMillis();
-      const recent = new Set<string>();
+      const due = start - days * day;
+      const skip = new Set<string>();
       const last = new Map<string, Data>();
       const reserved = new Set(history.docs.map(row => row.id));
       for (const row of history.docs) {
@@ -63,14 +85,20 @@ export async function runReminders(
         if (
           log.userId !== doc.get('userId') ||
           log.channel !== 'email' ||
-          log.status !== 'sent'
+          log.status !== 'sent' ||
+          typeof log.eventGuestId !== 'string' ||
+          !log.eventGuestId ||
+          log.eventGuestId.includes('/')
         )
           continue;
+        // Without a timestamp we cannot rule out a more recent delivery.
         if (
-          log.kind === 'reminder' &&
-          log.sentAt.toMillis() >= start - days * day
-        )
-          recent.add(log.eventGuestId);
+          !(log.sentAt instanceof Timestamp) ||
+          log.sentAt.toMillis() >= due
+        ) {
+          skip.add(log.eventGuestId);
+          continue;
+        }
         if (log.kind !== 'invitation') continue;
         const previous = last.get(log.eventGuestId);
         if (!previous || previous.sentAt.toMillis() < log.sentAt.toMillis())
@@ -80,7 +108,9 @@ export async function runReminders(
       for (const row of tokens.docs) {
         const token = row.data();
         const id = token.eventGuestId || token.guestId;
-        if (token.expiresAt?.toMillis() <= clock()) continue;
+        if (!usableLink(token, clock())) continue;
+        if (token.createdAt != null && !(token.createdAt instanceof Timestamp))
+          continue;
         if (
           (links.get(id)?.get('createdAt')?.toMillis() ?? -1) <
           (token.createdAt?.toMillis() ?? 0)
@@ -90,12 +120,7 @@ export async function runReminders(
       for (const [id, prior] of last) {
         if (clock() - started > 250000) return sent;
         const token = links.get(id);
-        if (
-          !token ||
-          recent.has(id) ||
-          prior.sentAt.toMillis() >= start - days * day
-        )
-          continue;
+        if (!token || skip.has(id)) continue;
         const key = createHash('sha256')
           .update(JSON.stringify([doc.id, id, start, days]))
           .digest('hex');
@@ -120,24 +145,23 @@ export async function runReminders(
             const event = current.data(),
               guest = guestSnap.data(),
               link = tokenSnap.data();
-            const previous = guest?.manualEmail?.reminder;
+            // A resend may have started since the history query. Do not follow
+            // an invitation in progress or just sent with an automatic reminder.
             if (
-              previous?.status === 'pending' ||
-              (previous?.status === 'sent' &&
-                previous.at?.toMillis() >= start - days * day) ||
+              blocksReminder(guest?.manualEmail?.invitation, due) ||
+              blocksReminder(guest?.manualEmail?.reminder, due) ||
               lock.exists ||
               !event ||
               !guest ||
               !link ||
               event.userId !== prior.userId ||
-              event.date.toMillis() !== start ||
               !isDue(event, days, clock()) ||
+              event.date.toMillis() !== start ||
               guest.eventId !== doc.id ||
               guest.status !== 'pending' ||
               link.eventId !== doc.id ||
               (link.eventGuestId || link.guestId) !== id ||
-              !link.token ||
-              link.expiresAt?.toMillis() <= clock()
+              !usableLink(link, clock())
             )
               return null;
             const person = guest.contactId

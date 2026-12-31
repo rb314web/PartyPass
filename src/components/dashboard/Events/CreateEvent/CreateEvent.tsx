@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 import ReminderOptions, { reminderLabel } from '../shared/ReminderOptions';
 import { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Events/CreateEvent/CreateEvent.tsx
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { EventService } from '../../../../services/firebase/eventService';
+import { useEventDates } from '../shared/useEventDates';
 import {
   getPlanLimits,
   canCreateEvent,
@@ -120,31 +123,31 @@ const CreateEvent: React.FC<CreateEventProps> = ({
   const steps = [
     {
       id: 1,
-      title: 'Podstawowe informacje',
-      shortTitle: 'Podstawy',
+      title: tr('Podstawowe informacje'),
+      shortTitle: tr('Podstawy'),
       icon: FileText,
-      description: 'Nazwij wydarzenie i opowiedz, co planujesz.',
+      description: tr('Nazwij wydarzenie i opowiedz, co planujesz.'),
     },
     {
       id: 2,
-      title: 'Data i miejsce',
-      shortTitle: 'Termin',
+      title: tr('Data i miejsce'),
+      shortTitle: tr('Termin'),
       icon: Calendar,
-      description: 'Ustal termin oraz lokalizację spotkania.',
+      description: tr('Ustal termin oraz lokalizację spotkania.'),
     },
     {
       id: 3,
-      title: 'Goście i ustawienia',
-      shortTitle: 'Goście',
+      title: tr('Goście i ustawienia'),
+      shortTitle: tr('Goście'),
       icon: Users,
-      description: 'Określ limit miejsc i dodatkowe preferencje.',
+      description: tr('Określ limit miejsc i dodatkowe preferencje.'),
     },
     {
       id: 4,
-      title: 'Sprawdź wydarzenie',
-      shortTitle: 'Podsumowanie',
+      title: tr('Sprawdź wydarzenie'),
+      shortTitle: tr('Podsumowanie'),
       icon: ClipboardCheck,
-      description: 'Po zapisaniu możesz dodać gości i wysłać zaproszenia.',
+      description: tr('Po zapisaniu możesz dodać gości i wysłać zaproszenia.'),
     },
   ];
 
@@ -156,10 +159,12 @@ const CreateEvent: React.FC<CreateEventProps> = ({
   const userPlan = user?.planType ?? 'starter';
   const maxAllowed = getPlanLimits(userPlan).guests;
   const limitLabel = Number.isFinite(maxAllowed)
-    ? `limit ${maxAllowed} gości łącznie`
-    : 'bez limitu gości';
+    ? tr('limit {{maxAllowed}} gości łącznie', { maxAllowed })
+    : tr('bez limitu gości');
   const planDisplayName = planNames[userPlan];
   const totalSteps = steps.length;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const { eventDate, rsvpDeadline } = useEventDates(formData, zone);
 
   const renderSummaryValue = (
     value: string | null,
@@ -178,14 +183,16 @@ const CreateEvent: React.FC<CreateEventProps> = ({
     const titleValue = formData.title.trim() || null;
     const dateValue = (() => {
       if (formData.date && formData.time) {
-        const eventDate = new Date(`${formData.date}T${formData.time}`);
         if (!Number.isNaN(eventDate.getTime())) {
-          return `${eventDate.toLocaleDateString('pl-PL', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          })} o ${formData.time}`;
+          return tr('{{date}} o {{time}}', {
+            date: eventDate.toLocaleDateString(getIntlLocale(), {
+              weekday: 'long',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            }),
+            time: formData.time,
+          });
         }
       }
       return null;
@@ -194,7 +201,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
     const locationValue = formData.location.trim() || null;
     const guestsValue =
       Number(formData.maxGuests) > 0
-        ? `Do ${Number(formData.maxGuests)} gości`
+        ? tr('Do {{value}} gości', { value: Number(formData.maxGuests) })
         : null;
 
     return (
@@ -205,24 +212,24 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             data-pattern={coverPattern}
             aria-hidden="true"
           />
-          <div className="event-studio__eyebrow">Podgląd wydarzenia</div>
-          <h3>{titleValue || 'Twoje wydarzenie'}</h3>
+          <div className="event-studio__eyebrow">{tr('Podgląd wydarzenia')}</div>
+          <h3>{titleValue || tr('Twoje wydarzenie')}</h3>
           <div className="create-event__summary-list">
             <div className="create-event__summary-row">
               <Calendar size={16} />
               <div>
-                {renderSummaryValue(dateValue, 'Wybierz datę i godzinę')}
+                {renderSummaryValue(dateValue, tr('Wybierz datę i godzinę'))}
               </div>
             </div>
             <div className="create-event__summary-row">
               <MapPin size={16} />
               <div>
-                {renderSummaryValue(locationValue, 'Dodaj lokalizację')}
+                {renderSummaryValue(locationValue, tr('Dodaj lokalizację'))}
               </div>
             </div>
             <div className="create-event__summary-row">
               <Users size={16} />
-              <div>{renderSummaryValue(guestsValue, 'Ustal limit gości')}</div>
+              <div>{renderSummaryValue(guestsValue, tr('Ustal limit gości'))}</div>
             </div>
           </div>
           {formData.tags.length > 0 ? (
@@ -235,7 +242,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             </div>
           ) : null}
           <div className="create-event__summary-footnote">
-            Plan {planDisplayName} • {limitLabel}
+            {tr('Plan {{planDisplayName}} • {{limitLabel}}', { planDisplayName, limitLabel })}
           </div>
         </div>
       </>
@@ -320,15 +327,15 @@ const CreateEvent: React.FC<CreateEventProps> = ({
 
     switch (step) {
       case 1:
-        if (!formData.title.trim()) newErrors.title = 'Tytuł jest wymagany';
+        if (!formData.title.trim()) newErrors.title = tr('Tytuł jest wymagany');
         if (!formData.description.trim())
-          newErrors.description = 'Opis jest wymagany';
+          newErrors.description = tr('Opis jest wymagany');
         break;
       case 2:
-        if (!formData.date) newErrors.date = 'Data jest wymagana';
-        if (!formData.time) newErrors.time = 'Godzina jest wymagana';
+        if (!formData.date) newErrors.date = tr('Data jest wymagana');
+        if (!formData.time) newErrors.time = tr('Godzina jest wymagana');
         if (!formData.location.trim())
-          newErrors.location = 'Lokalizacja jest wymagana';
+          newErrors.location = tr('Lokalizacja jest wymagana');
 
         // Validate date format and value
         if (formData.date && formData.time) {
@@ -338,29 +345,24 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             const timeRegex = /^\d{2}:\d{2}$/;
 
             if (!dateRegex.test(formData.date)) {
-              newErrors.date = 'Nieprawidłowy format daty';
+              newErrors.date = tr('Nieprawidłowy format daty');
             } else if (!timeRegex.test(formData.time)) {
-              newErrors.time = 'Nieprawidłowy format godziny';
+              newErrors.time = tr('Nieprawidłowy format godziny');
             } else {
               // Check year is reasonable
               const year = parseInt(formData.date.split('-')[0]);
               const currentYear = new Date().getFullYear();
 
               if (year < currentYear || year > currentYear + 10) {
-                newErrors.date = `Rok musi być między ${currentYear} a ${currentYear + 10}`;
-              } else {
-                const eventDateTime = new Date(
-                  `${formData.date}T${formData.time}`
-                );
-                if (isNaN(eventDateTime.getTime())) {
-                  newErrors.date = 'Nieprawidłowa data lub godzina';
-                } else if (eventDateTime < new Date()) {
-                  newErrors.date = 'Data nie może być w przeszłości';
-                }
+                newErrors.date = tr('Rok musi być między {{currentYear}} a {{value}}', { currentYear, value: currentYear + 10 });
+              } else if (Number.isNaN(eventDate.getTime())) {
+                newErrors.time = tr('Ta godzina nie istnieje w strefie ') + zone;
+              } else if (eventDate.getTime() <= Date.now()) {
+                newErrors.date = tr('Data nie może być w przeszłości');
               }
             }
           } catch {
-            newErrors.date = 'Nieprawidłowa data lub godzina';
+            newErrors.date = tr('Nieprawidłowa data lub godzina');
           }
         }
         break;
@@ -369,40 +371,25 @@ const CreateEvent: React.FC<CreateEventProps> = ({
           !Number.isInteger(Number(formData.maxGuests)) ||
           Number(formData.maxGuests) < 1
         ) {
-          newErrors.maxGuests = 'Podaj pełną liczbę miejsc, minimum 1';
+          newErrors.maxGuests = tr('Podaj pełną liczbę miejsc, minimum 1');
         }
 
         if (Number(formData.maxGuests) > maxAllowed) {
-          newErrors.maxGuests = `Twój plan pozwala na maksymalnie ${maxAllowed} gości`;
+          newErrors.maxGuests = tr('Twój plan pozwala na maksymalnie {{maxAllowed}} gości', { maxAllowed });
         }
 
         // Walidacja terminu RSVP (opcjonalny)
         if (formData.rsvpDeadlineDate || formData.rsvpDeadlineTime) {
           if (!formData.rsvpDeadlineDate) {
-            newErrors.rsvpDeadlineDate = 'Uzupełnij datę terminu RSVP';
+            newErrors.rsvpDeadlineDate = tr('Uzupełnij datę terminu RSVP');
           } else if (!formData.rsvpDeadlineTime) {
-            newErrors.rsvpDeadlineTime = 'Uzupełnij godzinę terminu RSVP';
-          } else {
-            const deadline = new Date(
-              `${formData.rsvpDeadlineDate}T${formData.rsvpDeadlineTime}`
-            );
-            if (Number.isNaN(deadline.getTime())) {
-              newErrors.rsvpDeadlineDate = 'Nieprawidłowy termin RSVP';
-            } else if (deadline.getTime() < Date.now()) {
-              newErrors.rsvpDeadlineDate =
-                'Termin RSVP nie może być w przeszłości';
-            } else if (formData.date && formData.time) {
-              const eventDateTime = new Date(
-                `${formData.date}T${formData.time}`
-              );
-              if (
-                !Number.isNaN(eventDateTime.getTime()) &&
-                deadline.getTime() > eventDateTime.getTime()
-              ) {
-                newErrors.rsvpDeadlineDate =
-                  'Termin RSVP nie może być po dacie wydarzenia';
-              }
-            }
+            newErrors.rsvpDeadlineTime = tr('Uzupełnij godzinę terminu RSVP');
+          } else if (!rsvpDeadline || Number.isNaN(rsvpDeadline.getTime())) {
+            newErrors.rsvpDeadlineTime = tr('Nieprawidłowy termin RSVP w strefie ') + zone;
+          } else if (rsvpDeadline.getTime() <= Date.now()) {
+            newErrors.rsvpDeadlineDate = tr('Termin RSVP nie może być w przeszłości');
+          } else if (rsvpDeadline > eventDate) {
+            newErrors.rsvpDeadlineDate = tr('Termin RSVP nie może być po dacie wydarzenia');
           }
         }
         break;
@@ -503,75 +490,8 @@ const CreateEvent: React.FC<CreateEventProps> = ({
 
     try {
       if (!user?.id) {
-        throw new Error('Użytkownik nie jest zalogowany');
+        throw new Error(tr('Użytkownik nie jest zalogowany'));
       }
-
-      // Validate all required fields before creating event
-      if (!formData.title.trim()) {
-        throw new Error('Tytuł wydarzenia jest wymagany');
-      }
-      if (!formData.description.trim()) {
-        throw new Error('Opis wydarzenia jest wymagany');
-      }
-      if (!formData.date) {
-        throw new Error('Data wydarzenia jest wymagana');
-      }
-      if (!formData.time) {
-        throw new Error('Godzina wydarzenia jest wymagana');
-      }
-      if (!formData.location.trim()) {
-        throw new Error('Lokalizacja wydarzenia jest wymagana');
-      }
-
-      // Validate date format
-      let eventDate: Date;
-      try {
-        // Basic format validation
-        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-        const timeRegex = /^\d{2}:\d{2}$/;
-
-        if (!dateRegex.test(formData.date)) {
-          throw new Error('Nieprawidłowy format daty (wymagany: YYYY-MM-DD)');
-        }
-
-        if (!timeRegex.test(formData.time)) {
-          throw new Error('Nieprawidłowy format godziny (wymagany: HH:MM)');
-        }
-
-        // Check year is reasonable (between current year and 10 years from now)
-        const year = parseInt(formData.date.split('-')[0]);
-        const currentYear = new Date().getFullYear();
-
-        if (year < currentYear || year > currentYear + 10) {
-          throw new Error(
-            `Rok musi być między ${currentYear} a ${currentYear + 10}`
-          );
-        }
-
-        const dateTimeString = `${formData.date}T${formData.time}`;
-        eventDate = new Date(dateTimeString);
-
-        if (isNaN(eventDate.getTime())) {
-          throw new Error('Nieprawidłowa data lub godzina');
-        }
-
-        // Check if date is not in the past
-        if (eventDate < new Date()) {
-          throw new Error('Data wydarzenia nie może być w przeszłości');
-        }
-      } catch (error) {
-        console.error('Date parsing error:', error);
-        throw error instanceof Error
-          ? error
-          : new Error('Nieprawidłowy format daty lub godziny');
-      }
-
-      const rsvpDeadline =
-        formData.rsvpDeadlineDate && formData.rsvpDeadlineTime
-          ? new Date(
-              `${formData.rsvpDeadlineDate}T${formData.rsvpDeadlineTime}`
-            )
-          : null;
 
       const eventData = {
         coverPattern,
@@ -610,8 +530,8 @@ const CreateEvent: React.FC<CreateEventProps> = ({
       const errorMessage =
         error instanceof Error
           ? error.message
-          : 'Nie udało się zapisać wydarzenia';
-      if (!isEditing && errorMessage.includes('Osiągnięto limit wydarzeń')) {
+          : tr('Nie udało się zapisać wydarzenia');
+      if (!isEditing && errorMessage.includes(tr('Osiągnięto limit wydarzeń w planie.'))) {
         setServerLimit(true);
         setSubmitError(null);
         return;
@@ -632,7 +552,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 htmlFor="create-title"
                 className="pp-label create-event__label"
               >
-                Tytuł wydarzenia *
+                {tr('Tytuł wydarzenia *')}
               </label>
               <input
                 type="text"
@@ -641,7 +561,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 value={formData.title}
                 onChange={handleInputChange}
                 className={`pp-input ${errors.title ? 'pp-input--error' : ''}`}
-                placeholder="np. Urodziny Ani, Spotkanie zespołu..."
+                placeholder={tr('np. Urodziny Ani, Spotkanie zespołu...')}
                 maxLength={100}
               />
               {errors.title && (
@@ -659,7 +579,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 htmlFor="create-description"
                 className="pp-label create-event__label"
               >
-                Opis wydarzenia *
+                {tr('Opis wydarzenia *')}
               </label>
               <textarea
                 id="create-description"
@@ -667,7 +587,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 value={formData.description}
                 onChange={handleInputChange}
                 className={`pp-textarea ${errors.description ? 'pp-input--error' : ''}`}
-                placeholder="Opisz swoje wydarzenie, podaj szczegóły, program, dress code..."
+                placeholder={tr('Opisz swoje wydarzenie, podaj szczegóły, program, dress code...')}
                 rows={4}
                 maxLength={500}
               />
@@ -685,7 +605,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
 
             <div className="pp-field create-event__field">
               <label className="pp-label create-event__label">
-                Tagi (opcjonalne)
+                {tr('Tagi (opcjonalne)')}
               </label>
               <div className="create-event__tags-input">
                 <div className="create-event__tags">
@@ -694,7 +614,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                       {tag}
                       <button
                         type="button"
-                        aria-label={`Usuń tag ${tag}`}
+                        aria-label={tr('Usuń tag {{tag}}', { tag })}
                         onClick={() => handleRemoveTag(tag)}
                         className="create-event__tag-remove"
                       >
@@ -712,12 +632,12 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                       e.key === 'Enter' && (e.preventDefault(), handleAddTag())
                     }
                     className="create-event__tag-input"
-                    placeholder="Dodaj tag..."
+                    placeholder={tr('Dodaj tag...')}
                     maxLength={20}
                   />
                   <button
                     type="button"
-                    aria-label="Dodaj tag"
+                    aria-label={tr('Dodaj tag')}
                     onClick={handleAddTag}
                     className="create-event__add-tag-btn"
                     disabled={
@@ -729,7 +649,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 </div>
               </div>
               <div className="create-event__field-help">
-                Tagi pomogą w organizacji i wyszukiwaniu wydarzeń
+                {tr('Tagi pomogą w organizacji i wyszukiwaniu wydarzeń')}
               </div>
             </div>
           </div>
@@ -745,7 +665,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                   className="pp-label create-event__label"
                 >
                   <Calendar size={16} />
-                  Data wydarzenia *
+                  {tr('Data wydarzenia *')}
                 </label>
                 <input
                   type="date"
@@ -772,7 +692,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                   className="pp-label create-event__label"
                 >
                   <Clock size={16} />
-                  Godzina *
+                  {tr('Godzina *')}
                 </label>
                 <input
                   type="time"
@@ -793,7 +713,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             <div className="pp-field create-event__field">
               <label className="pp-label create-event__label">
                 <MapPin size={16} />
-                Lokalizacja *
+                {tr('Lokalizacja *')}
               </label>
               <LazyLocationPicker
                 value={formData.location}
@@ -808,10 +728,10 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                   }));
                 }}
                 error={errors.location}
-                placeholder="np. Sala konferencyjna, Restauracja Roma, ul. Kwiatowa 15..."
+                placeholder={tr('np. Sala konferencyjna, Restauracja Roma, ul. Kwiatowa 15...')}
               />
               <div className="create-event__field-help">
-                Podaj dokładną lokalizację lub wybierz na mapie
+                {tr('Podaj dokładną lokalizację lub wybierz na mapie')}
               </div>
             </div>
           </div>
@@ -826,7 +746,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 className="pp-label create-event__label"
               >
                 <Users size={16} />
-                Maksymalna liczba gości *
+                {tr('Maksymalna liczba gości *')}
               </label>
               <input
                 type="number"
@@ -840,14 +760,13 @@ const CreateEvent: React.FC<CreateEventProps> = ({
               />
               {overGuestLimit && (
                 <Feedback type="warning">
-                  Plan {planDisplayName} obejmuje do {maxAllowed} gości łącznie.
-                  Zmniejsz liczbę miejsc lub{' '}
+                  {tr('Plan {{planDisplayName}} obejmuje do {{maxAllowed}} gości łącznie. Zmniejsz liczbę miejsc lub', { planDisplayName, maxAllowed })}{' '}
                   <Link
                     to="/dashboard/plan"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    sprawdź wyższe plany w nowej karcie
+                    {tr('sprawdź wyższe plany w nowej karcie')}
                   </Link>
                   .
                 </Feedback>
@@ -858,20 +777,20 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 </span>
               )}
               <div className="create-event__field-help">
-                Plan {planDisplayName} • {limitLabel}
+                {tr('Plan {{planDisplayName}} • {{limitLabel}}', { planDisplayName, limitLabel })}
               </div>
             </div>
 
             <div className="pp-field create-event__field">
               <label className="pp-label create-event__label">
                 <Clock size={16} />
-                Termin potwierdzeń (RSVP)
+                {tr('Termin potwierdzeń (RSVP)')}
               </label>
               <div className="create-event__field-group">
                 <div className="pp-field create-event__field">
                   <input
                     type="date"
-                    aria-label="Data terminu RSVP"
+                    aria-label={tr('Data terminu RSVP')}
                     name="rsvpDeadlineDate"
                     value={formData.rsvpDeadlineDate}
                     onChange={handleInputChange}
@@ -888,7 +807,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 <div className="pp-field create-event__field">
                   <input
                     type="time"
-                    aria-label="Godzina terminu RSVP"
+                    aria-label={tr('Godzina terminu RSVP')}
                     name="rsvpDeadlineTime"
                     value={formData.rsvpDeadlineTime}
                     onChange={handleInputChange}
@@ -902,14 +821,13 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 </div>
               </div>
               <div className="create-event__field-help">
-                Do kiedy goście mogą potwierdzać i zmieniać odpowiedź. Pozostaw
-                puste, aby zezwolić na zmiany do dnia wydarzenia.
+                {tr('Do kiedy goście mogą potwierdzać i zmieniać odpowiedź. Pozostaw puste, aby zezwolić na zmiany do dnia wydarzenia.')}
               </div>
             </div>
 
             <div className="pp-field create-event__field">
               <label className="pp-label create-event__label">
-                Ustawienia wydarzenia
+                {tr('Ustawienia wydarzenia')}
               </label>
               <div className="create-event__options">
                 <label className="create-event__option">
@@ -922,10 +840,10 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                   <span className="create-event__option-custom"></span>
                   <div className="create-event__option-content">
                     <span className="create-event__option-title">
-                      Wymagaj potwierdzenia obecności
+                      {tr('Wymagaj potwierdzenia obecności')}
                     </span>
                     <span className="create-event__option-description">
-                      Na zaproszeniu pojawi się prośba o obowiązkową odpowiedź
+                      {tr('Na zaproszeniu pojawi się prośba o obowiązkową odpowiedź')}
                     </span>
                   </div>
                 </label>
@@ -940,24 +858,23 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                   <span className="create-event__option-custom"></span>
                   <div className="create-event__option-content">
                     <span className="create-event__option-title">
-                      Pozwól na towarzysza (+1)
+                      {tr('Pozwól na towarzysza (+1)')}
                     </span>
                     <span className="create-event__option-description">
-                      Goście będą mogli przyprowadzić jedną dodatkową osobę
+                      {tr('Goście będą mogli przyprowadzić jedną dodatkową osobę')}
                     </span>
                   </div>
                 </label>
 
                 <p className="create-event__field-help">
-                  Wydarzenie prywatne. Szczegóły widzą goście z aktywnym linkiem
-                  zaproszenia.
+                  {tr('Wydarzenie prywatne. Szczegóły widzą goście z aktywnym linkiem zaproszenia.')}
                 </p>
               </div>
               <ReminderOptions
                 days={formData.reminderDays}
                 onChange={reminderDays => setFormData(prev => ({ ...prev, reminderDays }))}
-                start={formData.date + 'T' + formData.time}
-                deadline={formData.rsvpDeadlineDate && formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime}
+                start={eventDate}
+                deadline={rsvpDeadline}
               />
             </div>
 
@@ -966,7 +883,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 htmlFor="create-dresscode"
                 className="pp-label create-event__label"
               >
-                Dress code
+                {tr('Dress code')}
               </label>
               <input
                 type="text"
@@ -975,10 +892,10 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 value={formData.dresscode}
                 onChange={handleInputChange}
                 className="pp-input"
-                placeholder="np. Elegancki, Casual, Kostiumy..."
+                placeholder={tr('np. Elegancki, Casual, Kostiumy...')}
               />
               <div className="create-event__field-help">
-                Opcjonalne informacje o wymaganym ubiorze
+                {tr('Opcjonalne informacje o wymaganym ubiorze')}
               </div>
             </div>
 
@@ -987,7 +904,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 htmlFor="create-additionalInfo"
                 className="pp-label create-event__label"
               >
-                Dodatkowe informacje
+                {tr('Dodatkowe informacje')}
               </label>
               <textarea
                 id="create-additionalInfo"
@@ -995,11 +912,11 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 value={formData.additionalInfo}
                 onChange={handleInputChange}
                 className="pp-textarea"
-                placeholder="Dodatkowe szczegóły, instrukcje, uwagi..."
+                placeholder={tr('Dodatkowe szczegóły, instrukcje, uwagi...')}
                 rows={4}
               />
               <div className="create-event__field-help">
-                Wszelkie dodatkowe informacje dla gości
+                {tr('Wszelkie dodatkowe informacje dla gości')}
               </div>
             </div>
           </div>
@@ -1011,34 +928,32 @@ const CreateEvent: React.FC<CreateEventProps> = ({
           [
             d.title,
             d.description,
-            d.tags.length ? 'Tagi · ' + d.tags.join(', ') : '',
+            d.tags.length ? tr('Tagi · ') + d.tags.join(', ') : '',
           ],
           [
-            new Date(d.date + 'T' + d.time).toLocaleString('pl-PL', {
+            eventDate.toLocaleString(getIntlLocale(), {
               dateStyle: 'long',
               timeStyle: 'short',
             }),
             d.location,
           ],
           [
-            'Liczba miejsc · ' + d.maxGuests,
-            d.reminderDays.length ? 'Przypomnienia e-mail · ' + d.reminderDays.map(reminderLabel).join(' i ') + ' przed wydarzeniem' : 'Przypomnienia automatyczne wyłączone',
+            tr('Liczba miejsc · ') + d.maxGuests,
+            d.reminderDays.length ? tr('Przypomnienia e-mail · ') + d.reminderDays.map(reminderLabel).join(tr(' i ')) + tr(' przed wydarzeniem') : tr('Przypomnienia automatyczne wyłączone'),
             d.requireRSVP
-              ? 'Potwierdzenie obecności wymagane'
-              : 'Potwierdzenie obecności opcjonalne',
-            d.rsvpDeadlineDate
-              ? 'Termin RSVP · ' +
-                new Date(
-                  d.rsvpDeadlineDate + 'T' + d.rsvpDeadlineTime
-                ).toLocaleString('pl-PL', {
+              ? tr('Potwierdzenie obecności wymagane')
+              : tr('Potwierdzenie obecności opcjonalne'),
+            rsvpDeadline
+              ? tr('Termin RSVP · ') +
+                rsvpDeadline.toLocaleString(getIntlLocale(), {
                   dateStyle: 'long',
                   timeStyle: 'short',
                 })
-              : 'Odpowiedzi do rozpoczęcia wydarzenia',
+              : tr('Odpowiedzi do rozpoczęcia wydarzenia'),
             d.allowPlusOne
-              ? 'Osoby towarzyszące dozwolone'
-              : 'Bez osób towarzyszących',
-            d.dresscode && 'Strój · ' + d.dresscode,
+              ? tr('Osoby towarzyszące dozwolone')
+              : tr('Bez osób towarzyszących'),
+            d.dresscode && tr('Strój · ') + d.dresscode,
             d.additionalInfo,
           ],
         ];
@@ -1050,9 +965,9 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={() => goTo(i + 1, true)}
-                aria-label={'Edytuj · ' + steps[i].title}
+                aria-label={tr('Edytuj · ') + steps[i].title}
               >
-                <Pencil size={14} /> Edytuj
+                <Pencil size={14} /> {tr('Edytuj')}
               </button>
             </header>
             {lines.map((line, j) => line && <p key={j}>{line}</p>)}
@@ -1080,33 +995,32 @@ const CreateEvent: React.FC<CreateEventProps> = ({
         <section className="event-quota" aria-live="polite">
           {countFailed ? (
             <>
-              <h1>Nie udało się sprawdzić limitu wydarzeń</h1>
+              <h1>{tr('Nie udało się sprawdzić limitu wydarzeń')}</h1>
               <button
                 type="button"
                 className="pp-btn pp-btn--primary"
                 onClick={retryCount}
               >
-                Spróbuj ponownie
+                {tr('Spróbuj ponownie')}
               </button>
             </>
           ) : eventCount === null ? (
-            <p role="status">Sprawdzam limit wydarzeń…</p>
+            <p role="status">{tr('Sprawdzam limit wydarzeń…')}</p>
           ) : (
             <>
               <span className="event-quota__icon">
                 <Crown size={28} aria-hidden="true" />
               </span>
-              <h1>Osiągnięto limit wydarzeń</h1>
+              <h1>{tr('Osiągnięto limit wydarzeń')}</h1>
               <p>
-                Plan <strong>{planDisplayName}</strong> · wykorzystano{' '}
+                {tr('Plan')} <strong>{planDisplayName}</strong> {tr('· wykorzystano')}{' '}
                 <strong>
-                  {Math.max(eventCount, eventLimit)} z {eventLimit}
+                  {tr('{{part}} z {{total}}', { part: Math.max(eventCount, eventLimit), total: eventLimit })}
                 </strong>{' '}
-                wydarzeń.
+                {tr('wydarzeń.')}
               </p>
               <p>
-                Wybierz wyższy plan lub usuń niepotrzebne wydarzenie, aby
-                utworzyć kolejne.
+                {tr('Wybierz wyższy plan lub usuń niepotrzebne wydarzenie, aby utworzyć kolejne.')}
               </p>
               <Link
                 className="pp-btn pp-btn--primary"
@@ -1114,17 +1028,17 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 target={dirty ? '_blank' : undefined}
                 rel="noopener noreferrer"
               >
-                {userPlan === 'starter' ? 'Ulepsz plan' : 'Porównaj plany'}
-                {dirty ? ' w nowej karcie' : ''} <ArrowRight size={17} />
+                {userPlan === 'starter' ? tr('Ulepsz plan') : tr('Porównaj plany')}
+                {dirty ? tr(' w nowej karcie') : ''} <ArrowRight size={17} />
               </Link>
             </>
           )}
           {dirty ? (
             <p>
-              Twoje dane pozostaną w kreatorze, dopóki ta karta jest otwarta.
+              {tr('Twoje dane pozostaną w kreatorze, dopóki ta karta jest otwarta.')}
             </p>
           ) : (
-            <Link to="/dashboard/events">Wróć do wydarzeń</Link>
+            <Link to="/dashboard/events">{tr('Wróć do wydarzeń')}</Link>
           )}
           {dirty && (
             <Link
@@ -1132,7 +1046,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Otwórz wydarzenia w nowej karcie
+              {tr('Otwórz wydarzenia w nowej karcie')}
             </Link>
           )}
         </section>
@@ -1150,19 +1064,19 @@ const CreateEvent: React.FC<CreateEventProps> = ({
           disabled={isLoading}
         >
           <ArrowLeft size={18} />
-          Wróć do wydarzeń
+          {tr('Wróć do wydarzeń')}
         </button>
 
         <PageHeader
-          title={isEditing ? 'Edytuj wydarzenie' : 'Nowe wydarzenie'}
-          subtitle={`Krok ${currentStep} z ${totalSteps}`}
+          title={isEditing ? tr('Edytuj wydarzenie') : tr('Nowe wydarzenie')}
+          subtitle={tr('Krok {{currentStep}} z {{totalSteps}}', { currentStep, totalSteps })}
           icon={Calendar}
           className="create-event__page-header"
         />
 
         <nav
           className="event-studio__rail"
-          aria-label="Kroki tworzenia wydarzenia"
+          aria-label={tr('Kroki tworzenia wydarzenia')}
         >
           {steps.map(step => (
             <button
@@ -1207,7 +1121,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                       onClick={() => goTo(currentStep - 1, editingSection)}
                       disabled={isLoading}
                     >
-                      Wstecz
+                      {tr('Wstecz')}
                     </button>
                   )}
                 </div>
@@ -1224,15 +1138,15 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                       {currentStep === totalSteps ? (
                         <>
                           <Save size={20} />
-                          {isEditing ? 'Zapisz zmiany' : 'Stwórz wydarzenie'}
+                          {isEditing ? tr('Zapisz zmiany') : tr('Stwórz wydarzenie')}
                         </>
                       ) : (
                         <>
                           {editingSection
-                            ? 'Do podsumowania'
+                            ? tr('Do podsumowania')
                             : currentStep === 3
-                              ? 'Podsumowanie'
-                              : 'Dalej'}
+                              ? tr('Podsumowanie')
+                              : tr('Dalej')}
                           <ArrowRight size={17} />
                         </>
                       )}
@@ -1256,7 +1170,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
         onClose={() => {
           setShowDiscardModal(false);
         }}
-        title="Porzucić zmiany?"
+        title={tr('Porzucić zmiany?')}
         size="sm"
         footer={
           <>
@@ -1267,20 +1181,20 @@ const CreateEvent: React.FC<CreateEventProps> = ({
                 setShowDiscardModal(false);
               }}
             >
-              Kontynuuj edycję
+              {tr('Kontynuuj edycję')}
             </button>
             <button
               type="button"
               className="pp-btn pp-btn--danger"
               onClick={() => navigate('/dashboard/events')}
             >
-              Porzuć zmiany
+              {tr('Porzuć zmiany')}
             </button>
           </>
         }
       >
         <p className="create-event__discard-message">
-          Masz niezapisane zmiany. Czy na pewno chcesz je porzucić?
+          {tr('Masz niezapisane zmiany. Czy na pewno chcesz je porzucić?')}
         </p>
       </Modal>
     </div>

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React from 'react';
 import {
   Calendar,
@@ -13,24 +14,24 @@ const OptimizationTips: React.FC = () => {
   const tips = [
     {
       icon: <Calendar size={18} />,
-      category: 'Planowanie',
-      title: 'Optymalne daty',
-      description: 'Piątki i soboty mają najwyższy wskaźnik potwierdzeń',
+      category: tr('Planowanie'),
+      title: tr('Optymalne daty'),
+      description: tr('Piątki i soboty mają najwyższy wskaźnik potwierdzeń'),
       type: 'success',
     },
     {
       icon: <Clock size={18} />,
-      category: 'Przypomnienia',
-      title: 'Automatyzacja',
+      category: tr('Przypomnienia'),
+      title: tr('Automatyzacja'),
       description:
-        'Włącz automatyczne przypomnienia na 3 dni przed wydarzeniem',
+        tr('Włącz automatyczne przypomnienia na 3 dni przed wydarzeniem'),
       type: 'warning',
     },
     {
       icon: <Send size={18} />,
-      category: 'Komunikacja',
-      title: 'Personalizacja',
-      description: 'Spersonalizowane zaproszenia zwiększają odpowiedzi o 45%',
+      category: tr('Komunikacja'),
+      title: tr('Personalizacja'),
+      description: tr('Spersonalizowane zaproszenia zwiększają odpowiedzi o 45%'),
       type: 'info',
     },
   ];
@@ -38,15 +39,15 @@ const OptimizationTips: React.FC = () => {
   const insights = [
     {
       value: '76%',
-      label: 'średnia frekwencja',
+      label: tr('średnia frekwencja'),
       trend: '+12%',
-      description: 'lepiej niż średnia',
+      description: tr('lepiej niż średnia'),
     },
     {
       value: '2.3',
       label: 'dni do odpowiedzi',
       trend: '-15%',
-      description: 'szybciej niż zwykle',
+      description: tr('szybciej niż zwykle'),
     },
   ];
 
@@ -55,7 +56,7 @@ const OptimizationTips: React.FC = () => {
       <div className="optimization-tips__header">
         <div className="optimization-tips__title">
           <Sparkles size={20} />
-          <h3>Optymalizacje i porady</h3>
+          <h3>{tr('Optymalizacje i porady')}</h3>
         </div>
         <Trophy className="optimization-tips__trophy" size={20} />
       </div>
@@ -107,7 +108,7 @@ const OptimizationTips: React.FC = () => {
         {/* Action Section */}
         <button className="optimization-tips__action">
           <Bell size={16} />
-          Włącz wszystkie sugestie
+          {tr('Włącz wszystkie sugestie')}
         </button>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/tr';
+import { getIntlLocale } from '../../utils/locale';
 // services/firebase/eventService.ts
 import {
   collection,
@@ -82,7 +84,7 @@ function verifyEventEdit(original: Event, current: Event, patch: UpdateEventData
   for (const key of keys) {
     if (JSON.stringify(original[key]) !== JSON.stringify(current[key])) {
       throw Object.assign(new Error(
-        'Wydarzenie zmieniło się w trakcie edycji. Odśwież stronę i sprawdź aktualne dane.'
+        tr('Wydarzenie zmieniło się w trakcie edycji. Odśwież stronę i sprawdź aktualne dane.')
       ), { code: 'failed-precondition' });
     }
   }
@@ -192,7 +194,13 @@ export function summarizeEvents(events: Event[], now = new Date()): EventStats {
       0
     ),
     responseRate: invited
-      ? Math.round(((acceptedGuests + declinedGuests) * 100) / invited)
+      ? Math.round(
+          ((acceptedGuests +
+            declinedGuests +
+            active.reduce((sum, event) => sum + (event.maybeCount || 0), 0)) *
+            100) /
+            invited
+        )
       : 0,
     eventsThisMonth: recent.length,
     guestsThisMonth: places(recent),
@@ -291,10 +299,10 @@ export class EventService {
 
       const created = await this.getEventById(docRef.id, userId);
       if (!created)
-        throw new Error('Nie udało się odczytać zapisanego wydarzenia.');
+        throw new Error(tr('Nie udało się odczytać zapisanego wydarzenia.'));
       return created;
     } catch (error: any) {
-      throw new Error(`Błąd podczas tworzenia wydarzenia: ${error.message}`);
+      throw new Error(tr('Błąd podczas tworzenia wydarzenia: {{message}}', { message: error.message }));
     }
   }
 
@@ -369,7 +377,7 @@ export class EventService {
       if (updateData.image) {
         const owner = existingSnap.data()?.userId;
         if (!owner || owner !== auth.currentUser?.uid)
-          throw new Error('Brak dostępu do wydarzenia.');
+          throw new Error(tr('Brak dostępu do wydarzenia.'));
         updateFields.imageUrl = await uploadEventImage(owner, updateData.image);
         updateFields.coverSource = 'photo';
       }
@@ -398,7 +406,7 @@ export class EventService {
         await runTransaction(db, async tx => {
           const snapshot = await tx.get(eventRef);
           if (!snapshot.exists() || !existingSnap.exists()) {
-            throw Object.assign(new Error('Wydarzenie już nie istnieje.'), { code: 'not-found' });
+            throw Object.assign(new Error(tr('Wydarzenie już nie istnieje.')), { code: 'not-found' });
           }
           const current = this.convertFirebaseEventToEvent(eventId, snapshot.data() as FirebaseEvent);
           const baseline = original ?? this.convertFirebaseEventToEvent(eventId, existingSnap.data() as FirebaseEvent);
@@ -414,7 +422,7 @@ export class EventService {
         await releaseCover(owner, existingSnap.data()?.imageUrl);
       return await this.finishEventUpdate(eventId, owner || '', updateData);
     } catch (error: any) {
-      throw new Error(`Błąd podczas aktualizacji wydarzenia: ${error.message}`);
+      throw new Error(tr('Błąd podczas aktualizacji wydarzenia: {{message}}', { message: error.message }));
     }
   }
 
@@ -461,7 +469,9 @@ export class EventService {
         type: updateData.status === 'cancelled' ? 'event_cancelled' : 'event_updated',
         eventTitle: eventData.title,
         message: updateData.status === 'cancelled'
-          ? `Anulowano wydarzenie "${eventData.title}"`
+          ? `Odwołano wydarzenie "${eventData.title}"`
+          : updateData.status === 'active'
+          ? `Przywrócono wydarzenie "${eventData.title}"`
           : `Zaktualizowano wydarzenie "${eventData.title}"`,
         eventId,
       },
@@ -478,7 +488,7 @@ export class EventService {
       // Pobierz dane wydarzenia przed usunięciem
       const eventDoc = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
       if (!eventDoc.exists()) {
-        throw new Error('Wydarzenie nie istnieje');
+        throw new Error(tr('Wydarzenie nie istnieje'));
       }
 
       const eventData = eventDoc.data() as FirebaseEvent;
@@ -523,7 +533,7 @@ export class EventService {
       }
 
     } catch (error: any) {
-      throw new Error(`Błąd podczas usuwania wydarzenia: ${error.message}`);
+      throw new Error(tr('Błąd podczas usuwania wydarzenia: {{message}}', { message: error.message }));
     }
   }
 
@@ -556,7 +566,7 @@ export class EventService {
     // Kopia już istnieje. Błąd dostawy nie może spowodować ponownego kopiowania.
     try {
       const copy = await this.getEventById(id, userId);
-      if (!copy) throw new Error('Brak kopii');
+      if (!copy) throw new Error(tr('Brak kopii'));
       const { NewRSVPService } = await import('./newRSVPService');
       const invitations = await NewRSVPService.generateInvitationsForEvent(id);
       let sent = 0;
@@ -572,7 +582,7 @@ export class EventService {
       if (!invitations.length || sent !== invitations.length) {
         return {
           id,
-          warning: `Kopia powstała. Wysłano ${sent} z ${invitations.length} zaproszeń. Sprawdź listę gości.`,
+          warning: tr('Kopia powstała. Wysłano {{sent}} z {{length}} zaproszeń. Sprawdź listę gości.', { sent, length: invitations.length }),
         };
       }
       return { id };
@@ -580,7 +590,7 @@ export class EventService {
       return {
         id,
         warning:
-          'Kopia powstała. Sprawdź historię wysyłki przed ponowieniem zaproszeń.',
+          tr('Kopia powstała. Sprawdź historię wysyłki przed ponowieniem zaproszeń.'),
       };
     }
   }
@@ -664,7 +674,7 @@ export class EventService {
         hasMore,
       };
     } catch (error: any) {
-      throw new Error(`Błąd podczas pobierania wydarzeń: ${error.message}`);
+      throw new Error(tr('Błąd podczas pobierania wydarzeń: {{message}}', { message: error.message }));
     }
   }
 
@@ -687,7 +697,7 @@ export class EventService {
     const chart = Array.from({ length: 6 }, (_, index) => {
       const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
       return {
-        month: date.toLocaleDateString('pl-PL', { month: 'short' }),
+        month: date.toLocaleDateString(getIntlLocale(), { month: 'short' }),
         events: 0,
         guests: 0,
         date,

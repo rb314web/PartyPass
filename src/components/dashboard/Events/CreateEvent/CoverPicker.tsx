@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import { Check } from 'lucide-react';
 import {
@@ -26,12 +27,12 @@ export default function CoverPicker({ value, onChange }: CoverPickerProps) {
   return (
     <fieldset className="cover-picker">
       <legend className="pp-label create-event__label">
-        Motyw wydarzenia i zaproszenia
+        {tr('Motyw wydarzenia i zaproszenia')}
       </legend>
       <div
         className="cover-picker__filters"
         role="group"
-        aria-label="Rodzaj motywu"
+        aria-label={tr('Rodzaj motywu')}
       >
         {(Object.keys(groups) as Array<keyof typeof groups>).map(name => (
           <button
@@ -40,17 +41,17 @@ export default function CoverPicker({ value, onChange }: CoverPickerProps) {
             aria-pressed={group === name}
             onClick={() => setGroup(name)}
           >
-            {name}
+            {tr(name)}
           </button>
         ))}
       </div>
       <p className="cover-picker__selection" aria-live="polite">
         {selected ? (
           <>
-            Wybrany motyw <strong>{selected[1]}</strong>
+            {tr('Wybrany motyw')} <strong>{tr(selected[1])}</strong>
           </>
         ) : (
-          'Wybierz motyw zamiast zdjęcia'
+          tr('Wybierz motyw zamiast zdjęcia')
         )}
       </p>
       <div className="cover-picker__grid">
@@ -66,7 +67,7 @@ export default function CoverPicker({ value, onChange }: CoverPickerProps) {
             <span className="event-cover" data-pattern={key}>
               {key === value && <Check size={18} aria-hidden="true" />}
             </span>
-            <span>{title}</span>
+            <span>{tr(title)}</span>
           </label>
         ))}
       </div>

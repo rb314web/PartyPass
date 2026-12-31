@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import { Zap, Clock, Target } from 'lucide-react';
 import { formatDurationHours } from '../../../../utils/analyticsDisplay';
@@ -13,9 +14,9 @@ interface ResponsePaceCardProps {
 }
 
 const SEGMENTS = [
-  { key: 'fast' as const, label: 'Szybkie', hint: '< 24 h', icon: Zap, color: '#6db89a' },
-  { key: 'medium' as const, label: 'Średnie', hint: '1–7 dni', icon: Clock, color: '#d9a066' },
-  { key: 'slow' as const, label: 'Powolne', hint: '> 7 dni', icon: Target, color: '#94a3b8' },
+  { key: 'fast' as const, get label() { return tr('Szybkie'); }, hint: '< 24 h', icon: Zap, color: '#6db89a' },
+  { key: 'medium' as const, get label() { return tr('Średnie'); }, get hint() { return tr('1–7 dni'); }, icon: Clock, color: '#d9a066' },
+  { key: 'slow' as const, get label() { return tr('Powolne'); }, get hint() { return tr('> 7 dni'); }, icon: Target, color: '#94a3b8' },
 ];
 
 const ResponsePaceCard: React.FC<ResponsePaceCardProps> = ({
@@ -36,7 +37,7 @@ const ResponsePaceCard: React.FC<ResponsePaceCardProps> = ({
           <div
             className="response-pace-card__stack"
             role="img"
-            aria-label="Rozkład tempa odpowiedzi gości"
+            aria-label={tr('Rozkład tempa odpowiedzi gości')}
           >
             {SEGMENTS.map(segment => {
               const value =
@@ -98,18 +99,18 @@ const ResponsePaceCard: React.FC<ResponsePaceCardProps> = ({
         </>
       ) : (
         <div className="response-pace-card__empty">
-          <p>Brak danych o czasie odpowiedzi w tym okresie.</p>
+          <p>{tr('Brak danych o czasie odpowiedzi w tym okresie.')}</p>
         </div>
       )}
 
       <div className="response-pace-card__footer">
         <span>
-          Średni czas:{' '}
+          {tr('Średni czas:')}{' '}
           <strong>{formatDurationHours(averageHours)}</strong>
         </span>
         {untracked > 0 && (
           <span className="response-pace-card__footer-note">
-            {untracked} bez pełnego znacznika czasu
+            {tr('{{untracked}} bez pełnego znacznika czasu', { untracked })}
           </span>
         )}
       </div>

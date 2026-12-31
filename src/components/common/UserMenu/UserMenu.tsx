@@ -1,209 +1,132 @@
-// components/common/UserMenu/UserMenu.tsx
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
-  User,
-  Settings,
-  LogOut,
   ChevronDown,
   Crown,
-  Mail,
-  Shield,
   LayoutDashboard,
+  LogOut,
+  Settings,
 } from 'lucide-react';
+import type { User } from '../../../types';
 import './UserMenu.scss';
 
-export interface UserData {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  avatar?: string;
-  planType?: 'starter' | 'pro' | 'enterprise';
-}
+const PLAN_LABELS = {
+  starter: 'Starter',
+  pro: 'Pro',
+  enterprise: 'Enterprise',
+} as const;
 
-export interface UserMenuProps {
-  user: UserData;
+interface UserMenuProps {
+  user: Pick<
+    User,
+    'email' | 'firstName' | 'lastName' | 'avatar' | 'planType'
+  >;
   onLogout: () => void;
-  variant?: 'header' | 'sidebar';
-  className?: string;
 }
 
-const UserMenu: React.FC<UserMenuProps> = ({
-  user,
-  onLogout,
-  variant = 'header',
-  className = '',
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+/** Account button with a short list of links; CSS animates both directions. */
+const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout }) => {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
-  // Close on outside click
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('keydown', handleEscapeKey);
-    }
-
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscapeKey);
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen]);
+  }, [open]);
 
-  const handleEscapeKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      setIsOpen(false);
-    }
-  };
-
-  const getPlanBadge = () => {
-    const badges = {
-      starter: { label: 'Starter', color: 'gray', icon: <Mail size={12} /> },
-      pro: { label: 'Pro', color: 'primary', icon: <Crown size={12} /> },
-      enterprise: {
-        label: 'Enterprise',
-        color: 'gold',
-        icon: <Shield size={12} />,
-      },
-    };
-    return badges[user.planType || 'starter'];
-  };
-
-  const handleNavigate = (path: string) => {
-    navigate(path);
-    setIsOpen(false);
-  };
-
-  const handleLogoutClick = () => {
-    setIsOpen(false);
-    onLogout();
-  };
-
-  const menuClasses = [
-    'user-menu',
-    `user-menu--${variant}`,
-    isOpen && 'user-menu--open',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  const planBadge = getPlanBadge();
-  const userInitials = `${user.firstName[0]}${user.lastName[0]}`;
+  const close = () => setOpen(false);
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
+  const initials = [user.firstName, user.lastName]
+    .map(name => name?.charAt(0) ?? '')
+    .join('');
 
   return (
-    <div ref={menuRef} className={menuClasses}>
+    <div
+      ref={root}
+      className={`user-menu${open ? ' user-menu--open' : ''}`}
+      onBlur={event => {
+        // Tabbing past the last item leaves the menu.
+        const next = event.relatedTarget;
+        if (next && !event.currentTarget.contains(next)) close();
+      }}
+    >
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        ref={trigger}
+        type="button"
         className="user-menu__trigger"
-        aria-label={`Menu użytkownika ${user.firstName}`}
-        aria-expanded={isOpen}
-        aria-haspopup="true"
+        aria-label={`${t('header.accountMenu')}: ${fullName || user.email}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(value => !value)}
       >
-        <div className="user-menu__avatar" aria-hidden="true">
-          {user.avatar ? (
-            <img
-              src={user.avatar}
-              alt={`${user.firstName} ${user.lastName}`}
-              className="user-menu__avatar-img"
-            />
-          ) : (
-            <span className="user-menu__avatar-initials">{userInitials}</span>
-          )}
-        </div>
-        <div className="user-menu__info">
-          <span className="user-menu__name">
-            {user.firstName} {user.lastName}
-          </span>
-          <span
-            className={`user-menu__plan user-menu__plan--${planBadge.color}`}
-          >
-            {planBadge.icon}
-            {planBadge.label}
-          </span>
-        </div>
+        <span className="user-menu__avatar" aria-hidden="true">
+          {user.avatar ? <img src={user.avatar} alt="" /> : initials}
+        </span>
+        <span className="user-menu__name">{user.firstName || user.email}</span>
         <ChevronDown
           size={16}
-          className={`user-menu__chevron ${isOpen ? 'user-menu__chevron--open' : ''}`}
+          className="user-menu__chevron"
+          aria-hidden="true"
         />
       </button>
 
-      {isOpen && (
-        <div className="user-menu__dropdown" role="menu">
-          <div className="user-menu__dropdown-header">
-            <div className="user-menu__dropdown-avatar">
-              {user.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={`${user.firstName} ${user.lastName}`}
-                />
-              ) : (
-                <span>{userInitials}</span>
-              )}
-            </div>
-            <div className="user-menu__dropdown-info">
-              <div className="user-menu__dropdown-name">
-                {user.firstName} {user.lastName}
-              </div>
-              <div className="user-menu__dropdown-email">{user.email}</div>
-              <div
-                className={`user-menu__dropdown-badge user-menu__dropdown-badge--${planBadge.color}`}
-              >
-                {planBadge.icon}
-                {planBadge.label}
-              </div>
-            </div>
-          </div>
-
-          <div className="user-menu__dropdown-divider" />
-
-          <button
-            onClick={() => handleNavigate('/dashboard')}
-            className="user-menu__dropdown-item"
-            role="menuitem"
+      <div id={panelId} className="user-menu__panel">
+        <p className="user-menu__account">
+          {fullName && <strong>{fullName}</strong>}
+          <span>{user.email}</span>
+        </p>
+        <nav className="user-menu__group" aria-label={t('header.accountMenu')}>
+          <Link className="user-menu__item" to="/dashboard" onClick={close}>
+            <LayoutDashboard size={18} aria-hidden="true" />
+            {t('nav.dashboard')}
+          </Link>
+          <Link className="user-menu__item" to="/dashboard/plan" onClick={close}>
+            <Crown size={18} aria-hidden="true" />
+            {t('nav.plan')}
+            <span className="user-menu__plan">
+              {PLAN_LABELS[user.planType] ?? PLAN_LABELS.starter}
+            </span>
+          </Link>
+          <Link
+            className="user-menu__item"
+            to="/dashboard/settings"
+            onClick={close}
           >
-            <LayoutDashboard size={18} />
-            <span>Dashboard</span>
-          </button>
-
+            <Settings size={18} aria-hidden="true" />
+            {t('nav.settings')}
+          </Link>
+        </nav>
+        <div className="user-menu__group">
           <button
-            onClick={() => handleNavigate('/dashboard/settings')}
-            className="user-menu__dropdown-item"
-            role="menuitem"
+            type="button"
+            className="user-menu__item user-menu__item--logout"
+            onClick={() => {
+              close();
+              onLogout();
+            }}
           >
-            <User size={18} />
-            <span>Profil</span>
-          </button>
-
-          <button
-            onClick={() => handleNavigate('/dashboard/settings')}
-            className="user-menu__dropdown-item"
-            role="menuitem"
-          >
-            <Settings size={18} />
-            <span>Ustawienia</span>
-          </button>
-
-          <div className="user-menu__dropdown-divider" />
-
-          <button
-            onClick={handleLogoutClick}
-            className="user-menu__dropdown-item user-menu__dropdown-item--danger"
-            role="menuitem"
-          >
-            <LogOut size={18} />
-            <span>Wyloguj się</span>
+            <LogOut size={18} aria-hidden="true" />
+            {t('nav.logout')}
           </button>
         </div>
-      )}
+      </div>
     </div>
   );
 };

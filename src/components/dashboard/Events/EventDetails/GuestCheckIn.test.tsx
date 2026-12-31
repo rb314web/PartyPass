@@ -140,7 +140,7 @@ it('keeps check-in suspended across guest updates until the event resumes', asyn
     mock.event(event('cancelled'));
     mock.guests({ docs: [] });
   });
-  expect(screen.getByRole('alert')).toHaveTextContent('Wydarzenie anulowane');
+  expect(screen.getByRole('alert')).toHaveTextContent('Wydarzenie odwołane');
   expect(screen.queryByRole('button', { name: 'Skanuj QR' })).toBeNull();
   act(() => mock.event(event('active')));
   expect(

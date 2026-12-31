@@ -356,7 +356,7 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
     await event.update({ rsvpDeadline: new Date(Date.now() - 60000) });
     await guest.reload();
     await expect(guest.getByText('Czas na odpowiedź już minął')).toBeVisible();
-    await expect(guest.getByText(title)).toHaveCount(0);
+    await expect(guest.getByText(title)).toBeVisible();
     await expect(guest.locator('.rsvp-form-card')).toHaveCount(0);
     await page.getByRole('button', { name: 'Wejście i QR' }).click();
     const entry = page.locator('.guest-entry');
@@ -460,6 +460,55 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
     expect(
       (await db.collection(name).where('eventId', '==', copyId).get()).empty
     ).toBe(true);
+});
+
+test.describe('Zmiana czasu', () => {
+  test.use({ timezoneId: 'Europe/Warsaw' });
+  const march = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 2, 31));
+  march.setUTCDate(31 - march.getUTCDay());
+
+  test('ostrzeżenie o terminie przypomnienia uwzględnia strefę wydarzenia', async ({ page }) => {
+    const { uid } = await login(page);
+    // Sunday 18:00 UTC. On Saturday the reminder is due at 18:00 UTC,
+    // thirty minutes after RSVP closes, despite the Warsaw clock change.
+    const date = new Date(+march + 18 * 3600000);
+    const rsvpDeadline = new Date(+date - 24.5 * 3600000);
+    const event = await db.collection('events').add({
+      userId: uid, title: 'Wiosna', location: 'Londyn', description: 'Spotkanie',
+      date, rsvpDeadline, timeZone: 'UTC', createdAt: new Date(),
+      status: 'active', maxGuests: 10, guestCount: 0,
+    });
+    await page.goto('/dashboard/events/edit/' + event.id);
+    await expect(page.getByText(/Po zamknięciu RSVP/)).toHaveCount(1);
+    await page.locator('#rsvpDeadlineTime').fill('18:30');
+    await expect(page.getByText(/Po zamknięciu RSVP/)).toHaveCount(0);
+  });
+
+  test('kreator odrzuca nieistniejącą godzinę wydarzenia i terminu RSVP', async ({ page }) => {
+    await login(page);
+    await page.goto('/dashboard/events/create');
+    await page.locator('[name=title]').fill('Wiosna');
+    await page.locator('textarea[name=description]').fill('Spotkanie');
+    const next = page.getByRole('button', { name: 'Dalej' });
+    await next.click();
+    const day = march.toISOString().slice(0, 10);
+    await page.locator('[name=date]').fill(day);
+    await page.locator('[name=time]').fill('02:30');
+    await page.getByPlaceholder(/Sala konferencyjna/).fill('Warszawa');
+    await next.click();
+    await expect(page.locator('[name=time]')).toBeFocused();
+    await expect(page.getByText(/Ta godzina nie istnieje/)).toBeVisible();
+    await page.locator('[name=time]').fill('04:00');
+    await next.click();
+    await page.locator('[name=rsvpDeadlineDate]').fill(day);
+    await page.locator('[name=rsvpDeadlineTime]').fill('02:30');
+    const review = page.locator('.create-event__navigation').getByRole('button', { name: 'Podsumowanie' });
+    await review.click();
+    await expect(page.getByText(/Nieprawidłowy termin RSVP/)).toBeVisible();
+    await page.locator('[name=rsvpDeadlineTime]').fill('01:30');
+    await review.click();
+    await expect(page.locator('.event-studio__review').first()).toContainText('Wiosna');
+  });
 });
 
 test('limit wydarzeń blokuje kreator przed wpisaniem danych i prowadzi do planów', async ({
@@ -628,7 +677,7 @@ test('wejście aktualizuje listę po dodaniu gościa na drugim stanowisku', asyn
   await expect(entry.locator('header b')).toHaveText('0 / 1');
   await expect(entry).not.toContainText('Anna Test');
   await event.update({status: 'cancelled'});
-  await expect(entry.getByRole('alert')).toContainText('Wydarzenie anulowane');
+  await expect(entry.getByRole('alert')).toContainText('Wydarzenie odwołane');
   await expect(entry.locator('.guest-entry__row')).toHaveCount(0);
   await event.update({status: 'active'});
   await expect(entry).toContainText('Jan Test');
@@ -636,7 +685,7 @@ test('wejście aktualizuje listę po dodaniu gościa na drugim stanowisku', asyn
   await expect(entry).toContainText('Odwołane spotkanie');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Wejście i QR' })).toBeDisabled();
-  await expect(page.locator('[data-state="cancelled"]')).toContainText('Anulowane');
+  await expect(page.locator('[data-state="cancelled"]')).toContainText('Odwołane');
 });
 
 test('potwierdzenie telefonu i ręczne zmiany statusu pary w panelu organizatora', async ({
@@ -1197,4 +1246,399 @@ test('starszy formularz nie nadpisuje nowego terminu ani anulowania', async ({ p
   await page.reload();
   await expect(title).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Wznów wydarzenie/ })).toHaveCount(0);
+});
+
+test('reset hasła pokazuje potwierdzenie, a błąd rejestracji zachowuje dane formularza', async ({ page }) => {
+  const owner = await createOwner();
+  await localOnly(page);
+  await page.goto('/forgot-password?lang=pl');
+  await page.locator('input[name=email]').fill(owner.email);
+  await page.locator('form button[type=submit]').click();
+  await expect(page.getByText('Jeśli konto istnieje, wysłaliśmy wiadomość')).toBeVisible();
+
+  await page.goto('/register?lang=pl');
+  await page.locator('[name=firstName]').fill('Jan');
+  await page.locator('[name=lastName]').fill('Test');
+  await page.locator('[name=email]').fill(owner.email);
+  await page.locator('form button[type=submit]').click();
+  await page.locator('[name=password]').fill('Haslo12345!');
+  await page.locator('[name=confirmPassword]').fill('Haslo12345!');
+  await page.locator('.register-flow__terms .gate__check-mark').click();
+  await page.locator('form button[type=submit]').click();
+  await expect(page.getByText('Użytkownik z tym adresem email już istnieje')).toBeVisible();
+  await expect(page.locator('[name=password]')).toHaveValue('Haslo12345!');
+});
+
+test('logowanie wraca do otwartej strony i odtwarza brakujący profil', async ({ page }) => {
+  const owner = await createOwner();
+  await db.doc('users/' + owner.uid).delete();
+  await localOnly(page);
+  await page.goto('/dashboard/contacts?lang=pl');
+  await expect(page).toHaveURL(/\/login/);
+  await page.locator('input[name=email]').fill(owner.email);
+  await page.locator('input[name=password]').fill(owner.password);
+  await page.locator('form button[type=submit]').click();
+  await expect(page).toHaveURL(/\/dashboard\/contacts/);
+  expect((await db.doc('users/' + owner.uid).get()).data()).toMatchObject({
+    email: owner.email,
+    planType: 'starter',
+  });
+});
+
+test('zmiana i usuwanie konta pokazują wynik bez zamykania formularza', async ({ page }) => {
+  const owner = await login(page);
+  await page.goto('/dashboard/settings');
+  await page.getByRole('tab', { name: /Bezpieczeństwo/ }).click();
+  await page.locator('#security-current-password').fill('zle-haslo');
+  await page.locator('#security-new-password').fill('NoweHaslo123!');
+  await page.locator('#security-confirm-password').fill('NoweHaslo123!');
+  const save = page.locator('form button[type=submit]');
+  await save.click();
+  await expect(page.getByText('Nieprawidłowe hasło')).toBeVisible();
+  await page.locator('#security-current-password').fill(owner.password);
+  await save.click();
+  await expect(page.getByText('Hasło zostało zmienione')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Usuń konto' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Twoje hasło').fill('zle-haslo');
+  await dialog.getByPlaceholder('USUŃ KONTO').fill('USUŃ KONTO');
+  await dialog.getByRole('button', { name: 'Usuń konto' }).click();
+  await expect(dialog.getByText('Nieprawidłowe hasło')).toBeVisible();
+});
+
+test('aktywności usuwają tylko własne wygasłe powiadomienia', async ({ page }) => {
+  const { uid } = await login(page);
+  const add = (userId: string, expiresAt: Date | null) =>
+    db.collection('notifications').add({
+      userId, expiresAt, type: 'activity', priority: 'low', title: 'Test',
+      message: 'Test', read: false, timestamp: new Date(), createdAt: new Date(),
+    });
+  const past = new Date(Date.now() - 1000);
+  const expired = await add(uid, past);
+  const kept = [
+    await add(uid, null),
+    await add(uid, new Date(Date.now() + 86400000)),
+    await add('inne-konto', past),
+  ];
+  await page.goto('/dashboard/activities');
+  await expect.poll(async () => (await expired.get()).exists).toBe(false);
+  for (const row of kept) expect((await row.get()).exists).toBe(true);
+});
+
+test('gość widzi opis, a organizator na bieżąco dietę, wiadomość i notatkę', async ({ page, browser }) => {
+  const { uid } = await login(page);
+  const now = new Date();
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Kolacja', location: 'Poznań', description: 'Opis dla gości',
+    date: new Date(Date.now() + 86400000), createdAt: now, updatedAt: now,
+    status: 'active', maxGuests: 1, guestCount: 1, pendingCount: 1,
+    acceptedCount: 0, declinedCount: 0, allowPlusOne: true,
+  });
+  // The contact was deleted earlier; the invitation stays editable.
+  const row = await db.collection('guests').add({
+    userId: uid, eventId: event.id, firstName: 'Ala', lastName: 'Test',
+    email: 'ala@example.test', status: 'pending', invitedSeatCount: 1,
+    invitationKind: 'individual', eventSpecificNotes: 'Stolik 7',
+    createdAt: now, invitedAt: now,
+  });
+  await db.collection('rsvpTokens').add({
+    eventId: event.id, eventGuestId: row.id, token: 'opis-' + row.id,
+    createdAt: now, expiresAt: new Date(Date.now() + 86400000),
+  });
+  await page.goto('/dashboard/events/' + event.id);
+  const status = page.getByTitle('Zmień status');
+  await expect(status).toHaveAttribute('data-status', 'pending');
+
+  const guest = await browser.newPage({ locale: 'pl-PL' });
+  try {
+    await localOnly(guest);
+    await guest.goto(new URL('/rsvp/opis-' + row.id + '?lang=pl', page.url()).href);
+    await expect(guest.getByText('Opis dla gości')).toBeVisible();
+    await guest.locator('.rsvp-option--accepted').click();
+    await guest.locator('#invite-diet').fill('bez orzechów');
+    await guest.locator('#invite-notes').fill('Będę później');
+    await guest.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
+    await expect(guest.getByRole('button', { name: 'Zmień odpowiedź' })).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+  // No reload of the organizer's page.
+  await expect(status).toHaveAttribute('data-status', 'accepted');
+  const list = page.locator('.event-details__guest');
+  await expect(list).toContainText('Dieta: bez orzechów');
+  await expect(list).toContainText('Wiadomość od gościa: Będę później');
+  await expect(list).toContainText('Twoja notatka: Stolik 7');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Pobierz listę' }).click();
+  const csv = await readFile(await (await download).path(), 'utf8');
+  expect(csv).toContain('"bez orzechów";"Będę później";"Stolik 7"');
+
+  // A full event explains why the new person is missing.
+  await page.getByRole('button', { name: 'Dodaj gości' }).click();
+  await page.getByRole('button', { name: 'Dodaj nowy kontakt' }).click();
+  await page.getByPlaceholder('Wprowadź imię').fill('Nowy');
+  await page.getByPlaceholder('Wprowadź nazwisko').fill('Gość');
+  await page.getByPlaceholder('np. anna@example.com').fill('nowy@example.test');
+  await page.getByRole('button', { name: 'Dodaj kontakt', exact: true }).click();
+  await expect(page.getByText(/zapisano, ale nie dodano go do wydarzenia\. Brak wolnych miejsc\.$/)).toBeVisible();
+
+  await event.update({ maxGuests: 2 });
+  await page.getByTitle('Edytuj informacje o osobie towarzyszącej').click();
+  await page.locator('#plus-one-form').getByLabel('Z osobą towarzyszącą').check();
+  await page.locator('#edit-plusone-firstname').fill('Jan');
+  await page.locator('button[form="plus-one-form"]').click();
+  await expect(page.locator('#plus-one-form')).toHaveCount(0);
+  await expect(list).toContainText('Ala Test i Jan');
+  expect((await event.get()).data()).toMatchObject({ guestCount: 2, pendingCount: 2, acceptedCount: 0 });
+
+  await page.goto('/dashboard/events/edit/' + event.id);
+  await page.locator('[name=maxGuests]').fill('1');
+  await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(page.getByText(/Miejsca zajęte przez zaproszenia: 2/)).toBeVisible();
+  // Another tab adds an invitation after this form was opened.
+  await event.update({ guestCount: 4, maxGuests: 5 });
+  await page.locator('[name=maxGuests]').fill('3');
+  await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(page.getByText(/Miejsca zajęte przez zaproszenia: 4/)).toBeVisible();
+});
+
+test('Menu konta na stronie głównej: linki, klawiatura, zamykanie i wylogowanie', async ({
+  page,
+}) => {
+  const { email } = await login(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?lang=pl');
+  const trigger = page.getByRole('button', { name: 'Menu konta: Ola Test' });
+  const plan = page.getByRole('link', { name: 'Plan Starter' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(plan).toBeHidden();
+
+  await trigger.click();
+  await expect(plan).toBeVisible();
+  await expect(page.locator('.user-menu--open')).toContainText(email);
+  await page.keyboard.press('Escape');
+  await expect(plan).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  // Keyboard: open, walk through every item, leave the menu.
+  await page.keyboard.press('Enter');
+  await expect(plan).toBeVisible();
+  for (const name of ['Dashboard', 'Plan Starter', 'Ustawienia']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Wyloguj się' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(plan).toBeHidden();
+
+  await trigger.click();
+  await page.mouse.click(200, 500);
+  await expect(plan).toBeHidden();
+
+  await trigger.click();
+  await plan.click();
+  await expect(page).toHaveURL(/\/dashboard\/plan$/);
+
+  await page.goto('/?lang=pl');
+  await trigger.click();
+  await page.getByRole('button', { name: 'Wyloguj się' }).click();
+  await expect(trigger).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeVisible();
+});
+
+test('organizator odwołuje i przywraca wydarzenie, a gość widzi aktualny stan', async ({ page, browser }) => {
+  const { uid } = await login(page);
+  const now = new Date();
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Bal zimowy', location: 'Poznań, Stary Rynek 1', description: 'Opis',
+    date: new Date(Date.now() + 3 * 86400000), createdAt: now, updatedAt: now,
+    status: 'active', maxGuests: 5, guestCount: 1, pendingCount: 1,
+    acceptedCount: 0, declinedCount: 0,
+  });
+  const row = await db.collection('guests').add({
+    userId: uid, eventId: event.id, firstName: 'Ala', lastName: 'Test',
+    email: 'ala@example.test', status: 'pending', invitedSeatCount: 1,
+    invitationKind: 'individual', createdAt: now, invitedAt: now,
+  });
+  await db.collection('rsvpTokens').add({
+    eventId: event.id, eventGuestId: row.id, token: 'bal-' + row.id,
+    createdAt: now, expiresAt: new Date(Date.now() + 3 * 86400000),
+  });
+  await page.goto('/dashboard/events/' + event.id);
+  await page.getByRole('button', { name: 'Odwołaj', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Odwołaj wydarzenie' }).click();
+  await expect(page.locator('[data-state="cancelled"]')).toContainText('Odwołane');
+  await expect(page.getByText('Wydarzenie zostało odwołane.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dodaj gości' })).toBeDisabled();
+  expect((await event.get()).get('status')).toBe('cancelled');
+
+  const guest = await browser.newPage({ locale: 'pl-PL' });
+  try {
+    await localOnly(guest);
+    const link = new URL('/rsvp/bal-' + row.id, page.url()).href;
+    await guest.goto(link + '?lang=pl');
+    await expect(guest.getByRole('heading', { name: 'Wydarzenie odwołane' })).toBeVisible();
+    await expect(guest.getByText('Bal zimowy')).toBeVisible();
+    await guest.goto(link + '?lang=en');
+    await expect(guest.getByRole('heading', { name: 'Event cancelled' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Przywróć' }).click();
+    await expect(page.locator('[data-state="active"]')).toBeVisible();
+    await guest.goto(link + '?lang=pl');
+    await guest.locator('.rsvp-option--accepted').click();
+    await guest.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
+    await expect(guest.getByRole('button', { name: 'Zmień odpowiedź' })).toBeVisible();
+
+    // After the deadline the guest still sees when, where and their own reply.
+    await event.update({ rsvpDeadline: new Date(Date.now() - 60000) });
+    await guest.reload();
+    await expect(guest.getByRole('heading', { name: 'Czas na odpowiedź już minął' })).toBeVisible();
+    await expect(guest.getByText('Bal zimowy')).toBeVisible();
+    await expect(guest.getByText(/Stary Rynek 1/)).toBeVisible();
+    await expect(guest.getByText(/^Twoja odpowiedź:/)).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+  const notifications = await db.collection('notifications').where('eventId', '==', event.id).get();
+  expect(notifications.docs.map(doc => doc.get('title'))).toContain('Nowa odpowiedź gościa');
+});
+
+test('wydarzenie z ponad 20 gośćmi się otwiera', async ({ page }) => {
+  const { uid } = await login(page);
+  const now = new Date();
+  const batch = db.batch();
+  const event = db.collection('events').doc();
+  batch.set(event, {
+    userId: uid, title: 'Duże spotkanie', location: 'Poznań', description: 'Opis',
+    date: new Date(Date.now() + 86400000), createdAt: now, updatedAt: now,
+    status: 'active', maxGuests: 50, guestCount: 45, pendingCount: 45,
+  });
+  for (let i = 0; i < 45; i++) {
+    const contact = db.collection('contacts').doc();
+    const person = { userId: uid, firstName: 'Osoba' + i, lastName: 'Test', email: `o${i}@example.test`, createdAt: now };
+    batch.set(contact, person);
+    batch.set(db.collection('guests').doc(), {
+      ...person, eventId: event.id, contactId: contact.id, status: 'pending',
+      invitedSeatCount: 1, invitationKind: 'individual', invitedAt: now,
+    });
+  }
+  await batch.commit();
+  await page.goto('/dashboard/events/' + event.id);
+  await expect(page.locator('.event-details__guest')).toHaveCount(45);
+});
+
+test('panel po angielsku nie zawiera polskich tekstów', async ({ page }) => {
+  test.setTimeout(150000);
+  const { uid } = await login(page);
+  const now = new Date();
+  const base = { userId: uid, location: 'London', description: 'Sample', createdAt: now, updatedAt: now, maxGuests: 9 };
+  const event = await db.collection('events').add({
+    ...base, title: 'Party', date: new Date(Date.now() + 3 * 86400000), status: 'active',
+    guestCount: 2, pendingCount: 1, acceptedCount: 1, allowPlusOne: true, tags: ['fun'],
+  });
+  await db.collection('events').add({ ...base, title: 'Old', date: new Date(Date.now() - 9 * 86400000), status: 'completed', guestCount: 0 });
+  await db.collection('events').add({ ...base, title: 'Off', date: new Date(Date.now() + 9 * 86400000), status: 'cancelled', guestCount: 0 });
+  for (const [name, status] of [['Ann', 'accepted'], ['Bob', 'pending']]) {
+    const person = { userId: uid, firstName: name, lastName: 'Smith', email: name + '@example.test', createdAt: now };
+    const contact = await db.collection('contacts').add(person);
+    await db.collection('guests').add({
+      ...person, eventId: event.id, contactId: contact.id, status, invitedAt: now,
+      invitedSeatCount: 1, invitationKind: 'individual',
+      ...(status === 'accepted' ? { respondedAt: now, attendingCount: 1 } : {}),
+    });
+  }
+  for (const [type, message] of [
+    ['guest_accepted', 'Ann Smith: Potwierdził obecność'],
+    ['event_updated', 'Zaktualizowano wydarzenie "Party"'],
+    ['event_cancelled', 'Odwołano wydarzenie "Off"'],
+  ])
+    await db.collection('activities').add({ userId: uid, type, message, eventTitle: 'Party', eventId: event.id, timestamp: now });
+  await db.collection('notifications').add({
+    userId: uid, type: 'activity', priority: 'medium', title: 'Nowa odpowiedź gościa',
+    message: 'Ann Smith: Potwierdził obecność (Party)', actionLabel: 'Zobacz wydarzenie',
+    actionUrl: '/dashboard/events/' + event.id, read: false, timestamp: now, createdAt: now, expiresAt: null,
+  });
+
+  const polish = /[ąćęłńóśźż]|\b(wydarze\w*|go[sś]ci\w*|dodaj|anuluj|zapisz|usu[nń]|brak|wszystk\w*|kontakt\w*|szukaj|wybierz|termin|miejsc\w*|dzisiaj|jutro|edytuj|filtry|status zap\w*|imi[eę]|nazwisko|telefon|oczekuj\w*|potwierdz\w*|dieta|notatk\w*|wczoraj|teraz|dni|temu|godz|oraz|lub|dla|nie|nowe|nowy|ulubione|rok|osob[ay]|bez limitu)\b|\d (z|o) \d/i;
+  const problems = new Set<string>();
+  const check = async (where: string) => {
+    // Lazy views and data replace their skeletons shortly after the route opens.
+    await page.waitForTimeout(900);
+    const texts = await page.evaluate(() => {
+      const found: string[] = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const parent = walker.currentNode.parentElement;
+        if (parent && !parent.closest('script,style,noscript,[lang=pl],.language-switcher,.leaflet-container'))
+          found.push(walker.currentNode.textContent?.trim() || '');
+      }
+      document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach(item => {
+        if (item.closest('.language-switcher,.leaflet-container')) return;
+        for (const name of ['aria-label', 'title', 'placeholder', 'alt'])
+          found.push(item.getAttribute(name) || '');
+      });
+      return found;
+    });
+    for (const text of texts)
+      if (polish.test(text)) {
+        problems.add(where + ': ' + text.slice(0, 120));
+        console.log('PL-LEFT ' + where + ': ' + text.slice(0, 160));
+      }
+  };
+  const open = async (path: string) => {
+    await page.goto(path + (path.includes('?') ? '&' : '?') + 'lang=en');
+    await check(path);
+  };
+  await page.evaluate(() => localStorage.setItem('partypass-language', 'en'));
+  for (const path of ['', '/activities', '/analytics', '/plan', '/contact', '/search?q=an', '/contacts/import'])
+    await open('/dashboard' + path);
+  // Contact filters stay in the page on desktop, so this covers them too.
+  await open('/dashboard/contacts');
+  await page.getByRole('button', { name: 'Add contact' }).first().click();
+  await check('nowy kontakt');
+  await open('/dashboard/events');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('button', { name: 'List view' }).click();
+  await check('lista wydarzeń');
+  await page.getByRole('button', { name: 'Grid view' }).click();
+  await open('/dashboard/settings');
+  for (const tab of await page.getByRole('tab').all()) {
+    await tab.click();
+    await check('ustawienia ' + (await tab.textContent()));
+  }
+  await open('/dashboard/events/edit/' + event.id);
+  await open('/dashboard/events/create');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await check('kreator 1');
+  await page.locator('[name=title]').fill('New');
+  await page.locator('textarea[name=description]').fill('Text');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await check('kreator 2');
+  await page.locator('[name=date]').fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  await page.locator('[name=time]').fill('18:30');
+  await page.getByPlaceholder(/Conference room/).fill('London');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await check('kreator 3');
+  await page.locator('[name=maxGuests]').fill('5');
+  await page.locator('.create-event__navigation').getByRole('button', { name: 'Summary' }).click();
+  await check('kreator 4');
+  await open('/dashboard/events/' + event.id);
+  for (const name of ['Cancel event', 'Duplicate', 'Delete event', 'Send invitations', 'Check-in and QR']) {
+    await page.getByRole('button', { name, exact: true }).first().click();
+    await check('okno ' + name);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.getByTitle('Edit plus-one information').first().click();
+  await check('osoba towarzysząca');
+  await page.keyboard.press('Escape');
+  await page.getByTitle('Generate RSVP link and QR code').first().click();
+  await check('link RSVP');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add guests' }).click();
+  await page.getByRole('button', { name: 'Add from contacts' }).click();
+  await check('dodawanie z kontaktów');
+  expect([...problems]).toEqual([]);
 });

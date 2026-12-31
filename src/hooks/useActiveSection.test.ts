@@ -8,7 +8,7 @@ describe('useActiveSection', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     observe.mockClear();
-    global.IntersectionObserver = vi.fn((cb: IntersectionObserverCallback) => {
+    global.IntersectionObserver = vi.fn(function (cb: IntersectionObserverCallback) {
       callback = cb;
       return { observe, unobserve: vi.fn(), disconnect: vi.fn(), takeRecords: vi.fn() };
     }) as unknown as typeof IntersectionObserver;

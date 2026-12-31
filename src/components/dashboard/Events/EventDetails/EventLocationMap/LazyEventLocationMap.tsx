@@ -1,3 +1,4 @@
+import { tr } from '../../../../../i18n/tr';
 import React, { Suspense, lazy } from 'react';
 import '../../shared/LazyMapFallback.scss';
 
@@ -15,7 +16,7 @@ const LazyEventLocationMap: React.FC<EventLocationMapProps> = props => (
   <Suspense
     fallback={
       <div className="lazy-map-fallback" role="status" aria-busy="true">
-        Ładowanie mapy…
+        {tr('Ładowanie mapy…')}
       </div>
     }
   >

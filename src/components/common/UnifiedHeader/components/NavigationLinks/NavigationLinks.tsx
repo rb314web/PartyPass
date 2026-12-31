@@ -1,3 +1,4 @@
+import { tr } from '../../../../../i18n/tr';
 // components/common/UnifiedHeader/components/NavigationLinks/NavigationLinks.tsx
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -98,16 +99,6 @@ export interface NavigationLinksProps {
   showIcons?: boolean;
 
   /**
-   * Render vertical (column) layout — used for mobile menu
-   */
-  vertical?: boolean;
-
-  /**
-   * Optional ref for the first item (useful for focus management on mobile)
-   */
-  firstItemRef?: React.RefObject<HTMLElement | null>;
-
-  /**
    * Href sekcji aktualnie widocznej na ekranie (scroll-spy), np. `#pricing`.
    * Gdy podane, decyduje o podświetleniu linków-kotwic zamiast `location.hash`.
    */
@@ -115,7 +106,7 @@ export interface NavigationLinksProps {
 }
 
 /** Zwykłe kliknięcie lewym przyciskiem, bez modyfikatorów (te otwierają nową kartę itp.). */
-const isPlainLeftClick = (event: React.MouseEvent) =>
+export const isPlainLeftClick = (event: React.MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 const NavigationLinks: React.FC<NavigationLinksProps> = ({
@@ -123,8 +114,6 @@ const NavigationLinks: React.FC<NavigationLinksProps> = ({
   items,
   showDescriptions = true,
   showIcons = true,
-  vertical = false,
-  firstItemRef,
   activeHref,
 }) => {
   const { t } = useTranslation();
@@ -155,26 +144,21 @@ const NavigationLinks: React.FC<NavigationLinksProps> = ({
 
   return (
     <nav
-      className={`navigation-links${vertical ? ' navigation-links--vertical' : ''}`}
+      className="navigation-links"
       role="navigation"
-      aria-label="Primary navigation"
+      aria-label={tr('Primary navigation')}
     >
-      <ul className={`navigation-links__list ${vertical ? 'navigation-links__list--vertical' : ''}`}>
-        {navigationItems.map((item, index) => (
+      <ul className="navigation-links__list">
+        {navigationItems.map(item => (
           <li key={item.href} className="navigation-links__item">
             <a
-              ref={
-                index === 0 && firstItemRef
-                  ? (firstItemRef as React.RefObject<HTMLAnchorElement | null>)
-                  : undefined
-              }
               href={resolveHref(item.href)}
               className={`navigation-links__button ${isActive(item.href) ? 'navigation-links__button--active' : ''}`}
               aria-current={isActive(item.href) ? (item.href.startsWith('#') ? 'location' : 'page') : undefined}
               onClick={(event) => {
                 if (!isPlainLeftClick(event)) return;
                 event.preventDefault();
-                onItemClick(item, vertical ? 'mobile' : 'header');
+                onItemClick(item, 'header');
               }}
               aria-label={showDescriptions ? item.description : item.label}
             >

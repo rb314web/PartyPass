@@ -1,3 +1,4 @@
+import { tr, trCount } from '../../../i18n/tr';
 import { prefersReducedMotion } from '../../../constants/languageMotion';
 import { Feedback } from '../../common/Toast/Toast';
 import React, {
@@ -157,7 +158,7 @@ const Contacts: React.FC = () => {
   const contacts = contactsQuery.data ?? EMPTY_CONTACTS;
   const error = contactsQuery.isError
     ? (contactsQuery.error as Error).message ||
-      'Błąd podczas ładowania kontaktów'
+      tr('Błąd podczas ładowania kontaktów')
     : null;
 
   // Spinanie stanu ładowania React Query z animacją widoku.
@@ -185,16 +186,16 @@ const Contacts: React.FC = () => {
   const stats = useMemo(() => {
     const linked = contacts.filter(c => history?.has(c.id)).length;
     return [
-      { id: '', title: 'Wszystkie', count: contacts.length },
-      { id: 'linked', title: 'Z wydarzeniami', count: history ? linked : null },
+      { id: '', title: tr('Wszystkie'), count: contacts.length },
+      { id: 'linked', title: tr('Z wydarzeniami'), count: history ? linked : null },
       {
         id: 'unlinked',
-        title: 'Bez wydarzeń',
+        title: tr('Bez wydarzeń'),
         count: history ? contacts.length - linked : null,
       },
       {
         id: 'missing',
-        title: 'Bez telefonu',
+        title: tr('Bez telefonu'),
         count: contacts.filter(c => !c.phone).length,
       },
     ];
@@ -351,7 +352,7 @@ const Contacts: React.FC = () => {
       );
       setNotice({
         text:
-          'Dodano kontakt: ' + newContact.firstName + ' ' + newContact.lastName,
+          tr('Dodano kontakt: ') + newContact.firstName + ' ' + newContact.lastName,
         id: newContact.id,
       });
       setAddContactOpen(false);
@@ -373,7 +374,7 @@ const Contacts: React.FC = () => {
             contact.id === updatedContact.id ? updatedContact : contact
           )
       );
-      setNotice({ text: 'Zapisano zmiany.', id: updatedContact.id });
+      setNotice({ text: tr('Zapisano zmiany.'), id: updatedContact.id });
       setEditContactOpen(false);
       setSelectedContact(null);
     },
@@ -393,7 +394,7 @@ const Contacts: React.FC = () => {
         );
       } catch (error: any) {
         console.error('Error deleting contact:', error);
-        setActionError(error?.message || 'Błąd podczas usuwania kontaktu');
+        setActionError(error?.message || tr('Błąd podczas usuwania kontaktu'));
         throw error;
       }
     },
@@ -406,7 +407,7 @@ const Contacts: React.FC = () => {
       setIsDeleting(true);
       try {
         await handleDeleteContact(pendingDelete);
-        setNotice({ text: 'Usunięto kontakt z książki kontaktów.' });
+        setNotice({ text: tr('Usunięto kontakt z książki kontaktów.') });
         setSelection(old => old.filter(id => id !== pendingDelete.id));
         setDeleteContactOpen(false);
         setSelectedContact(null);
@@ -561,13 +562,13 @@ const Contacts: React.FC = () => {
         <div className="contacts__error-state-icon">
           <AlertCircle size={48} />
         </div>
-        <h3 className="contacts__error-state-title">Wystąpił błąd</h3>
+        <h3 className="contacts__error-state-title">{tr('Wystąpił błąd')}</h3>
         <p className="contacts__error-state-description">{error}</p>
         <button
           onClick={() => contactsQuery.refetch()}
           className="contacts__action-btn contacts__action-btn--primary"
         >
-          Spróbuj ponownie
+          {tr('Spróbuj ponownie')}
         </button>
       </div>
     ),
@@ -582,16 +583,16 @@ const Contacts: React.FC = () => {
           <Users />
         </div>
         <h3 className="contacts__empty-state-title">
-          {filtered ? 'Nie znaleziono kontaktów' : 'Brak kontaktów'}
+          {filtered ? tr('Nie znaleziono kontaktów') : tr('Brak kontaktów')}
         </h3>
         <p className="contacts__empty-state-description">
           {filtered
-            ? 'Zmień zapytanie lub wyczyść filtry.'
-            : 'Dodaj pierwszy kontakt lub zaimportuj listę kontaktów.'}
+            ? tr('Zmień zapytanie lub wyczyść filtry.')
+            : tr('Dodaj pierwszy kontakt lub zaimportuj listę kontaktów.')}
         </p>
         {filtered && (
           <button className="contacts__action-btn" onClick={resetFilters}>
-            Pokaż wszystkie kontakty
+            {tr('Pokaż wszystkie kontakty')}
           </button>
         )}
       </div>
@@ -600,7 +601,7 @@ const Contacts: React.FC = () => {
   );
 
   const renderContactsList = () => (
-    <div className="contacts__list" role="list" aria-label="Kontakty">
+    <div className="contacts__list" role="list" aria-label={tr('Kontakty')}>
       <div className="contacts__columns">
         <label>
           <input
@@ -618,13 +619,13 @@ const Contacts: React.FC = () => {
                 e.target.checked
               )
             }
-            aria-label="Zaznacz stronę"
+            aria-label={tr('Zaznacz stronę')}
           />{' '}
-          Kontakt
+          {tr('Kontakt')}
         </label>
-        <span>Telefon</span>
-        <span>Preferencje dietetyczne</span>
-        <span>Akcje</span>
+        <span>{tr('Telefon')}</span>
+        <span>{tr('Preferencje dietetyczne')}</span>
+        <span>{tr('Akcje')}</span>
       </div>
       {visible.map(contact => {
         const eventCount = history?.get(contact.id)?.length || 0;
@@ -632,7 +633,7 @@ const Contacts: React.FC = () => {
           activeSearchQuery,
           contact,
           history?.get(contact.id)?.map(e => e.title)
-        )?.filter(r => !['imię lub nazwisko', 'telefon', 'e-mail'].includes(r));
+        )?.filter(r => ![tr('imię lub nazwisko'), 'telefon', 'e-mail'].includes(r));
         return (
           <div
             role="listitem"
@@ -658,7 +659,7 @@ const Contacts: React.FC = () => {
                 type="checkbox"
                 checked={selectedIds.has(contact.id)}
                 onChange={e => toggle([contact.id], e.target.checked)}
-                aria-label={`Zaznacz: ${contact.firstName} ${contact.lastName}`}
+                aria-label={tr('Zaznacz: {{firstName}} {{lastName}}', { firstName: contact.firstName, lastName: contact.lastName })}
               />
               <div className="contacts__card-info">
                 <div
@@ -683,7 +684,7 @@ const Contacts: React.FC = () => {
                     {eventCount > 0 && (
                       <span
                         className="contacts__event-badge"
-                        title={`Gość ${eventCount} ${eventCount === 1 ? 'wydarzenia' : 'wydarzeń'}`}
+                        title={trCount(eventCount, ['Gość {{count}} wydarzenia', 'Gość {{count}} wydarzeń', 'Gość {{count}} wydarzeń'])}
                       >
                         <CalendarPlus size={10} />
                         {eventCount}
@@ -697,7 +698,7 @@ const Contacts: React.FC = () => {
                     />
                   </div>
                   {reasons?.length ? (
-                    <small>Dopasowanie: {reasons.join(', ')}</small>
+                    <small>{tr('Dopasowanie: {{reasons}}', { reasons: reasons.join(', ') })}</small>
                   ) : null}
                 </div>
               </div>
@@ -705,7 +706,7 @@ const Contacts: React.FC = () => {
 
             <div className="contacts__card-details">
               <div className="contacts__card-field">
-                <div className="contacts__card-label">Telefon</div>
+                <div className="contacts__card-label">{tr('Telefon')}</div>
                 <div className="contacts__card-value">
                   {contact.phone && (
                     <ContactMatch
@@ -717,7 +718,7 @@ const Contacts: React.FC = () => {
               </div>
               <div className="contacts__card-field">
                 <div className="contacts__card-label">
-                  Preferencje dietetyczne
+                  {tr('Preferencje dietetyczne')}
                 </div>
                 <div className="contacts__card-value">
                   {contact.dietaryRestrictions || ''}
@@ -728,30 +729,30 @@ const Contacts: React.FC = () => {
               <button
                 onClick={() => handleContactAction('invite', contact.id)}
                 className="contacts__action-btn contacts__action-btn--small contacts__action-btn--invite"
-                aria-label={`Dodaj do wydarzenia: ${contact.firstName} ${contact.lastName}`}
-                title="Dodaj do wydarzenia lub wyślij zaproszenie"
+                aria-label={tr('Dodaj do wydarzenia: {{firstName}} {{lastName}}', { firstName: contact.firstName, lastName: contact.lastName })}
+                title={tr('Dodaj do wydarzenia lub wyślij zaproszenie')}
               >
                 <CalendarPlus size={14} />
-                <span>Zaproś</span>
+                <span>{tr('Zaproś')}</span>
               </button>
               <button
                 onClick={() => handleContactAction('edit', contact.id)}
                 className="contacts__action-btn contacts__action-btn--small contacts__action-btn--edit"
-                aria-label={`Edytuj kontakt: ${contact.firstName} ${contact.lastName}`}
-                title="Edytuj kontakt"
+                aria-label={tr('Edytuj kontakt: {{firstName}} {{lastName}}', { firstName: contact.firstName, lastName: contact.lastName })}
+                title={tr('Edytuj kontakt')}
               >
                 <Edit3 size={14} />
-                <span>Edytuj</span>
+                <span>{tr('Edytuj')}</span>
               </button>
               <button
                 disabled={!!pendingDelete}
                 onClick={() => handleContactAction('delete', contact.id)}
                 className="contacts__action-btn contacts__action-btn--small contacts__action-btn--danger"
-                aria-label={`Usuń kontakt: ${contact.firstName} ${contact.lastName}`}
-                title="Usuń kontakt"
+                aria-label={tr('Usuń kontakt: {{firstName}} {{lastName}}', { firstName: contact.firstName, lastName: contact.lastName })}
+                title={tr('Usuń kontakt')}
               >
                 <Trash2 size={14} aria-hidden="true" />
-                <span>Usuń</span>
+                <span>{tr('Usuń')}</span>
               </button>
             </div>
           </div>
@@ -762,12 +763,12 @@ const Contacts: React.FC = () => {
   const contactsListPageContent = (
     <div className={viewClassName}>
       <PageHeader
-        title="Kontakty"
+        title={tr('Kontakty')}
         subtitle={
           <span className="contacts__count" aria-live="polite">
             {filtered
-              ? `Wyniki wyszukiwania: ${filteredAndSortedContacts.length} z ${contacts.length}`
-              : `Kontakty w planie: ${contacts.length} / ${Number.isFinite(limit) ? limit : '∞'}`}
+              ? tr('Wyniki wyszukiwania: {{length}} z {{length2}}', { length: filteredAndSortedContacts.length, length2: contacts.length })
+              : tr('Kontakty w planie: {{length}} / {{value}}', { length: contacts.length, value: Number.isFinite(limit) ? limit : '∞' })}
           </span>
         }
         icon={Users}
@@ -776,10 +777,10 @@ const Contacts: React.FC = () => {
             <button
               className="contacts__action-btn contacts__action-btn--secondary"
               onClick={handleImportContacts}
-              title="Importuj kontakty z pliku CSV"
+              title={tr('Importuj kontakty z pliku CSV')}
             >
               <Upload size={20} />
-              Importuj kontakty
+              {tr('Importuj kontakty')}
             </button>
             <PlanLimitPopover
               isLimitReached={!canAddContact}
@@ -789,10 +790,10 @@ const Contacts: React.FC = () => {
                 <button
                   className="contacts__action-btn contacts__action-btn--primary"
                   onClick={handleAddContact}
-                  title="Dodaj nowy kontakt"
+                  title={tr('Dodaj nowy kontakt')}
                 >
                   <Plus size={20} />
-                  Dodaj kontakt
+                  {tr('Dodaj kontakt')}
                 </button>
               ) : (
                 <button
@@ -800,9 +801,9 @@ const Contacts: React.FC = () => {
                   onClick={() => navigate('/dashboard/plan')}
                 >
                   <Crown size={16} />
-                  <span>Ulepsz plan</span>
+                  <span>{tr('Ulepsz plan')}</span>
                   <span className="pp-badge pp-badge--warning pp-badge--sm contacts__action-btn-badge">
-                    Limit osiągnięty
+                    {tr('Limit osiągnięty')}
                   </span>
                 </button>
               )}
@@ -830,7 +831,7 @@ const Contacts: React.FC = () => {
                   setNotice(null);
                 }}
               >
-                Pokaż kontakt
+                {tr('Pokaż kontakt')}
               </button>
             )}
           </Feedback>
@@ -859,7 +860,7 @@ const Contacts: React.FC = () => {
             className="contacts__action-btn"
             onClick={() => directory.refetch()}
           >
-            Nie udało się pobrać historii. Ponów
+            {tr('Nie udało się pobrać historii. Ponów')}
           </button>
         )}
         <div className="contacts__filters">
@@ -873,8 +874,8 @@ const Contacts: React.FC = () => {
               <input
                 ref={searchInputRef}
                 type="search"
-                aria-label="Szukaj kontaktów"
-                placeholder="Imię, nazwisko, e-mail, telefon"
+                aria-label={tr('Szukaj kontaktów')}
+                placeholder={tr('Imię, nazwisko, e-mail, telefon')}
                 value={searchQuery}
                 onChange={handleSearchChange}
                 onKeyDown={event => {
@@ -893,8 +894,8 @@ const Contacts: React.FC = () => {
               className="contacts__clear"
               hidden={!searchQuery}
               onClick={handleClearSearch}
-              title="Wyczyść wyszukiwanie (Esc)"
-              aria-label="Wyczyść wyszukiwanie"
+              title={tr('Wyczyść wyszukiwanie (Esc)')}
+              aria-label={tr('Wyczyść wyszukiwanie')}
             >
               <X size={18} aria-hidden="true" />
             </button>
@@ -904,7 +905,7 @@ const Contacts: React.FC = () => {
             <ArrowUpDown size={17} aria-hidden="true" />
             <select
               id="contacts-sort"
-              aria-label="Sortowanie kontaktów"
+              aria-label={tr('Sortowanie kontaktów')}
               name="contactsSort"
               value={contactSort}
               onChange={handleSortChange}
@@ -912,16 +913,16 @@ const Contacts: React.FC = () => {
             >
               {extraSorts.map(([key, label]) => (
                 <option key={key} value={key}>
-                  {label}
+                  {tr(label)}
                 </option>
               ))}
               {contactSortOptions.map(([field, label]) => (
                 <React.Fragment key={field}>
                   <option value={`${field}-asc`}>
-                    {label} {field === 'phone' ? '0–9' : 'A–Z'}
+                    {tr(label)} {field === 'phone' ? '0–9' : 'A–Z'}
                   </option>
                   <option value={`${field}-desc`}>
-                    {label} {field === 'phone' ? '9–0' : 'Z–A'}
+                    {tr(label)} {field === 'phone' ? '9–0' : 'Z–A'}
                   </option>
                 </React.Fragment>
               ))}
@@ -933,14 +934,13 @@ const Contacts: React.FC = () => {
             aria-controls="contact-filters"
             onClick={() => setShowFilters(!showFilters)}
           >
-            Filtry
-            {[attributes, eventFilter, tag, age, diet, favorites].some(Boolean)
+            {tr('Filtry{{value}}', { value: [attributes, eventFilter, tag, age, diet, favorites].some(Boolean)
               ? ' (' +
                 [attributes, eventFilter, tag, age, diet, favorites].filter(
                   Boolean
                 ).length +
                 ')'
-              : ''}
+              : '' })}
           </button>
         </div>
 
@@ -950,30 +950,30 @@ const Contacts: React.FC = () => {
           data-expanded={showFilters}
         >
           <select
-            aria-label="Dane kontaktu"
+            aria-label={tr('Dane kontaktu')}
             value={attributes}
             onChange={e => {
               setAttributes(e.target.value);
               setPage(0);
             }}
           >
-            <option value="">Wszystkie dane</option>
-            <option value="phone">Z telefonem</option>
+            <option value="">{tr('Wszystkie dane')}</option>
+            <option value="phone">{tr('Z telefonem')}</option>
 
-            <option value="complete">Kompletne dane</option>
-            <option value="incomplete">Niekompletne dane</option>
+            <option value="complete">{tr('Kompletne dane')}</option>
+            <option value="incomplete">{tr('Niekompletne dane')}</option>
           </select>
           <select
-            aria-label="Preferencje dietetyczne"
+            aria-label={tr('Preferencje dietetyczne')}
             value={diet}
             onChange={e => {
               setDiet(e.target.value);
               setPage(0);
             }}
           >
-            <option value="">Dowolna dieta</option>
-            <option value="diet">Z preferencjami</option>
-            <option value="noDiet">Bez preferencji</option>
+            <option value="">{tr('Dowolna dieta')}</option>
+            <option value="diet">{tr('Z preferencjami')}</option>
+            <option value="noDiet">{tr('Bez preferencji')}</option>
           </select>
           <button
             className="contacts__action-btn"
@@ -983,24 +983,24 @@ const Contacts: React.FC = () => {
               setPage(0);
             }}
           >
-            Ulubione
+            {tr('Ulubione')}
           </button>
 
           <select
-            aria-label="Data dodania"
+            aria-label={tr('Data dodania')}
             value={age}
             onChange={e => {
               setAge(Number(e.target.value));
               setPage(0);
             }}
           >
-            <option value={0}>Dowolna data dodania</option>
-            <option value={1}>Dzisiaj</option>
-            <option value={7}>Ostatnie 7 dni</option>
-            <option value={30}>Ostatnie 30 dni</option>
+            <option value={0}>{tr('Dowolna data dodania')}</option>
+            <option value={1}>{tr('Dzisiaj')}</option>
+            <option value={7}>{tr('Ostatnie 7 dni')}</option>
+            <option value={30}>{tr('Ostatnie 30 dni')}</option>
           </select>
           <select
-            aria-label="Wydarzenie"
+            aria-label={tr('Wydarzenie')}
             value={eventFilter}
             onChange={e => {
               setEventFilter(e.target.value);
@@ -1008,7 +1008,7 @@ const Contacts: React.FC = () => {
               setPage(0);
             }}
           >
-            <option value="">Wszystkie wydarzenia</option>
+            <option value="">{tr('Wszystkie wydarzenia')}</option>
             {directory.data?.events.map(event => (
               <option key={event.id} value={event.id}>
                 {event.title}
@@ -1017,14 +1017,14 @@ const Contacts: React.FC = () => {
           </select>
           {!!tags.length && (
             <select
-              aria-label="Tag"
+              aria-label={tr('Tag')}
               value={tag}
               onChange={e => {
                 setTag(e.target.value);
                 setPage(0);
               }}
             >
-              <option value="">Wszystkie tagi</option>
+              <option value="">{tr('Wszystkie tagi')}</option>
               {tags.map(t => (
                 <option key={t}>{t}</option>
               ))}
@@ -1032,7 +1032,7 @@ const Contacts: React.FC = () => {
           )}
           {filtered && (
             <button className="contacts__action-btn" onClick={resetFilters}>
-              Wyczyść filtry
+              {tr('Wyczyść filtry')}
             </button>
           )}
           <button
@@ -1043,7 +1043,7 @@ const Contacts: React.FC = () => {
               setPreferences(!preferences);
             }}
           >
-            {preferences ? 'Ukryj dietę' : 'Pokaż dietę'}
+            {preferences ? tr('Ukryj dietę') : tr('Pokaż dietę')}
           </button>
         </div>
         {!!chosen.length &&
@@ -1052,15 +1052,15 @@ const Contacts: React.FC = () => {
             <div
               className="contacts__selection"
               role="group"
-              aria-label="Akcje dla zaznaczonych kontaktów"
+              aria-label={tr('Akcje dla zaznaczonych kontaktów')}
             >
               <strong aria-live="polite">
-                Zaznaczono {chosen.length}
+                {tr('Zaznaczono {{length}}', { length: chosen.length })}
                 {chosen.length >
                   visible.filter(c => selectedIds.has(c.id)).length && (
                   <small>
                     {' '}
-                    · poza stroną:{' '}
+                    {tr('· poza stroną:')}{' '}
                     {chosen.length -
                       visible.filter(c => selectedIds.has(c.id)).length}
                   </small>
@@ -1070,12 +1070,12 @@ const Contacts: React.FC = () => {
                 className="contacts__action-btn contacts__action-btn--primary"
                 onClick={() => setBulk(chosen)}
               >
-                Dodaj do wydarzenia
+                {tr('Dodaj do wydarzenia')}
               </button>
               <button
                 className="contacts__action-btn"
-                aria-label="Odznacz wszystkie kontakty"
-                title="Odznacz wszystkie kontakty"
+                aria-label={tr('Odznacz wszystkie kontakty')}
+                title={tr('Odznacz wszystkie kontakty')}
                 onClick={() => setSelection([])}
               >
                 <X size={18} aria-hidden="true" />
@@ -1091,7 +1091,7 @@ const Contacts: React.FC = () => {
                 setSelection(filteredAndSortedContacts.map(c => c.id))
               }
             >
-              Zaznacz wszystkie wyniki ({filteredAndSortedContacts.length})
+              {tr('Zaznacz wszystkie wyniki ({{length}})', { length: filteredAndSortedContacts.length })}
             </button>
           </div>
         )}
@@ -1111,7 +1111,7 @@ const Contacts: React.FC = () => {
         {!error && !!filteredAndSortedContacts.length && (
           <div className="contacts__tools">
             <label>
-              Na stronie{' '}
+              {tr('Na stronie')}{' '}
               <select
                 value={pageSize}
                 onChange={e => {
@@ -1129,7 +1129,7 @@ const Contacts: React.FC = () => {
               disabled={!current}
               onClick={() => setPage(current - 1)}
             >
-              Wstecz
+              {tr('Wstecz')}
             </button>
             <span aria-live="polite">
               {current + 1} / {pages}
@@ -1139,7 +1139,7 @@ const Contacts: React.FC = () => {
               disabled={current >= pages - 1}
               onClick={() => setPage(current + 1)}
             >
-              Dalej
+              {tr('Dalej')}
             </button>
           </div>
         )}

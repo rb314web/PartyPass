@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/Breadcrumbs/Breadcrumbs.tsx
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -36,7 +37,7 @@ const Breadcrumbs: React.FC = () => {
         }
       } catch (error) {
         console.error('Błąd podczas ładowania tytułu wydarzenia:', error);
-        setEventTitle('Wydarzenie niedostępne');
+        setEventTitle(tr('Wydarzenie niedostępne'));
       }
     };
 
@@ -50,7 +51,7 @@ const Breadcrumbs: React.FC = () => {
 
     // Dodaj stronę główną
     breadcrumbs.push({
-      label: 'Strona główna',
+      label: tr('Strona główna'),
       path: '/',
       icon: <Home size={16} />,
     });
@@ -66,7 +67,7 @@ const Breadcrumbs: React.FC = () => {
         if (eventTitle) {
           label = eventTitle;
         } else {
-          label = 'Ładowanie...';
+          label = tr('Ładowanie...');
         }
       }
       // Obsługa edycji wydarzenia
@@ -75,7 +76,7 @@ const Breadcrumbs: React.FC = () => {
         index < pathSegments.length - 1 &&
         pathSegments[index + 1] === eventId
       ) {
-        label = 'Edycja';
+        label = tr('Edycja');
         currentPath = currentPath.replace('/edit', '');
       }
       // Standardowe etykiety
@@ -97,15 +98,15 @@ const Breadcrumbs: React.FC = () => {
 
   const labelMap: Record<string, string> = {
     dashboard: 'Dashboard',
-    events: 'Wydarzenia',
-    guests: 'Goście',
-    contacts: 'Kontakty',
-    analytics: 'Analityka',
-    settings: 'Ustawienia',
-    create: 'Utwórz',
-    edit: 'Edycja',
-    login: 'Logowanie',
-    register: 'Rejestracja',
+    events: tr('Wydarzenia'),
+    guests: tr('Goście'),
+    contacts: tr('Kontakty'),
+    analytics: tr('Analityka'),
+    settings: tr('Ustawienia'),
+    create: tr('Utwórz'),
+    edit: tr('Edycja'),
+    login: tr('Logowanie'),
+    register: tr('Rejestracja'),
   };
 
   const breadcrumbs = generateBreadcrumbs();
@@ -116,7 +117,7 @@ const Breadcrumbs: React.FC = () => {
   }
 
   return (
-    <nav className="breadcrumbs" aria-label="Nawigacja okruszkowa">
+    <nav className="breadcrumbs" aria-label={tr('Nawigacja okruszkowa')}>
       <ol className="breadcrumbs__list">
         {breadcrumbs.map((item, index) => {
           const isLast = index === breadcrumbs.length - 1;

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
@@ -144,7 +145,7 @@ export default function CompactCalendar({
   );
   const weekdays =
     locale === 'pl-PL'
-      ? ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd']
+      ? ['Pn', 'Wt', tr('Śr'), 'Cz', 'Pt', 'Sb', 'Nd']
       : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
   const { byDay, ordered } = useMemo(() => {

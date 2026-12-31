@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import { Feedback } from '../../../common/Toast/Toast';
 import React from 'react';
 import { UserX } from 'lucide-react';
@@ -29,7 +30,7 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title="Usuń gościa z wydarzenia"
+      title={tr('Usuń gościa z wydarzenia')}
       size="sm"
       icon={<UserX size={24} />}
       iconVariant="danger"
@@ -42,7 +43,7 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
             onClick={onClose}
             disabled={isDeleting}
           >
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button
             type="button"
@@ -50,7 +51,7 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
             onClick={onConfirm}
             disabled={isDeleting || present > 0}
           >
-            {isDeleting ? 'Usuwanie...' : 'Usuń gościa'}
+            {isDeleting ? tr('Usuwanie...') : tr('Usuń gościa')}
           </button>
         </>
       }
@@ -74,13 +75,12 @@ const DeleteGuestModal: React.FC<DeleteGuestModalProps> = ({
         <p className="delete-guest-modal__message">
           {present > 0 ? (
             <>
-              Na miejscu: {present}. Przed usunięciem zaproszenia cofnij
-              obecność w panelu wejścia.
+              {tr('Na miejscu: {{present}}. Przed usunięciem zaproszenia cofnij obecność w panelu wejścia.', { present })}
             </>
           ) : (
             <>
-              Usunąć całe zaproszenie z wydarzenia?{' '}
-              <strong>Ta akcja jest nieodwracalna.</strong>
+              {tr('Usunąć całe zaproszenie z wydarzenia?')}{' '}
+              <strong>{tr('Ta akcja jest nieodwracalna.')}</strong>
             </>
           )}
         </p>

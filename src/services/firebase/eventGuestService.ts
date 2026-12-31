@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 // services/firebase/eventGuestService.ts
 import {
   collection,
@@ -12,7 +13,7 @@ import {
   Timestamp,
   increment,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from './callable';
 import { getFirebaseFunctions, auth } from '../../config/firebase';
 import { db } from '../../config/firestore';
 import {
@@ -118,10 +119,11 @@ async function loadContacts(
         )
     ),
   ];
-  // Up to four queries in flight, each with at most 30 distinct document IDs.
+  // Up to four queries in flight. Security rules evaluate every returned contact
+  // and reject larger pages, so keep each one at 10 distinct document IDs.
   const load = async () => {
     while (ids.length) {
-      const batch = ids.splice(0, 30);
+      const batch = ids.splice(0, 10);
       const contacts = await getDocs(
         query(
           collection(db, COLLECTIONS.CONTACTS),
@@ -133,7 +135,7 @@ async function loadContacts(
     }
   };
   await Promise.all(
-    Array.from({ length: Math.min(4, Math.ceil(ids.length / 30)) }, load)
+    Array.from({ length: Math.min(4, Math.ceil(ids.length / 10)) }, load)
   );
 }
 
@@ -239,6 +241,7 @@ export class EventGuestService {
       eventSpecificNotes: eventGuestData.eventSpecificNotes as
         | string
         | undefined,
+      rsvpNotes: eventGuestData.rsvpNotes as string | undefined,
       createdAt: created ?? invitedAt,
       missingInvitationDate: !invited && !created,
       updatedAt: (eventGuestData.updatedAt as Timestamp | undefined)?.toDate(),
@@ -255,7 +258,7 @@ export class EventGuestService {
               ...eventGuestData,
               contactId: undefined,
               firstName:
-                primary?.firstName || eventGuestData.firstName || 'Gość',
+                primary?.firstName || eventGuestData.firstName || tr('Gość'),
               lastName: primary?.lastName || eventGuestData.lastName || '',
             }),
           },
@@ -354,7 +357,7 @@ export class EventGuestService {
       return await this.fromGuestSnapshot(snapshot);
     } catch (error: unknown) {
       throw new Error(
-        'Błąd podczas pobierania gości wydarzenia: ' + String(error)
+        tr('Błąd podczas pobierania gości wydarzenia: ') + String(error)
       );
     }
   }
@@ -415,14 +418,14 @@ export class EventGuestService {
         const eventGuestSnap = await tx.get(eventGuestRef);
 
         if (!eventGuestSnap.exists()) {
-          throw new Error('Gość nie został znaleziony');
+          throw new Error(tr('Gość nie został znaleziony'));
         }
 
         const eventGuestData = eventGuestSnap.data();
         if (await hiddenGuestSelection(eventGuestData, eventGuestId))
-          throw new Error('Wpis należy do zaproszenia pary. Odśwież listę.');
+          throw new Error(tr('Wpis należy do zaproszenia pary. Odśwież listę.'));
         if (eventGuestData.eventId !== eventId) {
-          throw new Error('Gość nie należy do tego wydarzenia');
+          throw new Error(tr('Gość nie należy do tego wydarzenia'));
         }
 
         if (
@@ -430,7 +433,7 @@ export class EventGuestService {
           (eventGuestData.replyVersion ?? 0) !== replyVersion
         ) {
           throw new Error(
-            'Skład lub odpowiedź uległy zmianie. Odśwież listę i sprawdź dane.'
+            tr('Skład lub odpowiedź uległy zmianie. Odśwież listę i sprawdź dane.')
           );
         }
         const oldStatus = (eventGuestData.status as GuestStatus) || 'pending';
@@ -502,7 +505,7 @@ export class EventGuestService {
       refreshDashboard();
     } catch (error: any) {
       throw new Error(
-        `Błąd podczas aktualizacji statusu gościa: ${error.message}`
+        tr('Błąd podczas aktualizacji statusu gościa: {{message}}', { message: error.message })
       );
     }
   }
@@ -514,7 +517,7 @@ export class EventGuestService {
   ) {
     const phone = value.trim();
     if (phone && !normalizePhone(phone))
-      throw new Error('Sprawdź numer telefonu.');
+      throw new Error(tr('Sprawdź numer telefonu.'));
     const ref = doc(db, COLLECTIONS.GUESTS, guestId);
     await runTransaction(db, async tx => {
       const guest = (await tx.get(ref)).data();
@@ -524,7 +527,7 @@ export class EventGuestService {
         guest.contactId ||
         standalonePhone(guest) !== null
       )
-        throw new Error('Dane gościa zmieniły się. Odśwież listę.');
+        throw new Error(tr('Dane gościa zmieniły się. Odśwież listę.'));
       tx.update(ref, { phone, phoneNumber: phone, updatedAt: Timestamp.now() });
     });
     refreshDashboard();
@@ -737,7 +740,7 @@ export class EventGuestService {
       return snapshot.docs.map(doc => doc.data().eventId);
     } catch (error: any) {
       throw new Error(
-        `Błąd podczas pobierania wydarzeń kontaktu: ${error.message}`
+        tr('Błąd podczas pobierania wydarzeń kontaktu: {{message}}', { message: error.message })
       );
     }
   }

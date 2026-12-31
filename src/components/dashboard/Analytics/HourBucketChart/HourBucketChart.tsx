@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React, { useMemo } from 'react';
 import './HourBucketChart.scss';
 
@@ -6,15 +7,15 @@ interface HourBucketChartProps {
 }
 
 const BUCKETS = [
-  { key: 'morning', label: 'Rano', hint: '8–12', hours: [8, 9, 10, 11] },
-  { key: 'midday', label: 'Południe', hint: '12–16', hours: [12, 13, 14, 15] },
+  { key: 'morning', get label() { return tr('Rano'); }, hint: '8–12', hours: [8, 9, 10, 11] },
+  { key: 'midday', get label() { return tr('Południe'); }, hint: '12–16', hours: [12, 13, 14, 15] },
   {
     key: 'afternoon',
-    label: 'Popołudnie',
+    get label() { return tr('Popołudnie'); },
     hint: '16–20',
     hours: [16, 17, 18, 19],
   },
-  { key: 'evening', label: 'Wieczór', hint: '20–24', hours: [20, 21, 22, 23] },
+  { key: 'evening', get label() { return tr('Wieczór'); }, hint: '20–24', hours: [20, 21, 22, 23] },
 ];
 
 const HourBucketChart: React.FC<HourBucketChartProps> = ({ distribution }) => {
@@ -36,7 +37,7 @@ const HourBucketChart: React.FC<HourBucketChartProps> = ({ distribution }) => {
   if (total === 0) {
     return (
       <div className="hour-bucket-chart hour-bucket-chart--empty">
-        <p>Brak wydarzeń w wybranym okresie</p>
+        <p>{tr('Brak wydarzeń w wybranym okresie')}</p>
       </div>
     );
   }
@@ -62,7 +63,7 @@ const HourBucketChart: React.FC<HourBucketChartProps> = ({ distribution }) => {
       </div>
       {peakHour.count > 0 && (
         <p className="hour-bucket-chart__footnote">
-          Najpopularniejsza godzina: <strong>{peakHour.hour}:00</strong>
+          {tr('Najpopularniejsza godzina:')} <strong>{peakHour.hour}:00</strong>
         </p>
       )}
     </div>

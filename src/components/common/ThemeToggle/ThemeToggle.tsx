@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/ThemeToggle/ThemeToggle.tsx
 import React from 'react';
 import { Sun, Moon } from 'lucide-react';
@@ -24,7 +25,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
       <button
         className="theme-toggle__switch"
         onClick={toggleTheme}
-        aria-label={isDark ? 'Przełącz na tryb jasny' : 'Przełącz na tryb ciemny'}
+        aria-label={isDark ? tr('Przełącz na tryb jasny') : tr('Przełącz na tryb ciemny')}
         type="button"
         role="switch"
         aria-checked={isDark}
@@ -32,7 +33,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         {showLabel && (
           <span className="theme-toggle__label">
             <span className={`theme-toggle__label-text ${isDark ? 'theme-toggle__label-text--dark' : 'theme-toggle__label-text--light'}`}>
-              {isDark ? 'Ciemny' : 'Jasny'}
+              {isDark ? tr('Ciemny') : tr('Jasny')}
             </span>
           </span>
         )}

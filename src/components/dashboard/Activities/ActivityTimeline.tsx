@@ -1,7 +1,7 @@
+import { getDateFnsLocale } from '../../../utils/locale';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import {
   CalendarPlus, CalendarClock, CalendarX, Check, ChevronRight, Copy, HelpCircle,
   Mail, Trash2, UserPlus, UserPen, X, type LucideIcon,
@@ -46,7 +46,7 @@ export default function ActivityTimeline({entries}:{entries:Entry[]}) {
   return <div className="activities__timeline">
     {groupByDay(entries).map(({date,rows})=>
       <section key={format(date,'yyyy-MM-dd')}>
-        <h3>{dayTitle(date)} <span>{format(date,'d MMMM',{locale:pl})}</span></h3>
+        <h3>{dayTitle(date)} <span>{format(date,'d MMMM',{locale: getDateFnsLocale()})}</span></h3>
         <ol>{rows.map(row=><li key={row.id}><TimelineRow entry={row}/></li>)}</ol>
       </section>)}
   </div>;

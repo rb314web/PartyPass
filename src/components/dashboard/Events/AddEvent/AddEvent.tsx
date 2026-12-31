@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { CalendarPlus } from 'lucide-react';
@@ -96,7 +97,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
     try {
       const maxGuestsNum = parseInt(formData.maxGuests, 10);
       if (isNaN(maxGuestsNum) || maxGuestsNum <= 0) {
-        throw new Error('Maksymalna liczba gości musi być liczbą większą od 0');
+        throw new Error(tr('Maksymalna liczba gości musi być liczbą większą od 0'));
       }
 
       await EventService.createEvent(userId, {
@@ -113,7 +114,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
         pendingCount: 0,
       });
 
-      showSuccess('Wydarzenie zostało utworzone pomyślnie!');
+      showSuccess(tr('Wydarzenie zostało utworzone pomyślnie!'));
       resetForm();
       onEventAdded();
       onClose();
@@ -121,7 +122,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
       const message =
         error instanceof Error
           ? error.message
-          : 'Wystąpił błąd podczas tworzenia wydarzenia';
+          : tr('Wystąpił błąd podczas tworzenia wydarzenia');
       showError(message);
     } finally {
       setLoading(false);
@@ -142,7 +143,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
       <Modal
         open={open}
         onClose={handleClose}
-        title="Utwórz nowe wydarzenie"
+        title={tr('Utwórz nowe wydarzenie')}
         icon={<CalendarPlus size={24} />}
         size="lg"
         closeDisabled={loading}
@@ -154,7 +155,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
               onClick={handleClose}
               disabled={loading}
             >
-              Anuluj
+              {tr('Anuluj')}
             </button>
             <button
               type="submit"
@@ -163,7 +164,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
               disabled={loading || !canAddEvent}
               title={limitMessage ?? undefined}
             >
-              {loading ? 'Tworzenie...' : 'Utwórz wydarzenie'}
+              {loading ? tr('Tworzenie...') : tr('Utwórz wydarzenie')}
             </button>
           </>
         }
@@ -175,7 +176,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
         <form id="add-event-form" onSubmit={handleSubmit}>
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-title">
-              Nazwa wydarzenia *
+              {tr('Nazwa wydarzenia *')}
             </label>
             <input
               id="add-event-title"
@@ -191,7 +192,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-description">
-              Opis *
+              {tr('Opis *')}
             </label>
             <textarea
               id="add-event-description"
@@ -207,7 +208,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-date">
-              Data i godzina *
+              {tr('Data i godzina *')}
             </label>
             <input
               id="add-event-date"
@@ -222,7 +223,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-location">
-              Lokalizacja *
+              {tr('Lokalizacja *')}
             </label>
             <input
               id="add-event-location"
@@ -238,7 +239,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-maxGuests">
-              Maksymalna liczba gości *
+              {tr('Maksymalna liczba gości *')}
             </label>
             <input
               id="add-event-maxGuests"
@@ -255,7 +256,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-dresscode">
-              Dress code
+              {tr('Dress code')}
             </label>
             <input
               id="add-event-dresscode"
@@ -270,7 +271,7 @@ export const AddEvent: React.FC<AddEventProps> = ({
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="add-event-additionalInfo">
-              Dodatkowe informacje
+              {tr('Dodatkowe informacje')}
             </label>
             <textarea
               id="add-event-additionalInfo"

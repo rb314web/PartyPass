@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { memo } from 'react';
 import { Search } from 'lucide-react';
 
@@ -8,7 +9,7 @@ interface SearchInputProps {
 }
 
 const SearchInput: React.FC<SearchInputProps> = memo(
-  ({ value, onChange, placeholder = 'Szukaj...' }) => {
+  ({ value, onChange, placeholder = tr('Szukaj...') }) => {
     return (
       <div className="contacts__search">
         <Search size={20} />

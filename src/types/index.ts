@@ -129,6 +129,8 @@ export interface EventGuest {
   };
   rsvpToken?: string;
   eventSpecificNotes?: string;
+  /** Wiadomość wpisana przez gościa w formularzu RSVP */
+  rsvpNotes?: string;
   createdAt: Date;
   updatedAt?: Date;
 

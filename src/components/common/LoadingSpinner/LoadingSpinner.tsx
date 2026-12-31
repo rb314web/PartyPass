@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/LoadingSpinner/LoadingSpinner.tsx
 import React from 'react';
 import './LoadingSpinner.scss';
@@ -15,8 +16,8 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   size = 'md',
   variant = 'simple',
   icon,
-  title = 'Ładowanie...',
-  subtitle = 'Przygotowujemy dane',
+  title = tr('Ładowanie...'),
+  subtitle = tr('Przygotowujemy dane'),
   className = '',
 }) => {
   // Simple spinner for inline use

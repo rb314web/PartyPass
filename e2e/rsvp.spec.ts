@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 for (const scenario of [
   'active',
   'expired',
+  'deadline',
   'retry',
   'changed',
   'reply',
@@ -17,23 +18,28 @@ for (const scenario of [
       : 'Skład zaproszenia się zmienił';
   const expired = scenario === 'expired';
   test(
-    scenario === 'partial'
-      ? 'partial legacy RSVP asks who attends before saving a note'
-      : scenario === 'decline' || scenario === 'declinePair'
-        ? 'decline omits hidden diet fields for ' + scenario
-        : scenario === 'reply'
-          ? 'stale reply requires refresh before resubmitting'
-          : scenario === 'changed'
-            ? 'stale RSVP requires a refreshed guest list and clears the old form'
-            : scenario === 'retry'
-              ? 'guest can reopen the same invitation after a missing callable'
-              : expired
-                ? 'expired invitation hides details'
-                : 'RSVP uses only the invitation preview and accepts a companion',
+    scenario === 'deadline'
+      ? 'an open RSVP form closes when its deadline arrives'
+      : scenario === 'partial'
+        ? 'partial legacy RSVP asks who attends before saving a note'
+        : scenario === 'decline' || scenario === 'declinePair'
+          ? 'decline omits hidden diet fields for ' + scenario
+          : scenario === 'reply'
+            ? 'stale reply requires refresh before resubmitting'
+            : scenario === 'changed'
+              ? 'stale RSVP requires a refreshed guest list and clears the old form'
+              : scenario === 'retry'
+                ? 'guest can reopen the same invitation after a missing callable'
+                : expired
+                  ? 'expired invitation hides details'
+                  : 'RSVP uses only the invitation preview and accepts a companion',
     async ({ page }) => {
       if (conflict) await page.setViewportSize({ width: 360, height: 800 });
       const token = 'example-invitation-id';
-      const date = Date.now() + 86400000;
+      const now = Date.now();
+      const date = now + 86400000;
+      const deadline = scenario === 'deadline' ? now + 60000 : date;
+      if (scenario === 'deadline') await page.clock.install();
       let failRead = scenario === 'retry';
       let changed = false;
       let response:
@@ -83,7 +89,7 @@ for (const scenario of [
                     eventId: 'event',
                     token,
                     createdAt: Date.now(),
-                    expiresAt: date,
+                    expiresAt: deadline,
                     isUsed: false,
                   },
                   event: expired
@@ -94,6 +100,7 @@ for (const scenario of [
                         location: '',
                         description: '',
                         date,
+                        rsvpDeadline: deadline < date ? deadline : null,
                         allowPlusOne: true,
                         requireRSVP: false,
                       },
@@ -239,6 +246,19 @@ for (const scenario of [
           /occasions\/wedding\.svg/
         );
         await page.locator('.rsvp-option--accepted').click();
+        if (scenario === 'deadline') {
+          await expect(
+            page.getByRole('button', { name: 'Wyślij odpowiedź' })
+          ).toBeEnabled();
+          await page.clock.fastForward(60000);
+          await expect(
+            page.getByText('Czas na odpowiedź już minął')
+          ).toBeVisible();
+          await expect(page.locator('.rsvp-form-card')).toHaveCount(0);
+          await expect(page.getByText('Testowe przyjęcie')).toBeVisible();
+          expect(response).toBeUndefined();
+          return;
+        }
         if (scenario === 'decline' || scenario === 'declinePair') {
           await page.locator('#invite-diet').fill('x'.repeat(2001));
           await page.locator('.rsvp-option--declined').click();

@@ -15,10 +15,12 @@
     "homeAria": "PartyPass — home page"
   },
   "header": {
+    "accountMenu": "Account menu",
     "mobileMenu": {
       "explore": "Explore",
-      "account": "Your account",
-      "settings": "Preferences"
+      "open": "Open menu",
+      "close": "Close menu",
+      "label": "Navigation menu"
     }
   },
   "common": {
@@ -623,6 +625,11 @@
       "genericTitle": "Oops! Something went wrong"
     },
     "deadlineExpired": {
+      "cancelled": {
+        "title": "Event cancelled",
+        "body": "The organizer has cancelled this event. You don't need to reply.",
+        "hint": "If you have any questions, contact the organizer."
+      },
       "eventPassed": {
         "title": "This event has already taken place",
         "body": "This event is in the past, so you can no longer submit a response.",
@@ -633,7 +640,7 @@
         "body": "The RSVP deadline has passed, but the event is still upcoming. You can no longer change your decision online.",
         "hint": "Still need to change your response? Contact the event organizer directly."
       },
-      "lastResponseSuffix": " Your last response was: \"{{status}}\"."
+      "lastResponse": "Your reply: {{status}}"
     },
     "notFound": {
       "title": "Invitation not found",
@@ -939,7 +946,8 @@
     "readinessCheckPublishedPending": "Event draft",
     "readinessCheckPublishedHint": "Publish the draft to send invitations",
     "readinessCheckResponses": "RSVP responses",
-    "readinessCheckResponsesPending": "{{count}} guests have not responded yet",
+    "readinessCheckResponsesPending_one": "{{count}} guest has not responded yet",
+    "readinessCheckResponsesPending_other": "{{count}} guests have not responded yet",
     "readinessCheckPlan": "Event limit",
     "readinessCheckPlanHint": "Event limit reached on your plan",
     "readinessCta": "Manage event"

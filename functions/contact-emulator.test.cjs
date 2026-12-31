@@ -351,6 +351,9 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   assert.equal(closed.event, null);
   assert.equal(closed.guest, null);
   assert.equal(closed.eventPassed, false);
+  assert.equal(closed.cancelled, false);
+  assert.equal(closed.closed.location, 'Test');
+  assert.equal(closed.closed.status, 'accepted');
   await assert.rejects(
     processRSVPResponse.run({ token, response: { status: 'declined' } }, {}),
     { code: 'failed-precondition' }
@@ -368,6 +371,7 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   await event.update({ status: 'completed' });
   const completed = await readInvitation.run({ token }, {});
   assert.equal(completed.eventPassed, true);
+  assert.equal(completed.closed, null);
   assert.equal(completed.event, null);
   assert.equal(completed.guest, null);
   await assert.rejects(
@@ -376,7 +380,11 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   );
   assert.equal((await db.doc(path).get()).get('status'), 'accepted');
   await event.update({ status: 'cancelled' });
-  assert.equal(await readInvitation.run({ token }, {}), null);
+  const cancelled = await readInvitation.run({ token }, {});
+  assert.equal(cancelled.cancelled, true);
+  assert.equal(cancelled.guest, null);
+  assert.equal(cancelled.event, null);
+  assert.equal(cancelled.closed.title, 'Zaproszenie');
   await assert.rejects(
     processRSVPResponse.run({ token, response: { status: 'declined' } }, {}),
     { code: 'failed-precondition' }

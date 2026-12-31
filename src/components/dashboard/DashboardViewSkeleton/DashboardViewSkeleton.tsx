@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import { DASHBOARD_LOADER_DELAY_MS } from '../../../constants/dashboardMotion';
 import React from 'react';
 import './DashboardViewSkeleton.scss';
@@ -82,7 +83,7 @@ const DashboardViewSkeleton: React.FC<DashboardViewSkeletonProps> = ({
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="dashboard-skeleton__sr">Ładowanie…</span>
+      <span className="dashboard-skeleton__sr">{tr('Ładowanie…')}</span>
 
       {variant === 'dashboard' && (
         <>

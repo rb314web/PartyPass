@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import { Feedback } from '../../../common/Toast/Toast';
 import { validateContact } from '../contactValidation';
 // components/dashboard/Contacts/AddContact/AddContact.tsx
@@ -72,7 +73,7 @@ const AddContact: React.FC<AddContactProps> = ({
     e.preventDefault();
 
     if (!user) {
-      setError('Musisz być zalogowany');
+      setError(tr('Musisz być zalogowany'));
       return;
     }
 
@@ -82,7 +83,7 @@ const AddContact: React.FC<AddContactProps> = ({
       return;
     }
     if (newTag.trim()) {
-      setError('Dodaj wpisany tag lub wyczyść pole tagu.');
+      setError(tr('Dodaj wpisany tag lub wyczyść pole tagu.'));
       return;
     }
     setLoading(true);
@@ -94,7 +95,7 @@ const AddContact: React.FC<AddContactProps> = ({
         Number.isFinite(limit) &&
         (await ContactService.getContactCount(user.id)) >= limit
       ) {
-        setError('Osiągnięto limit kontaktów w planie.');
+        setError(tr('Osiągnięto limit kontaktów w planie.'));
         return;
       }
       // Sprawdź czy email już istnieje
@@ -103,7 +104,7 @@ const AddContact: React.FC<AddContactProps> = ({
         formData.email.trim().toLowerCase()
       );
       if (emailExists) {
-        setError('Kontakt z tym adresem email już istnieje');
+        setError(tr('Kontakt z tym adresem email już istnieje'));
         setLoading(false);
         return;
       }
@@ -134,7 +135,7 @@ const AddContact: React.FC<AddContactProps> = ({
       onClose();
     } catch (error: any) {
       console.error('Error creating contact:', error);
-      setError(error.message || 'Wystąpił błąd podczas tworzenia kontaktu');
+      setError(error.message || tr('Wystąpił błąd podczas tworzenia kontaktu'));
     } finally {
       setLoading(false);
     }
@@ -152,7 +153,7 @@ const AddContact: React.FC<AddContactProps> = ({
       );
     });
   const handleClose = () => {
-    if (!loading && (!dirty || window.confirm('Odrzucić niezapisane zmiany?')))
+    if (!loading && (!dirty || window.confirm(tr('Odrzucić niezapisane zmiany?'))))
       onClose();
   };
 
@@ -162,7 +163,7 @@ const AddContact: React.FC<AddContactProps> = ({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Dodaj nowy kontakt"
+      title={tr('Dodaj nowy kontakt')}
       icon={<UserPlus size={24} />}
       size="lg"
       closeDisabled={loading}
@@ -174,7 +175,7 @@ const AddContact: React.FC<AddContactProps> = ({
             onClick={handleClose}
             disabled={loading}
           >
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button
             type="submit"
@@ -182,7 +183,7 @@ const AddContact: React.FC<AddContactProps> = ({
             className="pp-btn pp-btn--primary"
             disabled={loading}
           >
-            {loading ? 'Zapisywanie...' : 'Dodaj kontakt'}
+            {loading ? tr('Zapisywanie...') : tr('Dodaj kontakt')}
           </button>
         </>
       }
@@ -210,10 +211,10 @@ const AddContact: React.FC<AddContactProps> = ({
               <div className="contact-form__preview-name">
                 {[formData.firstName, formData.lastName]
                   .filter(Boolean)
-                  .join(' ') || 'Nowy kontakt'}
+                  .join(' ') || tr('Nowy kontakt')}
               </div>
               <div className="contact-form__preview-email">
-                {formData.email || 'Wpisz dane kontaktu poniżej'}
+                {formData.email || tr('Wpisz dane kontaktu poniżej')}
               </div>
             </div>
           </div>
@@ -225,7 +226,7 @@ const AddContact: React.FC<AddContactProps> = ({
                   className="pp-label"
                   htmlFor="add-contact-modal-firstName"
                 >
-                  Imię <span className="contact-form__required">*</span>
+                  {tr('Imię')} <span className="contact-form__required">*</span>
                 </label>
                 <input
                   id="add-contact-modal-firstName"
@@ -235,7 +236,7 @@ const AddContact: React.FC<AddContactProps> = ({
                   onChange={handleInputChange('firstName')}
                   required
                   disabled={loading}
-                  placeholder="Wprowadź imię"
+                  placeholder={tr('Wprowadź imię')}
                 />
               </div>
               <div className="pp-field">
@@ -243,7 +244,7 @@ const AddContact: React.FC<AddContactProps> = ({
                   className="pp-label"
                   htmlFor="add-contact-modal-lastName"
                 >
-                  Nazwisko <span className="contact-form__required">*</span>
+                  {tr('Nazwisko')} <span className="contact-form__required">*</span>
                 </label>
                 <input
                   id="add-contact-modal-lastName"
@@ -253,14 +254,14 @@ const AddContact: React.FC<AddContactProps> = ({
                   onChange={handleInputChange('lastName')}
                   required
                   disabled={loading}
-                  placeholder="Wprowadź nazwisko"
+                  placeholder={tr('Wprowadź nazwisko')}
                 />
               </div>
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="add-contact-modal-email">
-                E-mail <span className="contact-form__required">*</span>
+                {tr('E-mail')} <span className="contact-form__required">*</span>
               </label>
               <input
                 id="add-contact-modal-email"
@@ -270,13 +271,13 @@ const AddContact: React.FC<AddContactProps> = ({
                 onChange={handleInputChange('email')}
                 required
                 disabled={loading}
-                placeholder="np. anna@example.com"
+                placeholder={tr('np. anna@example.com')}
               />
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="add-contact-modal-phone">
-                Telefon
+                {tr('Telefon')}
               </label>
               <input
                 id="add-contact-modal-phone"
@@ -285,7 +286,7 @@ const AddContact: React.FC<AddContactProps> = ({
                 value={formData.phone}
                 onChange={handleInputChange('phone')}
                 disabled={loading}
-                placeholder="np. +48 500 123 456"
+                placeholder={tr('np. +48 500 123 456')}
               />
             </div>
 
@@ -294,7 +295,7 @@ const AddContact: React.FC<AddContactProps> = ({
                 className="pp-label"
                 htmlFor="add-contact-modal-dietaryRestrictions"
               >
-                Preferencje dietetyczne
+                {tr('Preferencje dietetyczne')}
               </label>
               <textarea
                 id="add-contact-modal-dietaryRestrictions"
@@ -302,14 +303,14 @@ const AddContact: React.FC<AddContactProps> = ({
                 value={formData.dietaryRestrictions}
                 onChange={handleInputChange('dietaryRestrictions')}
                 disabled={loading}
-                placeholder="Np. dieta wegetariańska"
+                placeholder={tr('Np. dieta wegetariańska')}
                 rows={2}
               />
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="add-contact-modal-notes">
-                Notatki
+                {tr('Notatki')}
               </label>
               <textarea
                 id="add-contact-modal-notes"
@@ -317,14 +318,14 @@ const AddContact: React.FC<AddContactProps> = ({
                 value={formData.notes}
                 onChange={handleInputChange('notes')}
                 disabled={loading}
-                placeholder="Dodaj notatki..."
+                placeholder={tr('Dodaj notatki...')}
                 rows={2}
               />
             </div>
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="add-contact-modal-tag">
-                Tagi
+                {tr('Tagi')}
               </label>
 
               <div className="contact-form__tag-container">
@@ -342,7 +343,7 @@ const AddContact: React.FC<AddContactProps> = ({
                       }
                     }}
                     disabled={loading}
-                    placeholder="Dodaj tag"
+                    placeholder={tr('Dodaj tag')}
                   />
                   <button
                     type="button"
@@ -350,7 +351,7 @@ const AddContact: React.FC<AddContactProps> = ({
                     onClick={handleAddTag}
                     disabled={loading || !newTag.trim()}
                   >
-                    <Tag size={16} /> Dodaj
+                    <Tag size={16} /> {tr('Dodaj')}
                   </button>
                 </div>
 
@@ -362,7 +363,7 @@ const AddContact: React.FC<AddContactProps> = ({
                         <span>{tag}</span>
                         <button
                           type="button"
-                          aria-label={`Usuń tag ${tag}`}
+                          aria-label={tr('Usuń tag {{tag}}', { tag })}
                           onClick={() => handleRemoveTag(tag)}
                           className="contact-form__tag-remove"
                           disabled={loading}

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/Sidebar/Sidebar.tsx
 import React, {
   useState,
@@ -143,7 +144,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       id="sidebar"
       className={`sidebar ${isCollapsed ? 'sidebar--collapsed' : ''}`}
       role="navigation"
-      aria-label="Menu nawigacyjne"
+      aria-label={tr('Menu nawigacyjne')}
     >
         <div className="sidebar__header">
           <Logo

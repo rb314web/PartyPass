@@ -1,3 +1,4 @@
+import { tr, trCount } from '../../../../i18n/tr';
 import { eventZone, daysUntilEvent } from '../../../../utils/eventWallTime';
 // components/dashboard/Events/EventsList/EventsList.tsx
 import { useDateFormats } from '../../../../hooks/useAppearance';
@@ -67,10 +68,10 @@ const EventsList: React.FC<EventsListProps> = ({
   const getDateLabel = (item: Event) => {
     const zone = eventZone(item.timeZone);
     const days = daysUntilEvent(item.date, zone);
-    if (days === 0) return 'Dzisiaj';
-    if (days === 1) return 'Jutro';
-    if (days < 0) return 'Minęło';
-    return days <= 7 ? 'Za ' + days + ' dni' : display.date(item.date, zone);
+    if (days === 0) return tr('Dzisiaj');
+    if (days === 1) return tr('Jutro');
+    if (days < 0) return tr('Minęło');
+    return days <= 7 ? tr('Za {{days}} dni', { days }) : display.date(item.date, zone);
   };
 
   const getGuestStats = (event: Event) => {
@@ -80,12 +81,6 @@ const EventsList: React.FC<EventsListProps> = ({
     const declined = event.declinedCount;
 
     return { total, accepted, pending, declined };
-  };
-
-  const getEventsLabel = (count: number) => {
-    if (count === 1) return 'wydarzenie';
-    if (count >= 2 && count <= 4) return 'wydarzenia';
-    return 'wydarzeń';
   };
 
   const getStatusIcon = (status: Event['status']) => {
@@ -114,22 +109,22 @@ const EventsList: React.FC<EventsListProps> = ({
       {/* Table Header */}
       <div className="events-list__header">
         <div className="events-list__header-cell events-list__header-cell--title">
-          Wydarzenie
+          {tr('Wydarzenie')}
         </div>
         <div className="events-list__header-cell events-list__header-cell--date">
-          Data i czas
+          {tr('Data i czas')}
         </div>
         <div className="events-list__header-cell events-list__header-cell--location">
-          Lokalizacja
+          {tr('Lokalizacja')}
         </div>
         <div className="events-list__header-cell events-list__header-cell--guests">
-          Goście
+          {tr('Goście')}
         </div>
         <div className="events-list__header-cell events-list__header-cell--status">
-          Status
+          {tr('Status')}
         </div>
         <div className="events-list__header-cell events-list__header-cell--actions">
-          Akcje
+          {tr('Akcje')}
         </div>
       </div>
 
@@ -211,7 +206,7 @@ const EventsList: React.FC<EventsListProps> = ({
                   )}
                   {guestStats.pending > 0 && (
                     <div className="events-list__pending">
-                      {guestStats.pending} oczekuje
+                      {tr('{{pending}} oczekuje', { pending: guestStats.pending })}
                     </div>
                   )}
                 </div>
@@ -240,7 +235,7 @@ const EventsList: React.FC<EventsListProps> = ({
                       e.stopPropagation();
                       onAction(event.id, 'view');
                     }}
-                    title="Zobacz szczegóły"
+                    title={tr('Zobacz szczegóły')}
                   >
                     <Eye size={16} />
                   </button>
@@ -251,7 +246,7 @@ const EventsList: React.FC<EventsListProps> = ({
                       e.stopPropagation();
                       onAction(event.id, 'edit');
                     }}
-                    title="Edytuj"
+                    title={tr('Edytuj')}
                   >
                     <Edit size={16} />
                   </button>
@@ -286,7 +281,7 @@ const EventsList: React.FC<EventsListProps> = ({
                           }}
                         >
                           <Eye size={16} />
-                          Zobacz szczegóły
+                          {tr('Zobacz szczegóły')}
                         </button>
                         <button
                           onClick={e => {
@@ -295,7 +290,7 @@ const EventsList: React.FC<EventsListProps> = ({
                           }}
                         >
                           <Edit size={16} />
-                          Edytuj
+                          {tr('Edytuj')}
                         </button>
                         <button
                           onClick={e => {
@@ -304,7 +299,7 @@ const EventsList: React.FC<EventsListProps> = ({
                           }}
                         >
                           <Copy size={16} />
-                          Duplikuj
+                          {tr('Duplikuj')}
                         </button>
                         <button
                           className="events-list__menu-delete"
@@ -314,7 +309,7 @@ const EventsList: React.FC<EventsListProps> = ({
                           }}
                         >
                           <Trash2 size={16} />
-                          Usuń
+                          {tr('Usuń')}
                         </button>
                       </div>
                     )}
@@ -330,7 +325,7 @@ const EventsList: React.FC<EventsListProps> = ({
       {events.length > 0 && (
         <div className="events-list__footer">
           <div className="events-list__summary">
-            Wyświetlono {events.length} {getEventsLabel(events.length)}
+            {trCount(events.length, ['Wyświetlono {{count}} wydarzenie', 'Wyświetlono {{count}} wydarzenia', 'Wyświetlono {{count}} wydarzeń'])}
           </div>
         </div>
       )}

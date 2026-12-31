@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import { tr } from '../../i18n/tr';
+import { getIntlLocale } from '../../utils/locale';
 // pages/PaymentReturn/PaymentReturn.tsx
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -14,6 +17,7 @@ type PaymentStatus =
   | 'waiting';
 
 const PaymentReturn: React.FC = () => {
+  useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<PaymentStatus>('processing');
@@ -35,7 +39,7 @@ const PaymentReturn: React.FC = () => {
 
         if (!paymentId) {
           setStatus('failed');
-          setMessage('Brak identyfikatora płatności');
+          setMessage(tr('Brak identyfikatora płatności'));
           return;
         }
 
@@ -46,37 +50,37 @@ const PaymentReturn: React.FC = () => {
         switch (paymentStatus.status) {
           case 'confirmed':
             setStatus('success');
-            setMessage('Płatność została pomyślnie zrealizowana!');
+            setMessage(tr('Płatność została pomyślnie zrealizowana!'));
             break;
           case 'failed':
             setStatus('failed');
-            setMessage('Płatność nie powiodła się. Spróbuj ponownie.');
+            setMessage(tr('Płatność nie powiodła się. Spróbuj ponownie.'));
             break;
           case 'review':
             setStatus('review');
-            setMessage('Sprawdzimy tę wpłatę. Nie płać ponownie. W kontakcie z obsługą podaj identyfikator zamówienia.');
+            setMessage(tr('Sprawdzimy tę wpłatę. Nie płać ponownie. W kontakcie z obsługą podaj identyfikator zamówienia.'));
             break;
           case 'pending':
             setStatus('processing');
-            setMessage('Płatność jest w trakcie realizacji...');
+            setMessage(tr('Płatność jest w trakcie realizacji...'));
             // Check again after a delay
             if (++attempts < 10) timer = setTimeout(handlePaymentReturn, 3000);
             else {
               setStatus('waiting');
               setMessage(
-                'Potwierdzenie jeszcze nie dotarło. Sprawdź później historię płatności.'
+                tr('Potwierdzenie jeszcze nie dotarło. Sprawdź później historię płatności.')
               );
             }
             break;
           default:
             setStatus('failed');
-            setMessage('Nieznany status płatności');
+            setMessage(tr('Nieznany status płatności'));
         }
       } catch (error) {
         if (stopped) return;
         console.error('Payment return error:', error);
         setStatus('failed');
-        setMessage('Wystąpił błąd podczas weryfikacji płatności');
+        setMessage(tr('Wystąpił błąd podczas weryfikacji płatności'));
       }
     };
 
@@ -115,18 +119,18 @@ const PaymentReturn: React.FC = () => {
   const getStatusTitle = () => {
     switch (status) {
       case 'review':
-        return 'Płatność wymaga weryfikacji';
+        return tr('Płatność wymaga weryfikacji');
       case 'waiting':
-        return 'Oczekiwanie na potwierdzenie';
+        return tr('Oczekiwanie na potwierdzenie');
       case 'success':
-        return 'Płatność zakończona pomyślnie';
+        return tr('Płatność zakończona pomyślnie');
       case 'failed':
-        return 'Płatność nieudana';
+        return tr('Płatność nieudana');
       case 'cancelled':
-        return 'Płatność anulowana';
+        return tr('Płatność anulowana');
       case 'processing':
       default:
-        return 'Przetwarzanie płatności';
+        return tr('Przetwarzanie płatności');
     }
   };
 
@@ -142,23 +146,23 @@ const PaymentReturn: React.FC = () => {
 
           {paymentDetails && (
             <div className="payment-return__details">
-              <h3>Szczegóły płatności</h3>
+              <h3>{tr('Szczegóły płatności')}</h3>
               <div className="payment-return__detail-row">
-                <span>Kwota:</span>
+                <span>{tr('Kwota:')}</span>
                 <span>
                   {paymentDetails.amount} {paymentDetails.currency}
                 </span>
               </div>
               <div className="payment-return__detail-row">
-                <span>Identyfikator:</span>
+                <span>{tr('Identyfikator:')}</span>
                 <span>{paymentDetails.id}</span>
               </div>
               {paymentDetails.created_at && (
                 <div className="payment-return__detail-row">
-                  <span>Data:</span>
+                  <span>{tr('Data:')}</span>
                   <span>
                     {new Date(paymentDetails.created_at).toLocaleString(
-                      'pl-PL'
+                      getIntlLocale()
                     )}
                   </span>
                 </div>
@@ -167,7 +171,7 @@ const PaymentReturn: React.FC = () => {
           )}
 
           {status === 'review' && paymentDetails && (
-            <a href={'mailto:support@partypass.pl?subject=PartyPass%20' + encodeURIComponent(paymentDetails.id)}>Napisz do obsługi</a>
+            <a href={'mailto:support@partypass.pl?subject=PartyPass%20' + encodeURIComponent(paymentDetails.id)}>{tr('Napisz do obsługi')}</a>
           )}
           <div className="payment-return__actions">
             <button
@@ -175,7 +179,7 @@ const PaymentReturn: React.FC = () => {
               className={`payment-return__button payment-return__button--${status}`}
               disabled={status === 'processing'}
             >
-              {status === 'processing' ? 'Przetwarzanie...' : 'Kontynuuj'}
+              {status === 'processing' ? tr('Przetwarzanie...') : tr('Kontynuuj')}
             </button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import './RankedBarList.scss';
 
@@ -16,7 +17,7 @@ interface RankedBarListProps {
 
 const RankedBarList: React.FC<RankedBarListProps> = ({
   items,
-  emptyMessage = 'Brak danych do wyświetlenia',
+  emptyMessage = tr('Brak danych do wyświetlenia'),
 }) => {
   if (items.length === 0) {
     return (

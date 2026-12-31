@@ -15,10 +15,12 @@
     "homeAria": "PartyPass — strona główna"
   },
   "header": {
+    "accountMenu": "Menu konta",
     "mobileMenu": {
       "explore": "Odkrywaj",
-      "account": "Twoje konto",
-      "settings": "Ustawienia"
+      "open": "Otwórz menu",
+      "close": "Zamknij menu",
+      "label": "Menu nawigacji"
     }
   },
   "common": {
@@ -623,6 +625,11 @@
       "genericTitle": "Ups! Coś poszło nie tak"
     },
     "deadlineExpired": {
+      "cancelled": {
+        "title": "Wydarzenie odwołane",
+        "body": "Organizator odwołał to wydarzenie. Nie musisz wysyłać odpowiedzi.",
+        "hint": "W razie pytań skontaktuj się z organizatorem."
+      },
       "eventPassed": {
         "title": "To wydarzenie już się odbyło",
         "body": "To wydarzenie już za nami, więc nie można przesłać odpowiedzi.",
@@ -633,7 +640,7 @@
         "body": "Termin przyjmowania odpowiedzi upłynął, ale samo wydarzenie jest jeszcze przed nami. Nie można już zmienić decyzji online.",
         "hint": "Chcesz jeszcze zmienić odpowiedź? Skontaktuj się bezpośrednio z organizatorem wydarzenia."
       },
-      "lastResponseSuffix": " Twoja ostatnia odpowiedź to: „{{status}}”."
+      "lastResponse": "Twoja odpowiedź: {{status}}"
     },
     "notFound": {
       "title": "Nie znaleziono zaproszenia",
@@ -959,7 +966,10 @@
     "readinessCheckPublishedPending": "Szkic wydarzenia",
     "readinessCheckPublishedHint": "Opublikuj szkic, aby wysłać zaproszenia",
     "readinessCheckResponses": "Odpowiedzi RSVP",
-    "readinessCheckResponsesPending": "{{count}} gości jeszcze nie odpowiedziało",
+    "readinessCheckResponsesPending_one": "{{count}} gość jeszcze nie odpowiedział",
+    "readinessCheckResponsesPending_few": "{{count}} gości jeszcze nie odpowiedziało",
+    "readinessCheckResponsesPending_many": "{{count}} gości jeszcze nie odpowiedziało",
+    "readinessCheckResponsesPending_other": "{{count}} gościa jeszcze nie odpowiedziało",
     "readinessCheckPlan": "Limit wydarzeń",
     "readinessCheckPlanHint": "Osiągnięto limit wydarzeń w planie",
     "readinessCta": "Zarządzaj wydarzeniem"

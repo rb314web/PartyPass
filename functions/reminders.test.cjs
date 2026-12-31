@@ -130,7 +130,39 @@ test('both schedules, concurrent workers, responses and provider failure', async
   );
 });
 
-for (const first of ['manual', 'automatic', 'timeout']) {
+test('incomplete history and links do not block reminders to other guests', async t => {
+  const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+  const date = new Date(start + 30 * day);
+  const now = +date - day;
+  const userId = 'history-owner';
+  const event = await db.collection('events').add({ date, userId, status: 'active', settings });
+  t.after(() => event.delete());
+  for (const id of ['ready', 'unknown-date', 'broken-link', 'unknown-reminder']) {
+    const email = id + '@example.test';
+    const guest = await db.collection('guests').add({
+      userId, eventId: event.id, email, status: 'pending',
+    });
+    const target = { eventId: event.id, eventGuestId: guest.id };
+    await db.collection('rsvpTokens').add({
+      ...target, token: guest.id, expiresAt: id === 'broken-link' ? 'unknown' : date,
+    });
+    const log = { ...target, userId, recipient: email, channel: 'email', status: 'sent' };
+    await db.collection('invitationLogs').add({
+      ...log, kind: 'invitation', sentAt: new Date(now - day),
+    });
+    if (id.startsWith('unknown-')) {
+      await db.collection('invitationLogs').add({
+        ...log, kind: id === 'unknown-date' ? 'invitation' : 'reminder',
+      });
+    }
+  }
+  assert.equal(await runReminders(() => now, async () => {}), 1);
+  assert.deepEqual(post.mock.calls.map(call => call.arguments[1].template_params.to_email), [
+    'ready@example.test',
+  ]);
+});
+
+for (const first of ['manual', 'automatic', 'timeout', 'invitation']) {
   test('shared reminder reservation: ' + first + ' first', async t => {
     const { sendInvitations } = require('./lib/invitations');
     const now = Date.now();
@@ -155,8 +187,11 @@ for (const first of ['manual', 'automatic', 'timeout']) {
       kind: 'invitation', status: 'sent', sentAt: new Date(now - day),
     });
     const schedule = () => runReminders(() => now, async () => {});
+    const manualFirst = first === 'manual' || first === 'invitation';
+    const kind = first === 'invitation' ? 'invitation' : 'reminder';
     const manual = (previousDispatchId) => sendInvitations.run({
-      eventId, event, kind: 'reminder', dispatchId: db.collection('emailDispatches').doc().id,
+      eventId, event, kind,
+      dispatchId: db.collection('emailDispatches').doc().id,
       invitations: [{
         eventGuestId, email, firstName: 'Jan', lastName: 'Lis',
         rsvpUrl: 'https://demo.example.test/rsvp/' + guest.id, previousDispatchId,
@@ -167,17 +202,17 @@ for (const first of ['manual', 'automatic', 'timeout']) {
     let competing;
     const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
     post.mock.mockImplementationOnce(async () => {
-      competing = first === 'manual' ? await schedule() : (await manual()).sent;
+      competing = manualFirst ? await schedule() : (await manual()).sent;
       if (first === 'timeout') throw Error('timeout');
       return { status: 200 };
     });
-    const sent = first === 'manual' ? (await manual()).sent : await schedule();
+    const sent = manualFirst ? (await manual()).sent : await schedule();
     assert.equal(competing, 0);
     assert.equal(sent, first === 'timeout' ? 0 : 1);
     assert.equal((await manual()).skipped, 1);
     assert.equal(await schedule(), 0);
     assert.equal(post.mock.callCount(), 1);
-    const marker = (await guest.get()).get('manualEmail.reminder');
+    const marker = (await guest.get()).get('manualEmail.' + kind);
     assert.equal(marker.status, first === 'timeout' ? 'pending' : 'sent');
     if (first === 'automatic') {
       assert.equal((await manual(marker.id)).sent, 1);

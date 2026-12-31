@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/tr';
+import { getIntlLocale } from '../../utils/locale';
 import { normalize } from '../../utils/normalizeSearch';
 import {
   getInvitedSeatCount,
@@ -154,7 +156,7 @@ function getEventScheduleDate(event: {
 function normalizeEventLocation(event: { location?: unknown }): string {
   return typeof event.location === 'string' && event.location.trim()
     ? event.location.trim()
-    : 'Brak lokalizacji';
+    : tr('Brak lokalizacji');
 }
 
 function buildFilterOptions(
@@ -475,7 +477,7 @@ export class AnalyticsService {
     for (const event of filteredEvents) {
       byEvent.set(event.id, {
         id: event.id,
-        title: event.title || 'Bez nazwy',
+        title: event.title || tr('Bez nazwy'),
         date: getEventScheduleDate(event),
         invited: 0,
         confirmed: 0,
@@ -541,7 +543,7 @@ export class AnalyticsService {
 
       monthlyTrends.push({
         month: monthStart.toLocaleDateString(
-          'pl-PL',
+          getIntlLocale(),
           span >= 12 ? { month: 'short', year: '2-digit' } : { month: 'short' }
         ),
         events: monthEvents.length,
@@ -607,7 +609,7 @@ export class AnalyticsService {
       return { hour, count };
     });
 
-    const weekdays = ['Nie', 'Pon', 'Wto', 'Śro', 'Czw', 'Pią', 'Sob'];
+    const weekdays = [tr('Nie'), tr('Pon'), tr('Wto'), tr('Śro'), tr('Czw'), tr('Pią'), tr('Sob')];
     const weekdayDistribution = weekdays.map((day, index) => {
       const count = filteredEvents.filter(event => {
         const eventDate = getEventScheduleDate(event);
@@ -715,19 +717,19 @@ export class AnalyticsService {
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const lines = [
-      'Raport Analityczny PartyPass',
+      tr('Raport Analityczny PartyPass'),
       '',
-      'Metryki główne:',
-      `Łącznie wydarzeń,${data.totalEvents}`,
-      `Łącznie gości,${data.totalGuests}`,
-      `Średnio gości/wydarzenie,${data.averageGuestsPerEvent.toFixed(2)}`,
-      `Wskaźnik RSVP,${data.rsvpRate.toFixed(1)}%`,
+      tr('Metryki główne:'),
+      tr('Łącznie wydarzeń,{{totalEvents}}', { totalEvents: data.totalEvents }),
+      tr('Łącznie gości,{{totalGuests}}', { totalGuests: data.totalGuests }),
+      tr('Średnio gości/wydarzenie,{{averageGuestsPerEvent}}', { averageGuestsPerEvent: data.averageGuestsPerEvent.toFixed(2) }),
+      tr('Wskaźnik RSVP,{{rsvpRate}}%', { rsvpRate: data.rsvpRate.toFixed(1) }),
       '',
-      'Wydarzenie,Data,Zaproszone osoby,Potwierdzone osoby,Zaproszenia,Odpowiedzi,Bez odpowiedzi',
+      tr('Wydarzenie,Data,Zaproszone osoby,Potwierdzone osoby,Zaproszenia,Odpowiedzi,Bez odpowiedzi'),
       ...data.eventSummaries.map(row =>
         [
           cell(row.title),
-          row.date?.toLocaleDateString('pl-PL') ?? '',
+          row.date?.toLocaleDateString(getIntlLocale()) ?? '',
           row.invited,
           row.confirmed,
           row.invitations,
@@ -736,28 +738,28 @@ export class AnalyticsService {
         ].join(',')
       ),
       '',
-      'Status zaproszeń,Liczba',
-      `Potwierdzone,${data.guestEngagement.confirmed}`,
-      `Oczekujące,${data.guestEngagement.pending}`,
-      `Odrzucone,${data.guestEngagement.declined}`,
-      `Może,${data.guestEngagement.maybe}`,
+      tr('Status zaproszeń,Liczba'),
+      tr('Potwierdzone,{{confirmed}}', { confirmed: data.guestEngagement.confirmed }),
+      tr('Oczekujące,{{pending}}', { pending: data.guestEngagement.pending }),
+      tr('Odrzucone,{{declined}}', { declined: data.guestEngagement.declined }),
+      tr('Może,{{maybe}}', { maybe: data.guestEngagement.maybe }),
       '',
-      'Trendy miesięczne:',
-      'Miesiąc,Wydarzenia,Goście,Wskaźnik RSVP',
+      tr('Trendy miesięczne:'),
+      tr('Miesiąc,Wydarzenia,Goście,Wskaźnik RSVP'),
       ...data.monthlyTrends.map(
         trend =>
           `${trend.month},${trend.events},${trend.guests},${trend.rsvpRate.toFixed(1)}%`
       ),
       '',
-      'Popularne typy wydarzeń:',
-      'Typ,Liczba,Procent',
+      tr('Popularne typy wydarzeń:'),
+      tr('Typ,Liczba,Procent'),
       ...data.popularEventTypes.map(
         type =>
           `${cell(type.type)},${type.count},${type.percentage.toFixed(1)}%`
       ),
       '',
-      'Top lokalizacje:',
-      'Lokalizacja,Wydarzenia,Średnio gości',
+      tr('Top lokalizacje:'),
+      tr('Lokalizacja,Wydarzenia,Średnio gości'),
       ...data.topLocations.map(
         location =>
           `${cell(location.locationFull)},${location.count},${location.avgGuests.toFixed(1)}`

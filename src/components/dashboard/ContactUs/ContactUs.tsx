@@ -1,10 +1,9 @@
+import { tr } from '../../../i18n/tr';
 import { Feedback } from '../../common/Toast/Toast';
 // components/dashboard/ContactUs/ContactUs.tsx
 import React, { useEffect, useState } from 'react';
 import {
   Mail,
-  Phone,
-  MapPin,
   MessageSquare,
   Send,
   CheckCircle,
@@ -64,57 +63,39 @@ const ContactUs: React.FC = () => {
   const contactInfo: ContactInfo[] = [
     {
       icon: Mail,
-      title: 'Email',
+      title: tr('Email'),
       value: 'support@partypass.pl',
-      description: 'Odpowiadamy w ciągu 24 godzin',
-    },
-    {
-      icon: Phone,
-      title: 'Telefon',
-      value: '+48 123 456 789',
-      description: 'Pn-Pt 9:00-17:00',
-    },
-    {
-      icon: MapPin,
-      title: 'Adres',
-      value: 'ul. Przykładowa 123, 00-001 Warszawa',
-      description: 'Nasze biuro',
-    },
-    {
-      icon: MessageSquare,
-      title: 'Chat',
-      value: 'Czat na żywo',
-      description: 'Dostępny codziennie 8:00-22:00',
+      description: tr('Odpowiadamy w ciągu 24 godzin'),
     },
   ];
 
   const priorityOptions = [
-    { value: 'low', label: 'Niski', color: 'green' },
-    { value: 'medium', label: 'Średni', color: 'orange' },
-    { value: 'high', label: 'Wysoki', color: 'red' },
+    { value: 'low', label: tr('Niski'), color: 'green' },
+    { value: 'medium', label: tr('Średni'), color: 'orange' },
+    { value: 'high', label: tr('Wysoki'), color: 'red' },
   ];
 
   const validateForm = (): boolean => {
     const newErrors: Partial<ContactFormData> = {};
 
     if (!formData.name.trim()) {
-      newErrors.name = 'Imię i nazwisko jest wymagane';
+      newErrors.name = tr('Imię i nazwisko jest wymagane');
     }
 
     if (!formData.email.trim()) {
-      newErrors.email = 'Email jest wymagany';
+      newErrors.email = tr('Email jest wymagany');
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = 'Nieprawidłowy format email';
+      newErrors.email = tr('Nieprawidłowy format email');
     }
 
     if (!formData.subject.trim()) {
-      newErrors.subject = 'Temat jest wymagany';
+      newErrors.subject = tr('Temat jest wymagany');
     }
 
     if (!formData.message.trim()) {
-      newErrors.message = 'Wiadomość jest wymagana';
+      newErrors.message = tr('Wiadomość jest wymagana');
     } else if (formData.message.trim().length < 10) {
-      newErrors.message = 'Wiadomość musi mieć co najmniej 10 znaków';
+      newErrors.message = tr('Wiadomość musi mieć co najmniej 10 znaków');
     }
 
     setErrors(newErrors);
@@ -165,9 +146,7 @@ const ContactUs: React.FC = () => {
     } catch (error) {
       console.error('Błąd wysyłania formularza:', error);
       setSubmitError(
-        error instanceof Error
-          ? error.message
-          : 'Wystąpił błąd podczas wysyłania wiadomości. Spróbuj ponownie.'
+        tr('Nie udało się wysłać wiadomości. Spróbuj ponownie później lub napisz na support@partypass.pl.')
       );
     } finally {
       setIsSubmitting(false);
@@ -179,13 +158,13 @@ const ContactUs: React.FC = () => {
       <div className={viewClassName}>
         <div className="contact-us__success">
           <CheckCircle size={64} className="contact-us__success-icon" />
-          <h2>Wiadomość została wysłana!</h2>
-          <p>Dziękujemy za kontakt. Odpowiemy w ciągu 24 godzin.</p>
+          <h2>{tr('Wiadomość została wysłana!')}</h2>
+          <p>{tr('Dziękujemy za kontakt. Odpowiemy w ciągu 24 godzin.')}</p>
           <button
             className="contact-us__success-btn"
             onClick={() => setIsSubmitted(false)}
           >
-            Wyślij kolejną wiadomość
+            {tr('Wyślij kolejną wiadomość')}
           </button>
         </div>
       </div>
@@ -195,8 +174,8 @@ const ContactUs: React.FC = () => {
   return (
     <div className={viewClassName}>
       <PageHeader
-        title="Skontaktuj się z nami"
-        subtitle="Masz pytania? Potrzebujesz pomocy? Jesteśmy tutaj dla Ciebie!"
+        title={tr('Skontaktuj się z nami')}
+        subtitle={tr('Masz pytania? Potrzebujesz pomocy? Jesteśmy tutaj dla Ciebie!')}
         icon={HelpCircle}
         className="contact-us__header"
       />
@@ -204,7 +183,7 @@ const ContactUs: React.FC = () => {
       <div className="contact-us__content">
         {/* Contact Information */}
         <div className="contact-us__info">
-          <h2>Informacje kontaktowe</h2>
+          <h2>{tr('Informacje kontaktowe')}</h2>
           <div className="contact-us__info-grid">
             {contactInfo.map((info, index) => (
               <div key={index} className="contact-us__info-item">
@@ -225,21 +204,21 @@ const ContactUs: React.FC = () => {
           <div className="contact-us__hours">
             <Clock size={20} />
             <div>
-              <h3>Godziny wsparcia</h3>
-              <p>Poniedziałek - Piątek: 9:00 - 17:00</p>
-              <p>Sobota - Niedziela: 10:00 - 15:00</p>
+              <h3>{tr('Godziny wsparcia')}</h3>
+              <p>{tr('Poniedziałek - Piątek: 9:00 - 17:00')}</p>
+              <p>{tr('Sobota - Niedziela: 10:00 - 15:00')}</p>
             </div>
           </div>
         </div>
 
         {/* Contact Form */}
         <div className="contact-us__form-container">
-          <h2>Napisz do nas</h2>
+          <h2>{tr('Napisz do nas')}</h2>
           <form className="contact-us__form" onSubmit={handleSubmit}>
             <div className="pp-field">
               <label className="pp-label" htmlFor="name">
                 <User size={16} />
-                Imię i nazwisko *
+                {tr('Imię i nazwisko *')}
               </label>
               <input
                 type="text"
@@ -247,7 +226,7 @@ const ContactUs: React.FC = () => {
                 value={formData.name}
                 onChange={e => handleInputChange('name', e.target.value)}
                 className={`pp-input${errors.name ? ' pp-input--error' : ''}`}
-                placeholder="Wprowadź swoje imię i nazwisko"
+                placeholder={tr('Wprowadź swoje imię i nazwisko')}
               />
               {errors.name && (
                 <span className="pp-field-error">{errors.name}</span>
@@ -257,7 +236,7 @@ const ContactUs: React.FC = () => {
             <div className="pp-field">
               <label className="pp-label" htmlFor="email">
                 <Mail size={16} />
-                Email *
+                {tr('Email *')}
               </label>
               <input
                 type="email"
@@ -265,7 +244,7 @@ const ContactUs: React.FC = () => {
                 value={formData.email}
                 onChange={e => handleInputChange('email', e.target.value)}
                 className={`pp-input${errors.email ? ' pp-input--error' : ''}`}
-                placeholder="twoj@email.com"
+                placeholder={tr('twoj@email.com')}
               />
               {errors.email && (
                 <span className="pp-field-error">{errors.email}</span>
@@ -274,7 +253,7 @@ const ContactUs: React.FC = () => {
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="priority">
-                Priorytet
+                {tr('Priorytet')}
               </label>
               <select
                 id="priority"
@@ -298,7 +277,7 @@ const ContactUs: React.FC = () => {
             <div className="pp-field">
               <label className="pp-label" htmlFor="subject">
                 <MessageSquare size={16} />
-                Temat *
+                {tr('Temat *')}
               </label>
               <input
                 type="text"
@@ -306,7 +285,7 @@ const ContactUs: React.FC = () => {
                 value={formData.subject}
                 onChange={e => handleInputChange('subject', e.target.value)}
                 className={`pp-input${errors.subject ? ' pp-input--error' : ''}`}
-                placeholder="O czym chcesz porozmawiać?"
+                placeholder={tr('O czym chcesz porozmawiać?')}
               />
               {errors.subject && (
                 <span className="pp-field-error">{errors.subject}</span>
@@ -315,14 +294,14 @@ const ContactUs: React.FC = () => {
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="message">
-                Wiadomość *
+                {tr('Wiadomość *')}
               </label>
               <textarea
                 id="message"
                 value={formData.message}
                 onChange={e => handleInputChange('message', e.target.value)}
                 className={`pp-textarea${errors.message ? ' pp-input--error' : ''}`}
-                placeholder="Opisz swoje pytanie lub problem..."
+                placeholder={tr('Opisz swoje pytanie lub problem...')}
                 rows={6}
               />
               {errors.message && (
@@ -345,12 +324,12 @@ const ContactUs: React.FC = () => {
               {isSubmitting ? (
                 <>
                   <div className="contact-us__spinner" />
-                  Wysyłanie...
+                  {tr('Wysyłanie...')}
                 </>
               ) : (
                 <>
                   <Send size={16} />
-                  Wyślij wiadomość
+                  {tr('Wyślij wiadomość')}
                 </>
               )}
             </button>
@@ -360,36 +339,30 @@ const ContactUs: React.FC = () => {
 
       {/* FAQ Section */}
       <div className="contact-us__faq">
-        <h2>Często zadawane pytania</h2>
+        <h2>{tr('Często zadawane pytania')}</h2>
         <div className="contact-us__faq-grid">
           <div className="contact-us__faq-item">
-            <h3>Jak mogę anulować wydarzenie?</h3>
+            <h3>{tr('Jak mogę odwołać wydarzenie?')}</h3>
             <p>
-              Przejdź do sekcji "Wydarzenia", znajdź swoje wydarzenie i kliknij
-              opcję "Anuluj". Pamiętaj, że anulowanie może wiązać się z
-              opłatami.
+              {tr('Otwórz wydarzenie i wybierz „Odwołaj”. Goście, którzy otworzą swoje zaproszenie, zobaczą, że jest odwołane, i nie będą mogli odpowiedzieć. Nie wysyłamy im osobnej wiadomości, więc daj im znać samodzielnie.')}
             </p>
           </div>
           <div className="contact-us__faq-item">
-            <h3>Czy mogę edytować wydarzenie po opublikowaniu?</h3>
+            <h3>{tr('Czy mogę edytować wydarzenie po opublikowaniu?')}</h3>
             <p>
-              Tak, możesz edytować większość szczegółów wydarzenia. Jednak
-              zmiany w dacie lub lokalizacji będą wysłane do wszystkich
-              zaproszonych gości.
+              {tr('Tak. Aktualne dane zobaczą goście, którzy otworzą swój link RSVP. O zmianie daty lub miejsca powiadom ich samodzielnie, bo aplikacja nie wysyła takich wiadomości automatycznie.')}
             </p>
           </div>
           <div className="contact-us__faq-item">
-            <h3>Jak dodać nowych gości do wydarzenia?</h3>
+            <h3>{tr('Jak dodać nowych gości do wydarzenia?')}</h3>
             <p>
-              W panelu wydarzenia kliknij "Zarządzaj gośćmi", a następnie "Dodaj
-              gościa". Możesz dodawać pojedynczo lub importować listę kontaktów.
+              {tr('Otwórz wydarzenie i w sekcji „Lista gości” wybierz „Dodaj gości”. Wiele osób naraz dodasz do kontaktów z pliku CSV.')}
             </p>
           </div>
           <div className="contact-us__faq-item">
-            <h3>Czy mogę eksportować listę gości?</h3>
+            <h3>{tr('Czy mogę eksportować listę gości?')}</h3>
             <p>
-              Tak, w sekcji "Analityka" wydarzenia znajdziesz opcję eksportu
-              danych gości do pliku CSV lub PDF.
+              {tr('Tak. W sekcji „Lista gości” wydarzenia wybierz „Pobierz listę”, aby zapisać plik CSV.')}
             </p>
           </div>
         </div>

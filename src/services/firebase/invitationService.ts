@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 import {
   collection,
   getDocs,
@@ -6,7 +7,7 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from './callable';
 
 import { auth, getFirebaseFunctions } from '../../config/firebase';
 import { db } from '../../config/firestore';
@@ -48,7 +49,7 @@ interface SendInvitationsPayload {
 
 function extractCallableError(error: unknown): string {
   if (!error || typeof error !== 'object') {
-    return 'Nieznany błąd wysyłki e-mail';
+    return tr('Nieznany błąd wysyłki e-mail');
   }
 
   const fb = error as { code?: string; message?: string };
@@ -58,17 +59,17 @@ function extractCallableError(error: unknown): string {
 
   switch (fb.code) {
     case 'functions/not-found':
-      return 'Funkcja sendInvitations nie jest wdrożona na Firebase.';
+      return tr('Funkcja sendInvitations nie jest wdrożona na Firebase.');
     case 'functions/unauthenticated':
-      return 'Zaloguj się ponownie, aby wysłać zaproszenia.';
+      return tr('Zaloguj się ponownie, aby wysłać zaproszenia.');
     case 'functions/permission-denied':
-      return 'Brak uprawnień do wysyłki zaproszeń dla tego wydarzenia.';
+      return tr('Brak uprawnień do wysyłki zaproszeń dla tego wydarzenia.');
     case 'functions/failed-precondition':
-      return 'EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*).';
+      return tr('EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*).');
     case 'functions/unavailable':
-      return 'Usługa wysyłki jest chwilowo niedostępna. Spróbuj za chwilę.';
+      return tr('Usługa wysyłki jest chwilowo niedostępna. Spróbuj za chwilę.');
     default:
-      return fb.message || 'Nie udało się wysłać e-maili przez Cloud Function.';
+      return fb.message || tr('Nie udało się wysłać e-maili przez Cloud Function.');
   }
 }
 
@@ -80,7 +81,7 @@ function buildSkippedResults(
     .map(inv => ({
       eventGuestId: inv.eventGuestId,
       status: 'skipped' as const,
-      error: 'Brak adresu e-mail',
+      error: tr('Brak adresu e-mail'),
     }));
 }
 
@@ -149,7 +150,7 @@ async function sendViaCloud(
           status: 'failed' as const,
           retryable: false,
           error:
-            'Nie potwierdzono wysyłki. Sprawdź historię u dostawcy. ' + message,
+            tr('Nie potwierdzono wysyłki. Sprawdź historię u dostawcy. ') + message,
         }))
       );
       results.push(
@@ -157,7 +158,7 @@ async function sendViaCloud(
           eventGuestId: inv.eventGuestId,
           status: 'failed' as const,
           notStarted: true,
-          error: 'Nie rozpoczęto wysyłki.',
+          error: tr('Nie rozpoczęto wysyłki.'),
         }))
       );
       break;
@@ -191,7 +192,7 @@ export class InvitationService {
         results: invitations.map(inv => ({
           eventGuestId: inv.eventGuestId,
           status: 'skipped' as const,
-          error: 'Brak adresu e-mail',
+          error: tr('Brak adresu e-mail'),
         })),
       };
     }
@@ -221,7 +222,7 @@ export class InvitationService {
     maxEntries?: number
   ): Promise<InvitationLogEntry[]> {
     const userId = auth.currentUser?.uid;
-    if (!userId) throw new Error('Zaloguj się, aby zobaczyć historię wysyłek.');
+    if (!userId) throw new Error(tr('Zaloguj się, aby zobaczyć historię wysyłek.'));
     const logsQuery = query(
       collection(db, COLLECTIONS.INVITATION_LOGS),
       where('userId', '==', userId),

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/ShortcutsHelp/ShortcutsHelp.tsx
 import React, { useState, useEffect } from 'react';
 import { Keyboard } from 'lucide-react';
@@ -16,33 +17,33 @@ const ShortcutsHelp: React.FC = () => {
   const shortcuts: Shortcut[] = [
     {
       key: 'Ctrl + N',
-      description: 'Nowe wydarzenie',
-      category: 'Wydarzenia',
+      description: tr('Nowe wydarzenie'),
+      category: tr('Wydarzenia'),
     },
     {
       key: 'Ctrl + G',
-      description: 'Dodaj gościa',
-      category: 'Goście',
+      description: tr('Dodaj gościa'),
+      category: tr('Goście'),
     },
     {
       key: 'Ctrl + A',
-      description: 'Analityka',
-      category: 'Nawigacja',
+      description: tr('Analityka'),
+      category: tr('Nawigacja'),
     },
     {
       key: 'Ctrl + K',
-      description: 'Szybkie wyszukiwanie',
-      category: 'Wyszukiwanie',
+      description: tr('Szybkie wyszukiwanie'),
+      category: tr('Wyszukiwanie'),
     },
     {
       key: 'Ctrl + S',
-      description: 'Zapisz',
-      category: 'Akcje',
+      description: tr('Zapisz'),
+      category: tr('Akcje'),
     },
     {
       key: 'Escape',
-      description: 'Zamknij modal',
-      category: 'Nawigacja',
+      description: tr('Zamknij modal'),
+      category: tr('Nawigacja'),
     },
   ];
 
@@ -64,12 +65,12 @@ const ShortcutsHelp: React.FC = () => {
     <Modal
       open={isOpen}
       onClose={() => setIsOpen(false)}
-      title="Skróty klawiszowe"
+      title={tr('Skróty klawiszowe')}
       icon={<Keyboard size={20} />}
       size="md"
       footer={
         <p className="shortcuts-help__footer-hint">
-          Naciśnij <kbd>Escape</kbd> aby zamknąć
+          {tr('Naciśnij')} <kbd>{tr('Escape')}</kbd> {tr('aby zamknąć')}
         </p>
       }
     >

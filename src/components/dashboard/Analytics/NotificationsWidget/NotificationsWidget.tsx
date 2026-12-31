@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 // components/dashboard/Analytics/NotificationsWidget/NotificationsWidget.tsx
 import React, { useState, useEffect } from 'react';
 import { Bell, AlertTriangle, CheckCircle, X, Settings } from 'lucide-react';
@@ -30,9 +31,9 @@ const NotificationsWidget: React.FC = () => {
       {
         id: '1',
         type: 'success',
-        title: 'Świetny wzrost!',
+        title: tr('Świetny wzrost!'),
         message:
-          'Twoje wydarzenia przyciągnęły 40% więcej gości w tym miesiącu',
+          tr('Twoje wydarzenia przyciągnęły 40% więcej gości w tym miesiącu'),
         timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
         isRead: false,
         actionUrl: '/dashboard/analytics',
@@ -41,9 +42,9 @@ const NotificationsWidget: React.FC = () => {
       {
         id: '2',
         type: 'warning',
-        title: 'Niski wskaźnik odpowiedzi',
+        title: tr('Niski wskaźnik odpowiedzi'),
         message:
-          'Wydarzenie "Spotkanie zespołu" ma tylko 45% potwierdzonych gości',
+          tr('Wydarzenie "Spotkanie zespołu" ma tylko 45% potwierdzonych gości'),
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
         isRead: false,
         actionUrl: '/dashboard/events/123',
@@ -52,8 +53,8 @@ const NotificationsWidget: React.FC = () => {
       {
         id: '3',
         type: 'info',
-        title: 'Cotygodniowy raport',
-        message: 'Twój tygodniowy raport analityczny jest gotowy do pobrania',
+        title: tr('Cotygodniowy raport'),
+        message: tr('Twój tygodniowy raport analityczny jest gotowy do pobrania'),
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24), // 1 day ago
         isRead: true,
         actionUrl: '/dashboard/analytics',
@@ -62,9 +63,9 @@ const NotificationsWidget: React.FC = () => {
       {
         id: '4',
         type: 'error',
-        title: 'Problem z synchronizacją',
+        title: tr('Problem z synchronizacją'),
         message:
-          'Wystąpił problem z synchronizacją danych. Niektóre metryki mogą być opóźnione',
+          tr('Wystąpił problem z synchronizacją danych. Niektóre metryki mogą być opóźnione'),
         timestamp: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
         isRead: true,
         metadata: { errorCode: 'SYNC_ERROR' },
@@ -109,11 +110,11 @@ const NotificationsWidget: React.FC = () => {
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
 
     if (minutes < 60) {
-      return `${minutes} min temu`;
+      return tr('{{minutes}} min temu', { minutes });
     } else if (hours < 24) {
-      return `${hours} godz. temu`;
+      return tr('{{hours}} godz. temu', { hours });
     } else {
-      return `${days} dni temu`;
+      return tr('{{days}} dni temu', { days });
     }
   };
 
@@ -127,14 +128,14 @@ const NotificationsWidget: React.FC = () => {
       <div className="notifications-widget__header">
         <div className="notifications-widget__title">
           <Bell size={20} />
-          <h3>Powiadomienia analityczne</h3>
+          <h3>{tr('Powiadomienia analityczne')}</h3>
           {unreadCount > 0 && (
             <span className="notifications-widget__badge">{unreadCount}</span>
           )}
         </div>
         <button
           className="notifications-widget__settings"
-          title="Ustawienia powiadomień"
+          title={tr('Ustawienia powiadomień')}
         >
           <Settings size={16} />
         </button>
@@ -144,7 +145,7 @@ const NotificationsWidget: React.FC = () => {
         {displayedNotifications.length === 0 ? (
           <div className="notifications-widget__empty">
             <Bell size={32} />
-            <p>Brak nowych powiadomień</p>
+            <p>{tr('Brak nowych powiadomień')}</p>
           </div>
         ) : (
           <div className="notifications-widget__list">
@@ -184,7 +185,7 @@ const NotificationsWidget: React.FC = () => {
                       className="notifications-widget__item-action"
                       onClick={e => e.stopPropagation()}
                     >
-                      Zobacz szczegóły
+                      {tr('Zobacz szczegóły')}
                     </a>
                   )}
                 </div>
@@ -195,7 +196,7 @@ const NotificationsWidget: React.FC = () => {
                     e.stopPropagation();
                     dismissNotification(notification.id);
                   }}
-                  title="Odrzuć powiadomienie"
+                  title={tr('Odrzuć powiadomienie')}
                 >
                   <X size={14} />
                 </button>
@@ -211,8 +212,8 @@ const NotificationsWidget: React.FC = () => {
               onClick={() => setShowAll(!showAll)}
             >
               {showAll
-                ? 'Pokaż mniej'
-                : `Pokaż wszystkie (${notifications.length})`}
+                ? tr('Pokaż mniej')
+                : tr('Pokaż wszystkie ({{length}})', { length: notifications.length })}
             </button>
           </div>
         )}

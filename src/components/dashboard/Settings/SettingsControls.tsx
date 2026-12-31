@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React from 'react';
 import { LoaderCircle, Save, type LucideIcon } from 'lucide-react';
 import Toast, { Feedback } from '../../common/Toast/Toast';
@@ -76,7 +77,7 @@ export function SettingsActions({
       )}
       {status === 'error' && (
         <Feedback type="error">
-          {error || 'Nie udało się zapisać zmian. Spróbuj ponownie.'}
+          {error || tr('Nie udało się zapisać zmian. Spróbuj ponownie.')}
         </Feedback>
       )}
       {children}
@@ -94,7 +95,7 @@ export function SettingsActions({
         ) : (
           <Save size={17} aria-hidden="true" />
         )}
-        {saving ? 'Zapisywanie…' : 'Zapisz zmiany'}
+        {saving ? tr('Zapisywanie…') : tr('Zapisz zmiany')}
       </button>
     </div>
   );

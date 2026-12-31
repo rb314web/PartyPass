@@ -1,4 +1,5 @@
-import { httpsCallable } from 'firebase/functions';
+import { tr } from '../i18n/tr';
+import { httpsCallable } from './firebase/callable';
 import {
   collection,
   doc,
@@ -15,7 +16,7 @@ import { readEnv } from '../config/env';
 type Checkout = { endpoint: string; fields: Record<string, string> };
 function payment(snapshot: DocumentSnapshot) {
   const data = snapshot.data();
-  if (!data) throw new Error('Nie znaleziono płatności.');
+  if (!data) throw new Error(tr('Nie znaleziono płatności.'));
   return {
     id: snapshot.id,
     amount: data.amount as string,
@@ -41,7 +42,7 @@ const payments = {
         url.origin
       )
     )
-      throw new Error('Nieprawidłowa bramka płatności.');
+      throw new Error(tr('Nieprawidłowa bramka płatności.'));
     const form = document.createElement('form');
     form.method = 'post';
     form.action = url.href;

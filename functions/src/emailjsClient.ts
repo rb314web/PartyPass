@@ -37,7 +37,8 @@ export async function sendEmailJs(
       user_id: emailjsConfig.publicKey,
       template_params: templateParams,
     },
-    { headers: { 'Content-Type': 'application/json' } }
+    // Gość czeka na zapis RSVP, więc dostawca nie może go wstrzymywać.
+    { timeout: 10000, headers: { 'Content-Type': 'application/json' } }
   );
 
   if (response.status !== 200) {

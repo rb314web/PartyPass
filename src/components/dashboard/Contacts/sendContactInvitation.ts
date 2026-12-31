@@ -1,3 +1,5 @@
+import { tr } from '../../../i18n/tr';
+import { trMessage } from '../../../i18n/tr';
 import { NewRSVPService } from '../../../services/firebase/newRSVPService';
 import type { Event, EventGuest } from '../../../types';
 
@@ -22,5 +24,5 @@ export async function sendContactInvitation(guest: EventGuest, event: Event) {
     { method: 'email', recipients: [guest.id], kind: 'invitation' }
   );
   if (!result.sent)
-    throw new Error(result.results[0]?.error || 'Nie wysłano wiadomości.');
+    throw new Error(trMessage(result.results[0]?.error ?? '') || tr('Nie wysłano wiadomości.'));
 }

@@ -1,4 +1,4 @@
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from './callable';
 import { getFirebaseFunctions } from '../../config/firebase';
 import { queryClient } from '../../config/queryClient';
 

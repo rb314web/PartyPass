@@ -1,4 +1,6 @@
-import {eventZone, wallTime, fromWallTime} from '../../../../utils/eventWallTime';
+import { tr } from '../../../../i18n/tr';
+import { eventZone, wallTime } from '../../../../utils/eventWallTime';
+import { useEventDates } from '../shared/useEventDates';
 import ReminderOptions from '../shared/ReminderOptions';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 // components/dashboard/Events/EditEvent/EditEvent.tsx
@@ -53,6 +55,9 @@ interface EventFormData {
   coverPattern?: EventCover;
   coverSource?: Event['coverSource'];
 }
+
+const seatLimitMessage = (seats: number) =>
+  tr('Miejsca zajęte przez zaproszenia: {{seats}}. Ustaw limit co najmniej {{seats}} albo najpierw usuń część gości.', { seats });
 
 const EditEvent: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -293,60 +298,54 @@ const EditEvent: React.FC = () => {
     if (!file) return;
     e.target.value = '';
     if (!file.type.startsWith('image/')) {
-      setToast({ message: 'Wybierz plik graficzny.', type: 'error' });
+      setToast({ message: tr('Wybierz plik graficzny.'), type: 'error' });
       return;
     }
     setFormData(prev => ({ ...prev, image: file, coverSource: 'photo' }));
   };
 
+  const { eventDate: eventDateTime, rsvpDeadline } = useEventDates(formData, zone, event);
+
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
     if (!formData.title.trim()) {
-      newErrors.title = 'Tytuł wydarzenia jest wymagany';
+      newErrors.title = tr('Tytuł wydarzenia jest wymagany');
     }
 
     if (!formData.description.trim()) {
-      newErrors.description = 'Opis wydarzenia jest wymagany';
+      newErrors.description = tr('Opis wydarzenia jest wymagany');
     }
 
     if (!formData.date) {
-      newErrors.date = 'Data wydarzenia jest wymagana';
+      newErrors.date = tr('Data wydarzenia jest wymagana');
     }
 
     if (!formData.time) {
-      newErrors.time = 'Godzina wydarzenia jest wymagana';
-    } else if (formData.date && Number.isNaN(fromWallTime(formData.date + 'T' + formData.time, zone, event?.date).getTime())) {
-      newErrors.time = 'Ta godzina nie istnieje w strefie ' + zone;
+      newErrors.time = tr('Godzina wydarzenia jest wymagana');
+    } else if (formData.date && Number.isNaN(eventDateTime.getTime())) {
+      newErrors.time = tr('Ta godzina nie istnieje w strefie ') + zone;
     }
 
     if (!formData.location.trim()) {
-      newErrors.location = 'Lokalizacja wydarzenia jest wymagana';
+      newErrors.location = tr('Lokalizacja wydarzenia jest wymagana');
     }
 
     if (formData.maxGuests < 1) {
-      newErrors.maxGuests = 'Maksymalna liczba gości musi być większa od 0';
+      newErrors.maxGuests = tr('Maksymalna liczba gości musi być większa od 0');
+    } else if (event && formData.maxGuests < event.guestCount) {
+      newErrors.maxGuests = seatLimitMessage(event.guestCount);
     }
 
     if (formData.rsvpDeadlineDate || formData.rsvpDeadlineTime) {
       if (!formData.rsvpDeadlineDate) {
-        newErrors.rsvpDeadlineDate = 'Uzupełnij datę terminu RSVP';
+        newErrors.rsvpDeadlineDate = tr('Uzupełnij datę terminu RSVP');
       } else if (!formData.rsvpDeadlineTime) {
-        newErrors.rsvpDeadlineTime = 'Uzupełnij godzinę terminu RSVP';
-      } else {
-        const deadline = fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event?.rsvpDeadline ?? undefined);
-        if (Number.isNaN(deadline.getTime())) {
-          newErrors.rsvpDeadlineDate = 'Nieprawidłowy termin RSVP';
-        } else if (formData.date && formData.time) {
-          const eventDateTime = fromWallTime(formData.date + 'T' + formData.time, zone, event?.date ?? undefined);
-          if (
-            !Number.isNaN(eventDateTime.getTime()) &&
-            deadline.getTime() > eventDateTime.getTime()
-          ) {
-            newErrors.rsvpDeadlineDate =
-              'Termin RSVP nie może być po dacie wydarzenia';
-          }
-        }
+        newErrors.rsvpDeadlineTime = tr('Uzupełnij godzinę terminu RSVP');
+      } else if (!rsvpDeadline || Number.isNaN(rsvpDeadline.getTime())) {
+        newErrors.rsvpDeadlineTime = tr('Nieprawidłowy termin RSVP w strefie ') + zone;
+      } else if (rsvpDeadline > eventDateTime) {
+        newErrors.rsvpDeadlineDate = tr('Termin RSVP nie może być po dacie wydarzenia');
       }
     }
 
@@ -362,15 +361,9 @@ const EditEvent: React.FC = () => {
     setSaving(true);
 
     try {
-      const eventDateTime = fromWallTime(formData.date + 'T' + formData.time, zone, event?.date ?? undefined);
-      const rsvpDeadline =
-        formData.rsvpDeadlineDate && formData.rsvpDeadlineTime
-          ? fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event?.rsvpDeadline ?? undefined)
-          : null;
-
       const reactivate = reopen && event.status === 'completed';
       if (reactivate && eventDateTime.getTime() <= Date.now()) {
-        setErrors({ date: 'Aby wznowić wydarzenie, wybierz przyszły termin.' });
+        setErrors({ date: tr('Aby wznowić wydarzenie, wybierz przyszły termin.') });
         return;
       }
       const updateData = {
@@ -398,8 +391,15 @@ const EditEvent: React.FC = () => {
       await EventService.updateEvent(event.id, updateData, event);
       navigate(`/dashboard/events/${event.id}`);
     } catch (error: any) {
+      // Guests may have been added after this form was opened.
+      const current = await EventService.getEventById(event.id, event.userId).catch(() => null);
+      if (current && formData.maxGuests < current.guestCount) {
+        setEvent(previous => previous && { ...previous, guestCount: current.guestCount });
+        setErrors({ maxGuests: seatLimitMessage(current.guestCount) });
+        return;
+      }
       setToast({
-        message: `Błąd podczas zapisywania wydarzenia: ${error.message}`,
+        message: tr('Błąd podczas zapisywania wydarzenia: {{message}}', { message: error.message }),
         type: 'error',
       });
     } finally {
@@ -448,9 +448,9 @@ const EditEvent: React.FC = () => {
     return (
       <div className="pp-field-error edit-event__error">
         <AlertTriangle size={48} />
-        <h2>Nie znaleziono wydarzenia</h2>
+        <h2>{tr('Nie znaleziono wydarzenia')}</h2>
         <p>
-          Wydarzenie o podanym ID nie istnieje lub nie masz do niego dostępu.
+          {tr('Wydarzenie o podanym ID nie istnieje lub nie masz do niego dostępu.')}
         </p>
         <button
           type="button"
@@ -458,14 +458,13 @@ const EditEvent: React.FC = () => {
           className="pp-btn pp-btn--outline"
         >
           <ArrowLeft size={20} />
-          Wróć do listy wydarzeń
+          {tr('Wróć do listy wydarzeń')}
         </button>
       </div>
     );
   }
 
-  const canReopen = event.status === 'completed' && formData.date && formData.time &&
-    fromWallTime(formData.date + 'T' + formData.time, zone, event.date).getTime() > Date.now();
+  const canReopen = event.status === 'completed' && eventDateTime.getTime() > Date.now();
 
   return (
     <div className="edit-event">
@@ -482,11 +481,11 @@ const EditEvent: React.FC = () => {
         className="pp-btn pp-btn--ghost pp-btn--sm edit-event__back"
       >
         <ArrowLeft size={18} />
-        Wróć do wydarzenia
+        {tr('Wróć do wydarzenia')}
       </button>
 
       <PageHeader
-        title="Edytuj wydarzenie"
+        title={tr('Edytuj wydarzenie')}
         subtitle={event.title}
         icon={Calendar}
         className="edit-event__page-header"
@@ -502,12 +501,12 @@ const EditEvent: React.FC = () => {
             <div className="edit-event__section">
               <h2>
                 <FileText />
-                Podstawowe informacje
+                {tr('Podstawowe informacje')}
               </h2>
 
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="title">
-                  Tytuł wydarzenia *
+                  {tr('Tytuł wydarzenia *')}
                 </label>
                 <input
                   type="text"
@@ -515,7 +514,7 @@ const EditEvent: React.FC = () => {
                   name="title"
                   value={formData.title}
                   onChange={handleInputChange}
-                  placeholder="Wprowadź tytuł wydarzenia"
+                  placeholder={tr('Wprowadź tytuł wydarzenia')}
                   className={`pp-input${errors.title ? ' pp-input--error' : ''}`}
                 />
                 {errors.title && (
@@ -527,14 +526,14 @@ const EditEvent: React.FC = () => {
 
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="description">
-                  Opis wydarzenia *
+                  {tr('Opis wydarzenia *')}
                 </label>
                 <textarea
                   id="description"
                   name="description"
                   value={formData.description}
                   onChange={handleInputChange}
-                  placeholder="Opisz swoje wydarzenie..."
+                  placeholder={tr('Opisz swoje wydarzenie...')}
                   rows={4}
                   className={`pp-textarea${errors.description ? ' pp-input--error' : ''}`}
                 />
@@ -547,7 +546,7 @@ const EditEvent: React.FC = () => {
 
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="dresscode">
-                  Dress code
+                  {tr('Dress code')}
                 </label>
                 <input
                   type="text"
@@ -556,13 +555,13 @@ const EditEvent: React.FC = () => {
                   name="dresscode"
                   value={formData.dresscode}
                   onChange={handleInputChange}
-                  placeholder="np. Strój elegancki, Casual"
+                  placeholder={tr('np. Strój elegancki, Casual')}
                 />
               </div>
 
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="additionalInfo">
-                  Dodatkowe informacje
+                  {tr('Dodatkowe informacje')}
                 </label>
                 <textarea
                   className="pp-textarea"
@@ -570,7 +569,7 @@ const EditEvent: React.FC = () => {
                   name="additionalInfo"
                   value={formData.additionalInfo}
                   onChange={handleInputChange}
-                  placeholder="Dodatkowe informacje dla gości..."
+                  placeholder={tr('Dodatkowe informacje dla gości...')}
                   rows={3}
                 />
               </div>
@@ -578,12 +577,12 @@ const EditEvent: React.FC = () => {
             <div className="edit-event__section">
               <h2>
                 <Users />
-                Goście i RSVP
+                {tr('Goście i RSVP')}
               </h2>
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="maxGuests">
                   <Users size={20} />
-                  Maksymalna liczba gości *
+                  {tr('Maksymalna liczba gości *')}
                 </label>
                 <input
                   type="number"
@@ -604,7 +603,7 @@ const EditEvent: React.FC = () => {
                 <div className="pp-field edit-event__field">
                   <label className="pp-label" htmlFor="rsvpDeadlineDate">
                     <Clock size={20} />
-                    Termin potwierdzeń (RSVP)
+                    {tr('Termin potwierdzeń (RSVP)')}
                   </label>
                   <input
                     type="date"
@@ -625,7 +624,7 @@ const EditEvent: React.FC = () => {
                 <div className="pp-field edit-event__field">
                   <label className="pp-label" htmlFor="rsvpDeadlineTime">
                     <Clock size={20} />
-                    Godzina terminu
+                    {tr('Godzina terminu')}
                   </label>
                   <input
                     type="time"
@@ -643,21 +642,20 @@ const EditEvent: React.FC = () => {
                 </div>
               </div>
               <p className="edit-event__field-hint">
-                Pozostaw puste, aby zezwolić na zmiany odpowiedzi do dnia
-                wydarzenia.
+                {tr('Pozostaw puste, aby zezwolić na zmiany odpowiedzi do dnia wydarzenia.')}
               </p>
             </div>
           </div>
           <section className="edit-event__section edit-event__schedule">
             <h2>
               <Calendar />
-              Termin i miejsce
+              {tr('Termin i miejsce')}
             </h2>
             <div className="edit-event__row">
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="date">
                   <Calendar size={20} />
-                  Data wydarzenia * ({zone})
+                  {tr('Data wydarzenia * ({{zone}})', { zone })}
                 </label>
                 <input
                   type="date"
@@ -677,7 +675,7 @@ const EditEvent: React.FC = () => {
               <div className="pp-field edit-event__field">
                 <label className="pp-label" htmlFor="time">
                   <Clock size={20} />
-                  Godzina *
+                  {tr('Godzina *')}
                 </label>
                 <input
                   type="time"
@@ -698,7 +696,7 @@ const EditEvent: React.FC = () => {
             <div className="pp-field edit-event__field">
               <label className="pp-label" htmlFor="location">
                 <MapPin size={20} />
-                Lokalizacja *
+                {tr('Lokalizacja *')}
               </label>
               <LazyLocationPicker
                 value={formData.location}
@@ -706,46 +704,45 @@ const EditEvent: React.FC = () => {
                   setFormData(prev => ({ ...prev, location, latitude, longitude }))
                 }
                 error={errors.location}
-                placeholder="Gdzie odbędzie się wydarzenie?"
+                placeholder={tr('Gdzie odbędzie się wydarzenie?')}
               />
             </div>
             <div className="pp-field edit-event__field">
               <label>
                 <input type="checkbox" checked={formData.requireRSVP}
                   onChange={e => setFormData({ ...formData, requireRSVP: e.target.checked })} />
-                {' '}Wymagaj potwierdzenia obecności
+                {' '}{tr('Wymagaj potwierdzenia obecności')}
               </label>
               <label>
                 <input type="checkbox" checked={formData.allowPlusOne}
                   onChange={e => setFormData({ ...formData, allowPlusOne: e.target.checked })} />
-                {' '}Pozwól na osobę towarzyszącą (+1)
+                {' '}{tr('Pozwól na osobę towarzyszącą (+1)')}
               </label>
             </div>
             {canReopen && (
               <div className="pp-field edit-event__field">
                 <label>
                   <input type="checkbox" checked={reopen} onChange={e => setReopen(e.target.checked)} />
-                  {' '}Wznów wydarzenie po zapisaniu zmian
+                  {' '}{tr('Wznów wydarzenie po zapisaniu zmian')}
                 </label>
-                <p>Bez zaznaczenia wydarzenie pozostanie zakończone. Wznowienie zachowa listę gości i odpowiedzi. Nadal ważne linki mogą znów przyjmować odpowiedzi.</p>
-                {reopen && formData.rsvpDeadlineDate && formData.rsvpDeadlineTime &&
-                  fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event.rsvpDeadline).getTime() <= Date.now() && (
-                    <p role="alert">Termin RSVP już minął. Aby przyjmować odpowiedzi, zmień lub usuń termin RSVP.</p>
+                <p>{tr('Bez zaznaczenia wydarzenie pozostanie zakończone. Wznowienie zachowa listę gości i odpowiedzi. Nadal ważne linki mogą znów przyjmować odpowiedzi.')}</p>
+                {reopen && rsvpDeadline && rsvpDeadline.getTime() <= Date.now() && (
+                    <p role="alert">{tr('Termin RSVP już minął. Aby przyjmować odpowiedzi, zmień lub usuń termin RSVP.')}</p>
                   )}
               </div>
             )}
             <ReminderOptions
               days={formData.reminderDays}
               onChange={reminderDays => setFormData(prev => ({ ...prev, reminderDays }))}
-              start={formData.date + 'T' + formData.time}
-              deadline={formData.rsvpDeadlineDate && formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime}
+              start={eventDateTime}
+              deadline={rsvpDeadline}
             />
           </section>
 
           <aside className="edit-event__section edit-event__art">
             <h2>
               <ImageIcon />
-              Podgląd wydarzenia
+              {tr('Podgląd wydarzenia')}
             </h2>
             <div className="edit-event__preview">
               <EventArtwork
@@ -758,21 +755,21 @@ const EditEvent: React.FC = () => {
                 }}
               />
               <div className="edit-event__preview-text">
-                <h3>{formData.title.trim() || 'Tytuł wydarzenia'}</h3>
+                <h3>{formData.title.trim() || tr('Tytuł wydarzenia')}</h3>
                 <span>
                   <Calendar />
                   {formData.date
                     ? format(new Date(formData.date + 'T12:00'), 'dd.MM.yyyy')
-                    : 'Brak daty'}{' '}
+                    : tr('Brak daty')}{' '}
                   · {formData.time || '–'}
                 </span>
                 <span>
                   <MapPin />
-                  {formData.location.trim() || 'Brak lokalizacji'}
+                  {formData.location.trim() || tr('Brak lokalizacji')}
                 </span>
                 <span>
                   <Users />
-                  {event.guestCount} / {formData.maxGuests} miejsc
+                  {tr('{{guestCount}} / {{maxGuests}} miejsc', { guestCount: event.guestCount, maxGuests: formData.maxGuests })}
                 </span>
               </div>
             </div>
@@ -793,7 +790,7 @@ const EditEvent: React.FC = () => {
             />
             <div className="edit-event__photos">
               <label className="edit-event__upload">
-                <Upload size={17} /> Wybierz zdjęcie
+                <Upload size={17} /> {tr('Wybierz zdjęcie')}
                 <input
                   type="file"
                   name="image"
@@ -826,7 +823,7 @@ const EditEvent: React.FC = () => {
                     }))
                   }
                 >
-                  Zapisane zdjęcie
+                  {tr('Zapisane zdjęcie')}
                 </button>
               )}
             </div>
@@ -840,7 +837,7 @@ const EditEvent: React.FC = () => {
             className="pp-btn pp-btn--outline edit-event__cancel"
           >
             <X size={20} />
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button
             type="submit"
@@ -848,7 +845,7 @@ const EditEvent: React.FC = () => {
             className="pp-btn pp-btn--primary edit-event__save"
           >
             <Save size={20} />
-            {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
+            {saving ? tr('Zapisywanie...') : tr('Zapisz zmiany')}
           </button>
         </div>
       </form>
@@ -856,7 +853,7 @@ const EditEvent: React.FC = () => {
       <Modal
         open={showCancelModal}
         onClose={() => setShowCancelModal(false)}
-        title="Anulować edycję?"
+        title={tr('Anulować edycję?')}
         size="sm"
         footer={
           <>
@@ -865,20 +862,20 @@ const EditEvent: React.FC = () => {
               onClick={() => setShowCancelModal(false)}
               className="pp-btn pp-btn--outline edit-event__modal-btn"
             >
-              Kontynuuj edycję
+              {tr('Kontynuuj edycję')}
             </button>
             <button
               type="button"
               onClick={confirmCancel}
               className="pp-btn pp-btn--danger edit-event__modal-btn"
             >
-              Wróć do wydarzenia
+              {tr('Wróć do wydarzenia')}
             </button>
           </>
         }
       >
         <p className="edit-event__modal-text">
-          Masz niezapisane zmiany. Czy na pewno chcesz anulować edycję?
+          {tr('Masz niezapisane zmiany. Czy na pewno chcesz anulować edycję?')}
         </p>
       </Modal>
     </div>

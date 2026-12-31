@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import { queryKeys } from '../../../../config/queryClient';
 import type { Contact } from '../../../../types';
 import React, { useState, useCallback } from 'react';
@@ -14,7 +15,7 @@ import { useAuth } from '../../../../hooks/useAuth';
 import { ContactService } from '../../../../services/firebase/contactService';
 
 import PageHeader from '../../../common/PageHeader/PageHeader';
-import { previewCsv } from '../contactCsv';
+import { decodeCsv, previewCsv } from '../contactCsv';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getPlanLimits,
@@ -52,7 +53,7 @@ const ImportContacts: React.FC = () => {
         value.size > 5 * 1024 * 1024)
     ) {
       changeFile(null);
-      setProblem('Wybierz plik CSV o rozmiarze do 5 MB.');
+      setProblem(tr('Wybierz plik CSV o rozmiarze do 5 MB.'));
       return;
     }
     changeFile(value);
@@ -109,14 +110,14 @@ const ImportContacts: React.FC = () => {
       });
       setPreview(
         await previewCsv(
-          await file.text(),
+          decodeCsv(await file.arrayBuffer()),
           current.map(c => c.email),
           getPlanLimits(user.planType as PlanType).contacts
         )
       );
     } catch (error) {
       setProblem(
-        error instanceof Error ? error.message : 'Nie udało się odczytać pliku.'
+        error instanceof Error ? error.message : tr('Nie udało się odczytać pliku.')
       );
     } finally {
       setIsImporting(false);
@@ -136,7 +137,7 @@ const ImportContacts: React.FC = () => {
       } catch (error) {
         errors.push({
           row: row.rowNumber,
-          message: error instanceof Error ? error.message : 'Błąd zapisu',
+          message: error instanceof Error ? error.message : tr('Błąd zapisu'),
         });
       }
       setProgress(index + 1);
@@ -162,8 +163,8 @@ const ImportContacts: React.FC = () => {
   return (
     <div className="import-contacts">
       <PageHeader
-        title="Import kontaktów"
-        subtitle="Dodaj kontakty z pliku CSV"
+        title={tr('Import kontaktów')}
+        subtitle={tr('Dodaj kontakty z pliku CSV')}
         icon={Upload}
         className="import-contacts__page-header"
         actions={
@@ -174,7 +175,7 @@ const ImportContacts: React.FC = () => {
             onClick={() => navigate('/dashboard/contacts')}
           >
             <ArrowLeft size={18} />
-            Powrót
+            {tr('Powrót')}
           </button>
         }
       />
@@ -183,30 +184,29 @@ const ImportContacts: React.FC = () => {
         <div className="import-contacts__content">
           <section className="import-contacts__card import-contacts__card--import">
             <div className="import-contacts__instructions">
-              <h2>Przygotuj plik</h2>
+              <h2>{tr('Przygotuj plik')}</h2>
               <p>
-                Użyj szablonu lub własnego pliku CSV. Każdy kontakt umieść w
-                osobnym wierszu.
+                {tr('Użyj szablonu lub własnego pliku CSV. Każdy kontakt umieść w osobnym wierszu.')}
               </p>
-              <h3>Wymagane kolumny</h3>
+              <h3>{tr('Wymagane kolumny')}</h3>
               <div className="import-contacts__chips">
-                <span>Imię</span>
-                <span>Nazwisko</span>
-                <span>E-mail</span>
+                <span>{tr('Imię')}</span>
+                <span>{tr('Nazwisko')}</span>
+                <span>{tr('E-mail')}</span>
               </div>
-              <h3>Opcjonalne kolumny</h3>
-              <p>Telefon, dieta, notatki i tagi</p>
+              <h3>{tr('Opcjonalne kolumny')}</h3>
+              <p>{tr('Telefon, dieta, notatki i tagi')}</p>
               <button
                 className="import-contacts__template-btn"
                 onClick={downloadTemplate}
               >
                 <Download size={18} />
-                Pobierz szablon CSV
+                {tr('Pobierz szablon CSV')}
               </button>
             </div>
 
             <div className="import-contacts__upload">
-              <h2>Wczytaj kontakty</h2>
+              <h2>{tr('Wczytaj kontakty')}</h2>
               <div
                 className={`import-contacts__dropzone ${dragActive ? 'import-contacts__dropzone--active' : ''} ${file ? 'import-contacts__dropzone--has-file' : ''}`}
                 onDragEnter={handleDrag}
@@ -219,25 +219,25 @@ const ImportContacts: React.FC = () => {
                     <FileText size={48} />
                     <p className="import-contacts__file-name">{file.name}</p>
                     <p className="import-contacts__file-size">
-                      {(file.size / 1024).toFixed(2)} KB
+                      {tr('{{toFixed}} KB', { toFixed: (file.size / 1024).toFixed(2) })}
                     </p>
                     <button
                       className="import-contacts__remove-file"
                       disabled={isImporting}
                       onClick={() => setFile(null)}
                     >
-                      Usuń plik
+                      {tr('Usuń plik')}
                     </button>
                   </div>
                 ) : (
                   <>
                     <Upload size={48} />
                     <p className="import-contacts__dropzone-text">
-                      Przeciągnij tutaj plik CSV (do 5 MB)
+                      {tr('Przeciągnij tutaj plik CSV (do 5 MB)')}
                     </p>
-                    <p className="import-contacts__dropzone-subtext">lub</p>
+                    <p className="import-contacts__dropzone-subtext">{tr('lub')}</p>
                     <label className="import-contacts__file-label">
-                      Wybierz plik
+                      {tr('Wybierz plik')}
                       <input
                         type="file"
                         accept=".csv"
@@ -256,18 +256,17 @@ const ImportContacts: React.FC = () => {
                   onClick={prepare}
                   disabled={isImporting}
                 >
-                  {isImporting ? 'Sprawdzanie…' : 'Sprawdź plik'}
+                  {isImporting ? tr('Sprawdzanie…') : tr('Sprawdź plik')}
                 </button>
               )}
             </div>
           </section>
           {!!preview.length && (
             <section className="import-contacts__results">
-              <h2>Podgląd importu</h2>
+              <h2>{tr('Podgląd importu')}</h2>
               <p>
-                Gotowe do dodania: {ready.length} z {preview.length}. Duplikaty:{' '}
-                {preview.filter(r => r.error.startsWith('Duplikat')).length}. Do
-                pominięcia łącznie: {preview.length - ready.length}.
+                {tr('Gotowe do dodania: {{length}} z {{length2}}. Duplikaty:', { length: ready.length, length2: preview.length })}{' '}
+                {tr('{{length}}. Do pominięcia łącznie: {{value}}.', { length: preview.filter(r => r.error.startsWith('Duplikat')).length, value: preview.length - ready.length })}
               </p>
               <ol start={previewPage * 25 + 2}>
                 {preview
@@ -275,19 +274,19 @@ const ImportContacts: React.FC = () => {
                   .map(r => (
                     <li key={r.rowNumber}>
                       {r.data.firstName} {r.data.lastName} · {r.data.email} —{' '}
-                      <strong>{r.error || 'Gotowy'}</strong>
+                      <strong>{r.error || tr('Gotowy')}</strong>
                     </li>
                   ))}
               </ol>
               <div className="import-contacts__actions">
                 {previewPage > 0 && (
                   <button onClick={() => setPreviewPage(previewPage - 1)}>
-                    Wstecz
+                    {tr('Wstecz')}
                   </button>
                 )}
                 {(previewPage + 1) * 25 < preview.length && (
                   <button onClick={() => setPreviewPage(previewPage + 1)}>
-                    Dalej
+                    {tr('Dalej')}
                   </button>
                 )}
                 <button
@@ -296,13 +295,13 @@ const ImportContacts: React.FC = () => {
                   onClick={handleImport}
                 >
                   {isImporting
-                    ? `Zapisywanie ${progress} / ${ready.length}`
-                    : `Importuj kontakty (${ready.length})`}
+                    ? tr('Zapisywanie {{progress}} / {{length}}', { progress, length: ready.length })
+                    : tr('Importuj kontakty ({{length}})', { length: ready.length })}
                 </button>
               </div>
               {isImporting && (
                 <progress
-                  aria-label="Postęp importu"
+                  aria-label={tr('Postęp importu')}
                   max={ready.length}
                   value={progress}
                 />
@@ -318,19 +317,17 @@ const ImportContacts: React.FC = () => {
             {importResults.errors.length === 0 ? (
               <>
                 <CheckCircle size={48} />
-                <h2>Import zakończony sukcesem!</h2>
+                <h2>{tr('Import zakończony sukcesem!')}</h2>
                 <p>
-                  Zaimportowano {importResults.success} z {importResults.total}{' '}
-                  kontaktów
+                  {tr('Zaimportowano {{success}} z {{total}} kontaktów', { success: importResults.success, total: importResults.total })}
                 </p>
               </>
             ) : (
               <>
                 <AlertCircle size={48} />
-                <h2>Import zakończony z błędami</h2>
+                <h2>{tr('Import zakończony z błędami')}</h2>
                 <p>
-                  Zaimportowano {importResults.success} z {importResults.total}{' '}
-                  kontaktów
+                  {tr('Zaimportowano {{success}} z {{total}} kontaktów', { success: importResults.success, total: importResults.total })}
                 </p>
               </>
             )}
@@ -338,11 +335,11 @@ const ImportContacts: React.FC = () => {
 
           {importResults.errors.length > 0 && (
             <div className="import-contacts__errors">
-              <h3>Błędy importu:</h3>
+              <h3>{tr('Błędy importu:')}</h3>
               <ul>
                 {importResults.errors.map((error, index) => (
                   <li key={index}>
-                    <strong>Wiersz {error.row}:</strong> {error.message}
+                    <strong>{tr('Wiersz {{row}}:', { row: error.row })}</strong> {error.message}
                   </li>
                 ))}
               </ul>
@@ -354,7 +351,7 @@ const ImportContacts: React.FC = () => {
               className="import-contacts__action-btn import-contacts__action-btn--primary"
               onClick={() => navigate('/dashboard/contacts')}
             >
-              Przejdź do kontaktów
+              {tr('Przejdź do kontaktów')}
             </button>
             <button
               className="import-contacts__action-btn import-contacts__action-btn--secondary"
@@ -363,7 +360,7 @@ const ImportContacts: React.FC = () => {
                 setImportResults(null);
               }}
             >
-              Importuj kolejny plik
+              {tr('Importuj kolejny plik')}
             </button>
           </div>
         </div>

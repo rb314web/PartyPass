@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 // components/dashboard/Analytics/LineChart/LineChart.tsx
 import React from 'react';
 import './LineChart.scss';
@@ -26,7 +27,7 @@ const LineChart: React.FC<LineChartProps> = ({
       <div className={`line-chart${embedded ? ' line-chart--embedded' : ''}`}>
         {!embedded && <h3 className="line-chart__title">{title}</h3>}
         <div className="line-chart__no-data">
-          <p>Brak danych</p>
+          <p>{tr('Brak danych')}</p>
         </div>
       </div>
     );

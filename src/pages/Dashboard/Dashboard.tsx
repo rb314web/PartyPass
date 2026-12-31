@@ -1,4 +1,5 @@
 // pages/Dashboard/Dashboard.tsx
+import { useTranslation } from 'react-i18next';
 import React, { Suspense, lazy, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Sidebar from '../../components/dashboard/Sidebar/Sidebar';
@@ -38,6 +39,8 @@ const Search = lazy(() => import('../Search/Search'));
 const Dashboard: React.FC = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const location = useLocation();
+  // Zmiana języka odświeża cały panel, bo teksty z tr() nie mają własnej subskrypcji.
+  useTranslation();
 
   usePageAnalytics();
 

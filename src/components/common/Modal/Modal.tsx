@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -89,7 +90,7 @@ const Modal: React.FC<ModalProps> = ({
               className="pp-modal__close"
               onClick={onClose}
               disabled={closeDisabled}
-              aria-label="Zamknij"
+              aria-label={tr('Zamknij')}
             >
               <X size={20} />
             </button>

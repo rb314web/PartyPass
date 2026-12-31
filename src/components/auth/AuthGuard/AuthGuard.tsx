@@ -1,5 +1,5 @@
 // components/auth/AuthGuard/AuthGuard.tsx
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
 import AppLoader from '../../common/AppLoader/AppLoader';
@@ -13,21 +13,27 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
   children,
   requireAuth = true,
 }) => {
-  const { user, loading } = useAuth();
+  const { user, initializing } = useAuth();
   const location = useLocation();
+  const wasSignedIn = useRef(false);
 
-  if (loading) {
+  useEffect(() => {
+    if (user) wasSignedIn.current = true;
+  }, [user]);
+
+  if (initializing) {
     return <AppLoader />;
   }
 
   if (requireAuth && !user) {
-    // Zapisz aktualną lokalizację do przekierowania po logowaniu
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    // Po wylogowaniu kolejne konto zaczyna od pulpitu, nie od cudzej strony.
+    const state = wasSignedIn.current ? null : { from: location };
+    return <Navigate to="/login" state={state} replace />;
   }
 
   if (!requireAuth && user) {
-    // Jeśli użytkownik jest zalogowany i próbuje dostać się do strony logowania
-    return <Navigate to="/dashboard" replace />;
+    // Wróć do strony, z której niezalogowany użytkownik trafił do logowania.
+    return <Navigate to={location.state?.from ?? '/dashboard'} replace />;
   }
 
   return <>{children}</>;

@@ -5,7 +5,6 @@ import {
   Calendar,
   Users,
   FileText,
-  Save,
   AlertCircle,
 } from 'lucide-react';
 import {
@@ -13,6 +12,7 @@ import {
   shiftedWallTime,
   fromWallTime,
 } from '../../../../utils/eventWallTime';
+import { tr, trCount } from '../../../../i18n/tr';
 import { Event } from '../../../../types';
 import Modal from '../../../common/Modal/Modal';
 import './DuplicateEventModal.scss';
@@ -49,7 +49,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
   const display = (value: string) =>
     value.slice(0, 10).split('-').reverse().join('.') + ', ' + value.slice(11);
   const [duplicateData, setDuplicateData] = useState<DuplicateEventData>({
-    title: event.title + ' (kopia)',
+    title: tr('{{title}} (kopia)', { title: event.title }),
     date: event.date,
     includeGuests: false,
     guestAction: 'none',
@@ -81,14 +81,14 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
           : choices[duplicateData.dateOffset];
       const date = fromWallTime(value, zone, event.date);
       if (!Number.isFinite(date.getTime()))
-        throw new Error('Sprawdź datę i godzinę w strefie ' + zone);
+        throw new Error(tr('Sprawdź datę i godzinę w strefie ') + zone);
       await onDuplicate({ ...duplicateData, date });
       onClose();
     } catch (error) {
       setError(
         error instanceof Error
           ? error.message
-          : 'Nie udało się skopiować wydarzenia.'
+          : tr('Nie udało się skopiować wydarzenia.')
       );
     } finally {
       setIsSubmitting(false);
@@ -97,25 +97,54 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
 
   if (!isOpen) return null;
 
+  const dateOptions: [DuplicateEventData['dateOffset'], string][] = [
+    ['same', tr('Ta sama data')],
+    ['tomorrow', tr('Dzień później')],
+    ['nextWeek', tr('Tydzień później')],
+    ['nextMonth', tr('Miesiąc później')],
+    ['custom', tr('Inna data')],
+  ];
+
   return (
     <Modal
       open={isOpen}
       onClose={onClose}
-      title="Duplikuj wydarzenie"
+      title={tr('Duplikuj wydarzenie')}
       icon={<Copy size={24} />}
       size="lg"
       closeDisabled={isSubmitting}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="pp-btn pp-btn--outline"
+          >
+            {tr('Anuluj')}
+          </button>
+          <button
+            type="submit"
+            form="duplicate-event-form"
+            disabled={isSubmitting}
+            className="pp-btn pp-btn--primary"
+          >
+            <Copy size={18} />
+            {isSubmitting ? tr('Duplikowanie...') : tr('Duplikuj wydarzenie')}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="duplicate-modal__form">
+      <form id="duplicate-event-form" onSubmit={handleSubmit} className="duplicate-modal__form">
         <div className="duplicate-modal__section">
           <h3>
             <FileText size={20} />
-            Podstawowe informacje
+            {tr('Podstawowe informacje')}
           </h3>
 
           <div className="pp-field duplicate-modal__field">
             <label className="pp-label" htmlFor="title">
-              Tytuł nowego wydarzenia
+              {tr('Tytuł nowego wydarzenia')}
             </label>
             <input
               type="text"
@@ -125,7 +154,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
                 setDuplicateData(prev => ({ ...prev, title: e.target.value }))
               }
               className="pp-input"
-              placeholder="Wprowadź tytuł wydarzenia"
+              placeholder={tr('Wprowadź tytuł wydarzenia')}
               required
             />
           </div>
@@ -134,74 +163,40 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
         <div className="duplicate-modal__section">
           <h3>
             <Calendar size={20} />
-            Data wydarzenia
+            {tr('Data wydarzenia')}
           </h3>
 
           <div className="duplicate-modal__date-options">
-            <label className="duplicate-modal__radio">
-              <input
-                type="radio"
-                value="same"
-                checked={duplicateData.dateOffset === 'same'}
-                onChange={e => handleDateOffsetChange(e.target.value as any)}
-              />
-              <span>
-                Ta sama data ({display(choices.same)} {zone})
-              </span>
-            </label>
-
-            <label className="duplicate-modal__radio">
-              <input
-                type="radio"
-                value="tomorrow"
-                checked={duplicateData.dateOffset === 'tomorrow'}
-                onChange={e => handleDateOffsetChange(e.target.value as any)}
-              />
-              <span>Jutro ({display(choices.tomorrow)})</span>
-            </label>
-
-            <label className="duplicate-modal__radio">
-              <input
-                type="radio"
-                value="nextWeek"
-                checked={duplicateData.dateOffset === 'nextWeek'}
-                onChange={e => handleDateOffsetChange(e.target.value as any)}
-              />
-              <span>Za tydzień ({display(choices.nextWeek)})</span>
-            </label>
-
-            <label className="duplicate-modal__radio">
-              <input
-                type="radio"
-                value="nextMonth"
-                checked={duplicateData.dateOffset === 'nextMonth'}
-                onChange={e => handleDateOffsetChange(e.target.value as any)}
-              />
-              <span>Za miesiąc ({display(choices.nextMonth)})</span>
-            </label>
-
-            <label className="duplicate-modal__radio">
-              <input
-                type="radio"
-                value="custom"
-                checked={duplicateData.dateOffset === 'custom'}
-                onChange={e => handleDateOffsetChange(e.target.value as any)}
-              />
-              <span>Inna data</span>
-            </label>
+            {dateOptions.map(([offset, label]) => (
+              <label key={offset} className="duplicate-modal__radio">
+                <input
+                  type="radio"
+                  name="duplicate-date"
+                  value={offset}
+                  checked={duplicateData.dateOffset === offset}
+                  onChange={() => handleDateOffsetChange(offset)}
+                />
+                <span className="duplicate-modal__option">
+                  {label}
+                  {offset !== 'custom' && <small>{display(choices[offset])}</small>}
+                </span>
+              </label>
+            ))}
 
             {duplicateData.dateOffset === 'custom' && (
               <div className="duplicate-modal__custom-date">
                 <input
                   type="date"
-                  aria-label="Data kopii"
+                  className="pp-input"
+                  aria-label={tr('Data kopii')}
                   required
                   value={customDate}
                   onChange={e => setCustomDate(e.target.value)}
                 />
                 <input
                   type="time"
-                  aria-label="Godzina kopii"
+                  className="pp-input"
+                  aria-label={tr('Godzina kopii')}
                   required
                   value={customTime}
                   onChange={e => setCustomTime(e.target.value)}
@@ -214,7 +209,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
         <div className="duplicate-modal__section">
           <h3>
             <Users size={20} />
-            Goście wydarzenia
+            {tr('Goście wydarzenia')}
           </h3>
 
           <div className="duplicate-modal__guest-options">
@@ -231,7 +226,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
                   }));
                 }}
               />
-              <span>Uwzględnij gości z oryginalnego wydarzenia</span>
+              <span>{tr('Uwzględnij gości z oryginalnego wydarzenia')}</span>
             </label>
 
             {duplicateData.includeGuests && (
@@ -248,7 +243,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
                       }))
                     }
                   />
-                  <span>Skopiuj listę gości (bez wysyłania zaproszeń)</span>
+                  <span>{tr('Skopiuj listę gości (bez wysyłania zaproszeń)')}</span>
                 </label>
 
                 <label className="duplicate-modal__radio">
@@ -263,7 +258,7 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
                       }))
                     }
                   />
-                  <span>Skopiuj i wyślij nowe zaproszenia e-mailem</span>
+                  <span>{tr('Skopiuj i wyślij nowe zaproszenia e-mailem')}</span>
                 </label>
               </div>
             )}
@@ -271,30 +266,25 @@ const DuplicateEventModal: React.FC<DuplicateEventModalProps> = ({
             {event.guestCount > 0 && (
               <div className="duplicate-modal__guest-info">
                 <AlertCircle size={16} />
-                <span>Oryginalne wydarzenie ma {event.guestCount} gości</span>
+                <span>{trCount(event.guestCount, [
+                    'Oryginalne wydarzenie ma {{count}} gościa',
+                    'Oryginalne wydarzenie ma {{count}} gości',
+                    'Oryginalne wydarzenie ma {{count}} gości',
+                  ])}</span>
               </div>
             )}
           </div>
         </div>
 
-        {error && <p role="alert">{error}</p>}
-        <div className="duplicate-modal__actions">
-          <button
-            type="button"
-            onClick={onClose}
-            className="pp-btn pp-btn--outline duplicate-modal__cancel"
-          >
-            Anuluj
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="pp-btn pp-btn--primary duplicate-modal__submit"
-          >
-            <Save size={20} />
-            {isSubmitting ? 'Duplikowanie...' : 'Duplikuj wydarzenie'}
-          </button>
-        </div>
+        {(event.rsvpDeadline || (event.reminderDays?.length ?? 0) > 0) && (
+          <div className="duplicate-modal__guest-info">
+            <AlertCircle size={16} />
+            <span>
+              {tr('Termin RSVP i przypomnienia nie przechodzą na kopię. Ustaw je w edycji nowego wydarzenia.')}
+            </span>
+          </div>
+        )}
+        {error && <p role="alert" className="duplicate-modal__error">{error}</p>}
       </form>
     </Modal>
   );

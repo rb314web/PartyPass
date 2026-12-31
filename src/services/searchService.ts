@@ -1,3 +1,4 @@
+import { getIntlLocale } from '../utils/locale';
 // services/searchService.ts
 import { EventService } from './firebase/eventService';
 import { ContactService } from './firebase/contactService';
@@ -120,7 +121,7 @@ class SearchService {
       type: 'event',
       id: event.id,
       title: event.title,
-      subtitle: `${event.location} • ${event.date.toLocaleDateString('pl-PL')}`,
+      subtitle: `${event.location} • ${event.date.toLocaleDateString(getIntlLocale())}`,
       description: event.description,
       url: `/dashboard/events/${event.id}`,
       score,

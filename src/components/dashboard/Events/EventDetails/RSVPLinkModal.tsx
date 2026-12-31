@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React, { useState, useEffect } from 'react';
 import {
   Copy,
@@ -46,7 +47,7 @@ const RSVPLinkModal: React.FC<RSVPLinkModalProps> = ({
       setQrCode(result.qrCode);
     } catch (err: unknown) {
       console.error('Error loading RSVP link:', err);
-      setError('Nie udało się wygenerować linku RSVP');
+      setError(tr('Nie udało się wygenerować linku RSVP'));
     } finally {
       setLoading(false);
     }
@@ -101,7 +102,7 @@ const RSVPLinkModal: React.FC<RSVPLinkModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Link RSVP dla ${guestName}`}
+      title={tr('Link RSVP dla {{guestName}}', { guestName })}
       icon={<LinkIcon size={24} />}
       size="md"
       closeDisabled={loading}
@@ -109,7 +110,7 @@ const RSVPLinkModal: React.FC<RSVPLinkModalProps> = ({
       {loading ? (
         <div className="rsvp-link-modal__loading">
           <Loader size={32} className="rsvp-link-modal__spinner" />
-          <p>Generowanie linku RSVP i kodu QR...</p>
+          <p>{tr('Generowanie linku RSVP i kodu QR...')}</p>
         </div>
       ) : error ? (
         <div className="rsvp-link-modal__error">
@@ -119,13 +120,13 @@ const RSVPLinkModal: React.FC<RSVPLinkModalProps> = ({
             onClick={loadRSVPLinkAndQR}
             className="pp-btn pp-btn--outline rsvp-link-modal__retry-btn"
           >
-            Spróbuj ponownie
+            {tr('Spróbuj ponownie')}
           </button>
         </div>
       ) : (
         <>
           <div className="rsvp-link-modal__link-section">
-            <label className="pp-label">Link RSVP</label>
+            <label className="pp-label">{tr('Link RSVP')}</label>
             <div className="rsvp-link-modal__link-container">
               <input
                 type="text"
@@ -137,24 +138,23 @@ const RSVPLinkModal: React.FC<RSVPLinkModalProps> = ({
                 type="button"
                 onClick={handleCopyLink}
                 className="pp-btn pp-btn--outline rsvp-link-modal__copy-btn"
-                title="Kopiuj link"
+                title={tr('Kopiuj link')}
               >
                 {copied ? (
                   <>
                     <CheckCircle size={18} />
-                    <span>Skopiowano!</span>
+                    <span>{tr('Skopiowano!')}</span>
                   </>
                 ) : (
                   <>
                     <Copy size={18} />
-                    <span>Kopiuj</span>
+                    <span>{tr('Kopiuj')}</span>
                   </>
                 )}
               </button>
             </div>
             <p className="rsvp-link-modal__hint">
-              Gość może użyć tego linku, aby potwierdzić lub odwołać swoją
-              obecność
+              {tr('Gość może użyć tego linku, aby potwierdzić lub odwołać swoją obecność')}
             </p>
             {rsvpUrl && (
               <a
@@ -164,33 +164,32 @@ const RSVPLinkModal: React.FC<RSVPLinkModalProps> = ({
                 className="pp-btn pp-btn--secondary rsvp-link-modal__preview-btn"
               >
                 <ExternalLink size={18} />
-                <span>Podgląd jako gość</span>
+                <span>{tr('Podgląd jako gość')}</span>
               </a>
             )}
           </div>
 
           {qrCode && (
             <div className="rsvp-link-modal__qr-section">
-              <label className="pp-label">Kod QR</label>
+              <label className="pp-label">{tr('Kod QR')}</label>
               <div className="rsvp-link-modal__qr-container">
                 <img
                   src={qrCode}
-                  alt="QR Code"
+                  alt={tr('QR Code')}
                   className="rsvp-link-modal__qr-image"
                 />
                 <button
                   type="button"
                   onClick={handleDownloadQR}
                   className="pp-btn pp-btn--outline rsvp-link-modal__download-btn"
-                  title="Pobierz kod QR"
+                  title={tr('Pobierz kod QR')}
                 >
                   <Download size={18} />
-                  <span>Pobierz QR</span>
+                  <span>{tr('Pobierz QR')}</span>
                 </button>
               </div>
               <p className="rsvp-link-modal__hint">
-                Gość może zeskanować ten kod QR, aby przejść do strony
-                potwierdzenia
+                {tr('Gość może zeskanować ten kod QR, aby przejść do strony potwierdzenia')}
               </p>
             </div>
           )}

@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getAppLanguage, getIntlLocale } from '../../../../utils/locale';
 import {
   Event,
   GuestInvitation,
@@ -13,17 +15,17 @@ export type DeliveryMethod = InvitationDelivery['method'];
 export type SendPhase = 'idle' | 'sending' | 'success' | 'error';
 
 export const STATUS_LABELS: Record<GuestStatus, string> = {
-  pending: 'Oczekuje',
-  accepted: 'Potwierdził',
-  declined: 'Odmówił',
-  maybe: 'Może',
+  get pending() { return tr('Oczekuje'); },
+  get accepted() { return tr('Potwierdził'); },
+  get declined() { return tr('Odmówił'); },
+  get maybe() { return tr('Może'); },
 };
 
 export const FILTER_OPTIONS: { id: GuestFilter; label: string }[] = [
-  { id: 'all', label: 'Wszyscy' },
-  { id: 'pending', label: 'Bez odpowiedzi' },
-  { id: 'hasEmail', label: 'Z e-mailem' },
-  { id: 'hasPhone', label: 'Z telefonem' },
+  { id: 'all', get label() { return tr('Wszyscy'); } },
+  { id: 'pending', get label() { return tr('Bez odpowiedzi'); } },
+  { id: 'hasEmail', get label() { return tr('Z e-mailem'); } },
+  { id: 'hasPhone', get label() { return tr('Z telefonem'); } },
 ];
 
 export function matchesGuestFilter(
@@ -51,7 +53,7 @@ export function countByFilter(
 
 export function formatLastSent(date?: Date): string {
   if (!date) return '';
-  return date.toLocaleDateString('pl-PL', {
+  return date.toLocaleDateString(getIntlLocale(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
@@ -61,13 +63,13 @@ export function formatLastSent(date?: Date): string {
 
 export function getDefaultSubject(kind: 'invitation' | 'reminder', title: string) {
   return kind === 'reminder'
-    ? `Przypomnienie: ${title}`
-    : `Zaproszenie na ${title}`;
+    ? tr('Przypomnienie: {{title}}', { title })
+    : tr('Zaproszenie na {{title}}', { title });
 }
 
 export function getDefaultMessage(kind: 'invitation' | 'reminder', title: string) {
   return kind === 'reminder'
-    ? `Przypominamy o wydarzeniu „${title}”. Prosimy o potwierdzenie obecności.`
+    ? tr('Przypominamy o wydarzeniu „{{title}}”. Prosimy o potwierdzenie obecności.', { title })
     : '';
 }
 
@@ -82,14 +84,14 @@ export function buildPrintHtml(event: Event, guests: GuestInvitation[]): string 
       <section class="card">
         <header>
           <h1>${escapeHtml(event.title ?? '')}</h1>
-          <p><strong>Data:</strong> ${event.date.toLocaleString('pl-PL', {timeZone: event.timeZone || 'Europe/Warsaw', dateStyle:'long', timeStyle:'short'})}</p>
-          <p><strong>Miejsce:</strong> ${escapeHtml(event.location ?? '')}</p>
+          <p><strong>${tr('Data:')}</strong> ${event.date.toLocaleString(getIntlLocale(), {timeZone: event.timeZone || 'Europe/Warsaw', dateStyle:'long', timeStyle:'short'})}</p>
+          <p><strong>${tr('Miejsce:')}</strong> ${escapeHtml(event.location ?? '')}</p>
         </header>
-        <p class="guest">Dla: ${escapeHtml(guest.firstName ?? '')} ${escapeHtml(guest.lastName ?? '')}</p>
+        <p class="guest">${tr('Dla:')} ${escapeHtml(guest.firstName ?? '')} ${escapeHtml(guest.lastName ?? '')}</p>
         ${event.description ? `<p>${escapeHtml(event.description ?? '')}</p>` : ''}
         ${event.dresscode ? `<p><strong>Dress code:</strong> ${escapeHtml(event.dresscode ?? '')}</p>` : ''}
         <div class="qr">
-          <p>Potwierdź obecność — zeskanuj kod QR:</p>
+          <p>${tr('Potwierdź obecność — zeskanuj kod QR:')}</p>
           <img src="${escapeHtml(guest.qrCode ?? '')}" alt="QR" width="140" height="140" />
           <small>${escapeHtml(guest.rsvpUrl ?? '')}</small>
         </div>
@@ -98,10 +100,10 @@ export function buildPrintHtml(event: Event, guests: GuestInvitation[]): string 
     .join('');
 
   return `<!DOCTYPE html>
-<html lang="pl">
+<html lang="${getAppLanguage()}">
 <head>
   <meta charset="utf-8" />
-  <title>Zaproszenia — ${escapeHtml(event.title ?? '')}</title>
+  <title>${tr('Zaproszenia')} — ${escapeHtml(event.title ?? '')}</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 24px; color: #111; }
     .card { page-break-after: always; border: 1px solid #ddd; border-radius: 8px; padding: 24px; margin-bottom: 24px; }

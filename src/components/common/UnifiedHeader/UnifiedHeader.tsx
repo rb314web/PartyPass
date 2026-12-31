@@ -1,7 +1,8 @@
+import { tr } from '../../../i18n/tr';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, Search, Sun, Moon } from 'lucide-react';
+import { Menu, Search, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useHeaderNavLayout } from '../../../hooks/useHeaderNavLayout';
 import NavigationLinks, {
@@ -14,6 +15,7 @@ import { scrollToSectionWhenReady } from '../../../utils/scrollToSection';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import LanguageSwitcher from '../LanguageSwitcher/LanguageSwitcher';
 import UserMenu from '../UserMenu/UserMenu';
+import MobileMenu from './components/MobileMenu/MobileMenu';
 import '../LanguageSwitcher/LanguageSwitcher.scss';
 import logoImage from '../../../assets/logo/party-pass-logo.svg';
 import './UnifiedHeader.scss';
@@ -21,8 +23,8 @@ import './UnifiedHeader.scss';
 const LogoText: React.FC = () => (
   <span className="logo__text">
     <img src={logoImage} alt="" width="34" height="34" style={{ marginRight: 8 }} />
-    <span className="logo__text--primary">Party</span>
-    <span className="logo__text--accent">Pass</span>
+    <span className="logo__text--primary">{tr('Party')}</span>
+    <span className="logo__text--accent">{tr('Pass')}</span>
   </span>
 );
 
@@ -70,12 +72,9 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
 
   // Mobile menu state
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isMobileMenuClosing, setIsMobileMenuClosing] = useState(false);
 
   // Refs
   const headerRef = useRef<HTMLElement>(null);
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const firstMenuItemRef = useRef<HTMLButtonElement>(null);
 
   const [isScrolled, setIsScrolled] = useState(false);
   const scrollRafRef = useRef<number>(0);
@@ -123,25 +122,10 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
   useEffect(() => {
     if (!useCompactNav && isMobileMenuOpen) {
       setIsMobileMenuOpen(false);
-      setIsMobileMenuClosing(false);
     }
   }, [useCompactNav, isMobileMenuOpen]);
 
-  // Handle mobile menu toggle
-  const handleMobileMenuToggle = useCallback(() => {
-    setIsMobileMenuOpen(prev => !prev);
-  }, []);
-
-  // Handle mobile menu close
-  const handleMobileMenuClose = useCallback(() => {
-    setIsMobileMenuClosing(true);
-
-    // Wait for animation to complete before removing from DOM
-    setTimeout(() => {
-      setIsMobileMenuOpen(false);
-      setIsMobileMenuClosing(false);
-    }, 300); // Match animation duration
-  }, []);
+  const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
 
   // Handle navigation item click
   const handleNavigationClick = useCallback((item: NavigationItem, placement: 'header' | 'mobile' = 'header') => {
@@ -151,16 +135,14 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
         navigate('/', { state: { scrollTo: item.href } });
       } else {
         // Czeka na sekcje ładowane lazy zamiast przewijać do skeletonu.
-        scrollToSectionWhenReady(item.href);
+        // Pod menu strona ustawia się od razu; zamykany panel ją odsłania.
+        scrollToSectionWhenReady(item.href, {
+          behavior: placement === 'mobile' ? 'instant' : 'smooth',
+        });
       }
     } else {
       // Regular route
       navigate(item.href);
-    }
-
-    // Close mobile menu if open
-    if (isMobileMenuOpen) {
-      handleMobileMenuClose();
     }
 
     if (variant === 'landing') {
@@ -176,89 +158,7 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
         navigation_variant: variant,
       });
     }
-  }, [location.pathname, navigate, isMobileMenuOpen, handleMobileMenuClose, trackingEnabled, variant]);
-
-  // Lock page scroll when mobile menu is open (or closing)
-  useEffect(() => {
-    const shouldLockScroll = isMobileMenuOpen || isMobileMenuClosing;
-    if (!shouldLockScroll) return;
-
-    const scrollY = window.scrollY;
-    const scrollbarWidth =
-      window.innerWidth - document.documentElement.clientWidth;
-    const html = document.documentElement;
-    const body = document.body;
-
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    body.style.position = 'fixed';
-    body.style.top = `-${scrollY}px`;
-    body.style.left = '0';
-    body.style.width = '100%';
-    if (scrollbarWidth > 0) {
-      body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-
-    return () => {
-      html.style.overflow = '';
-      body.style.overflow = '';
-      body.style.position = '';
-      body.style.top = '';
-      body.style.left = '';
-      body.style.width = '';
-      body.style.paddingRight = '';
-      window.scrollTo(0, scrollY);
-    };
-  }, [isMobileMenuOpen, isMobileMenuClosing]);
-
-  // Focus trap and ESC key handler
-  useEffect(() => {
-    if (!isMobileMenuOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        handleMobileMenuClose();
-        return;
-      }
-
-      // Focus trap: Tab key
-      if (event.key === 'Tab') {
-        const menu = mobileMenuRef.current;
-        if (!menu) return;
-
-        const focusableElements = menu.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (event.shiftKey) {
-          // Shift + Tab
-          if (document.activeElement === firstElement) {
-            event.preventDefault();
-            lastElement?.focus();
-          }
-        } else {
-          // Tab
-          if (document.activeElement === lastElement) {
-            event.preventDefault();
-            firstElement?.focus();
-          }
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-
-    // Focus first item when menu opens
-    setTimeout(() => {
-      firstMenuItemRef.current?.focus();
-    }, 100);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isMobileMenuOpen, handleMobileMenuClose]);
+  }, [location.pathname, navigate, trackingEnabled, variant]);
 
   // Handle search click
   const handleSearchClick = useCallback(() => {
@@ -271,15 +171,14 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
   }, [navigate, trackingEnabled, variant]);
 
   // Get greeting message
-  const getGreeting = useCallback(() => {
-    if (!user?.firstName) return 'Witaj';
+  const getGreeting = () => {
+    if (!user?.firstName) return tr('Witaj');
 
     const hour = new Date().getHours();
-    const timeOfDay = hour < 12 ? 'Dzień dobry' :
-                     hour < 18 ? 'Dobry dzień' : 'Dobry wieczór';
+    const timeOfDay = hour < 18 ? tr('Dzień dobry') : tr('Dobry wieczór');
 
     return `${timeOfDay}, ${user.firstName}`;
-  }, [user?.firstName]);
+  };
 
   // Get greeting icon
   const getGreetingIcon = useCallback(() => {
@@ -317,12 +216,12 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
     [location.pathname, navigate]
   );
 
-  const handleLogoClick = useCallback(() => {
+  const handleLogoClick = useCallback((behavior: ScrollBehavior = 'smooth') => {
     if (location.pathname === '/') {
       if (location.hash) {
         navigate('/', { replace: true });
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior });
       return;
     }
 
@@ -393,24 +292,8 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
   );
 
   // Render user menu for logged in users
-  const renderUserMenu = () => {
-    if (!user) return null;
-    
-    return (
-      <UserMenu
-        user={{
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          avatar: user.avatar,
-          planType: user.planType,
-        }}
-        onLogout={logout}
-        variant="header"
-      />
-    );
-  };
+  const renderUserMenu = () =>
+    user && <UserMenu user={user} onLogout={logout} />;
 
   // Render right section
   const renderRightSection = () => (
@@ -419,8 +302,8 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
         <button
           className="unified-header__search-btn"
           onClick={handleSearchClick}
-          aria-label="Szukaj wydarzeń, gości..."
-          title="Szukaj wydarzeń, gości..."
+          aria-label={tr('Szukaj wydarzeń, gości...')}
+          title={tr('Szukaj wydarzeń, gości...')}
         >
           <Search size={20} />
         </button>
@@ -440,8 +323,10 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
       {isMarketingHeader && useCompactNav && (
         <button
           className="unified-header__mobile-menu-toggle"
-          onClick={handleMobileMenuToggle}
-          aria-label={isMobileMenuOpen ? 'Zamknij menu' : 'Otwórz menu'}
+          type="button"
+          onClick={() => setIsMobileMenuOpen(true)}
+          aria-label={t('header.mobileMenu.open')}
+          aria-haspopup="dialog"
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-menu"
         >
@@ -554,176 +439,21 @@ const UnifiedHeader: React.FC<UnifiedHeaderProps> = ({
         )}
       </header>
 
-      {/* Mobile Menu Overlay */}
-      {(isMobileMenuOpen || isMobileMenuClosing) && isMarketingHeader && (
-        <div
-          className={`unified-header__mobile-overlay ${isMobileMenuClosing ? 'unified-header__mobile-overlay--closing' : ''}`}
-          onClick={handleMobileMenuClose}
-          aria-hidden="true"
-        >
-          <div
-            ref={mobileMenuRef}
-            className={`unified-header__mobile-menu ${isMobileMenuClosing ? 'unified-header__mobile-menu--closing' : ''}`}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu nawigacji"
-            id="mobile-menu"
-          >
-            {/* Mobile Menu Header */}
-            <div className="unified-header__mobile-menu-header">
-              <button
-                type="button"
-                className="unified-header__mobile-menu-logo"
-                onClick={() => {
-                  handleLogoClick();
-                  handleMobileMenuClose();
-                }}
-                aria-label={t('landing.footer.home', { defaultValue: 'Home' })}
-              >
-                <LogoText />
-              </button>
-              <button
-                className="unified-header__mobile-menu-close"
-                onClick={handleMobileMenuClose}
-                aria-label="Zamknij menu"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Mobile Menu Content */}
-            <div className="unified-header__mobile-menu-content">
-              <section className="unified-header__mobile-menu-section">
-                <h2 className="unified-header__mobile-menu-section-title">
-                  {t('header.mobileMenu.explore')}
-                </h2>
-                <NavigationLinks
-                  onItemClick={handleNavigationClick}
-                  items={landingFullNavItems}
-                  activeHref={activeLandingHref}
-                  vertical
-                  showDescriptions={false}
-                  showIcons
-                  firstItemRef={user ? firstMenuItemRef : undefined}
-                />
-              </section>
-
-              {!user ? (
-                <section className="unified-header__mobile-menu-section">
-                  <h2 className="unified-header__mobile-menu-section-title">
-                    {t('header.mobileMenu.account')}
-                  </h2>
-                  {isMarketingHeader ? (
-                    <div className="unified-header__mobile-menu-auth unified-header__mobile-menu-auth--landing">
-                      <button
-                        ref={firstMenuItemRef}
-                        type="button"
-                        className="unified-header__mobile-menu-auth-btn unified-header__mobile-menu-auth-btn--primary"
-                        onClick={() => {
-                          navigateToAuth('/register');
-                          handleMobileMenuClose();
-                        }}
-                      >
-                        {t('landing.startFreeLong')}
-                      </button>
-                      <button
-                        type="button"
-                        className="unified-header__mobile-menu-auth-btn unified-header__mobile-menu-auth-btn--link"
-                        onClick={() => {
-                          navigateToAuth('/login');
-                          handleMobileMenuClose();
-                        }}
-                      >
-                        {t('auth.login')}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="unified-header__mobile-menu-auth">
-                      <button
-                        ref={firstMenuItemRef}
-                        type="button"
-                        className={`unified-header__mobile-menu-auth-btn unified-header__mobile-menu-auth-btn--secondary${
-                          isLoginPage ? ' unified-header__mobile-menu-auth-btn--current' : ''
-                        }`}
-                        onClick={() => {
-                          navigateToAuth('/login');
-                          handleMobileMenuClose();
-                        }}
-                        aria-current={isLoginPage ? 'page' : undefined}
-                      >
-                        {t('auth.login')}
-                      </button>
-                      <button
-                        type="button"
-                        className={`unified-header__mobile-menu-auth-btn unified-header__mobile-menu-auth-btn--primary${
-                          isRegisterPage ? ' unified-header__mobile-menu-auth-btn--current' : ''
-                        }`}
-                        onClick={() => {
-                          navigateToAuth('/register');
-                          handleMobileMenuClose();
-                        }}
-                        aria-current={isRegisterPage ? 'page' : undefined}
-                      >
-                        {t('auth.joinUs')}
-                      </button>
-                    </div>
-                  )}
-                </section>
-              ) : (
-                <div className="unified-header__mobile-menu-user">
-                  <div className="unified-header__mobile-menu-user-info">
-                    <div className="unified-header__mobile-menu-user-avatar">
-                      {user.avatar ? (
-                        <img src={user.avatar} alt={`${user.firstName} ${user.lastName}`} />
-                      ) : (
-                        <span>{user.firstName[0]}{user.lastName[0]}</span>
-                      )}
-                    </div>
-                    <div className="unified-header__mobile-menu-user-details">
-                      <div className="unified-header__mobile-menu-user-name">
-                        {user.firstName} {user.lastName}
-                      </div>
-                      <div className="unified-header__mobile-menu-user-email">
-                        {user.email}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="unified-header__mobile-menu-user-actions">
-                    <button
-                      className="unified-header__mobile-menu-user-btn"
-                      onClick={() => {
-                        navigate('/dashboard');
-                        handleMobileMenuClose();
-                      }}
-                    >
-                      Dashboard
-                    </button>
-                    <button
-                      className="unified-header__mobile-menu-user-btn unified-header__mobile-menu-user-btn--danger"
-                      onClick={() => {
-                        logout();
-                        handleMobileMenuClose();
-                      }}
-                    >
-                      Wyloguj się
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="unified-header__mobile-menu-preferences">
-                <span className="unified-header__mobile-menu-section-title unified-header__mobile-menu-section-title--inline">
-                  {t('header.mobileMenu.settings')}
-                </span>
-                <div className="unified-header__mobile-menu-preferences-row">
-                  <LanguageSwitcher compact />
-                  <ThemeToggle showLabel size="large" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      {isMarketingHeader && useCompactNav && (
+        <MobileMenu
+          open={isMobileMenuOpen}
+          onClose={closeMobileMenu}
+          items={landingFullNavItems}
+          activeHref={activeLandingHref}
+          user={user}
+          logo={<LogoText />}
+          onItemClick={item => handleNavigationClick(item, 'mobile')}
+          onHome={() => handleLogoClick('instant')}
+          onNavigate={path =>
+            path === '/dashboard' ? navigate(path) : navigateToAuth(path)
+          }
+          onLogout={logout}
+        />
       )}
     </>
   );

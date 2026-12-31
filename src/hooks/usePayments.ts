@@ -1,3 +1,4 @@
+import { tr } from '../i18n/tr';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { User } from '../types';
@@ -25,7 +26,7 @@ export const usePayments = (user?: User) => {
     try {
       await payments.checkout(plan, cycle);
     } catch {
-      setError('Nie udało się rozpocząć płatności. Spróbuj ponownie później.');
+      setError(tr('Nie udało się rozpocząć płatności. Spróbuj ponownie później.'));
     } finally {
       setLoading(false);
     }

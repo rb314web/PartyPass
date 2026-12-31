@@ -61,44 +61,8 @@ npm run deploy
 ### Deploy konkretnej funkcji
 
 ```bash
-firebase deploy --only functions:sendContactFormEmail
+firebase deploy --only functions:sendInvitations
 ```
-
-## Funkcje
-
-### `sendContactFormEmail`
-
-Callable function do wysyłania emaili z formularza kontaktowego.
-
-**Parametry:**
-- `name` (string): Imię i nazwisko nadawcy
-- `email` (string): Email nadawcy
-- `message` (string): Treść wiadomości
-
-**Template Parameters wysyłane do EmailJS:**
-- `to_name`: "Administrator PartyPass"
-- `from_name`: imię i nazwisko z formularza
-- `from_email`: email z formularza
-- `reply_to`: email z formularza
-- `subject`: "Nowa wiadomość z formularza kontaktowego"
-- `message`: treść wiadomości z formularza
-
-**Przykład użycia w kliencie:**
-
-```typescript
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '../config/firebase';
-
-const sendContactFormEmail = httpsCallable(functions, 'sendContactFormEmail');
-
-await sendContactFormEmail({
-  name: 'Jan Kowalski',
-  email: 'jan@example.com',
-  message: 'Witam, chciałbym...'
-});
-```
-
-**Uwaga:** Upewnij się, że Twój EmailJS Template używa tych samych nazw zmiennych!
 
 ## Wymagania
 

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { useState, useCallback } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 
@@ -70,15 +71,15 @@ const DefaultAsyncErrorFallback: React.FC<DefaultAsyncErrorFallbackProps> = ({
           <AlertTriangle size={48} />
         </div>
 
-        <h2 className="async-error-boundary__title">Operacja nie powiodła się</h2>
+        <h2 className="async-error-boundary__title">{tr('Operacja nie powiodła się')}</h2>
 
         <p className="async-error-boundary__message">
-          {error.message || 'Wystąpił błąd podczas wykonywania operacji.'}
+          {error.message || tr('Wystąpił błąd podczas wykonywania operacji.')}
         </p>
 
         {process.env.NODE_ENV === 'development' && (
           <details className="async-error-boundary__details">
-            <summary>Szczegóły techniczne (tylko w trybie deweloperskim)</summary>
+            <summary>{tr('Szczegóły techniczne (tylko w trybie deweloperskim)')}</summary>
             <pre className="async-error-boundary__error">
               {error.stack}
             </pre>
@@ -91,7 +92,7 @@ const DefaultAsyncErrorFallback: React.FC<DefaultAsyncErrorFallbackProps> = ({
             onClick={onRetry}
           >
             <RefreshCw size={18} />
-            Spróbuj ponownie
+            {tr('Spróbuj ponownie')}
           </button>
 
           <button
@@ -99,7 +100,7 @@ const DefaultAsyncErrorFallback: React.FC<DefaultAsyncErrorFallbackProps> = ({
             onClick={handleGoHome}
           >
             <Home size={18} />
-            Wróć do strony głównej
+            {tr('Wróć do strony głównej')}
           </button>
         </div>
       </div>

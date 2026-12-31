@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 // components/dashboard/Settings/ProfileSettings/ProfileSettings.tsx
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -85,7 +86,7 @@ const ProfileSettings: React.FC = () => {
       const message =
         err instanceof Error
           ? err.message
-          : 'Nie udało się zapisać profilu. Spróbuj ponownie.';
+          : tr('Nie udało się zapisać profilu. Spróbuj ponownie.');
       setSaveError(message);
       setSaveStatus('error');
     }
@@ -110,7 +111,7 @@ const ProfileSettings: React.FC = () => {
     <form className="profile-settings" onSubmit={handleSubmit}>
       <section
         className="settings-card settings-summary profile-settings__identity"
-        aria-label="Podgląd profilu"
+        aria-label={tr('Podgląd profilu')}
       >
         <div className="settings-summary__avatar" aria-hidden="true">
           {user?.avatar ? (
@@ -119,21 +120,21 @@ const ProfileSettings: React.FC = () => {
             initials || <UserRound size={30} />
           )}
         </div>
-        <h2>{name || user?.displayName || 'Twój profil'}</h2>
+        <h2>{name || user?.displayName || tr('Twój profil')}</h2>
         <p>{formData.email}</p>
         <Link to="/dashboard/plan" className="settings-summary__action">
           <Crown size={18} aria-hidden="true" />
-          Plan {plan}
+          {tr('Plan {{plan}}', { plan })}
           <ChevronRight size={17} aria-hidden="true" />
         </Link>
       </section>
 
       <section className="settings-card profile-settings__personal">
-        <SectionHeading icon={UserRound} title="Dane osobowe" />
+        <SectionHeading icon={UserRound} title={tr('Dane osobowe')} />
         <div className="settings-fields">
           <div className="pp-field">
             <label className="pp-label" htmlFor="firstName">
-              Imię *
+              {tr('Imię *')}
             </label>
             <input
               id="firstName"
@@ -149,7 +150,7 @@ const ProfileSettings: React.FC = () => {
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="lastName">
-              Nazwisko *
+              {tr('Nazwisko *')}
             </label>
             <input
               id="lastName"
@@ -165,11 +166,11 @@ const ProfileSettings: React.FC = () => {
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="email">
-              Adres e-mail
+              {tr('Adres e-mail')}
             </label>
             <div
               className="pp-input-wrap"
-              title="Adres e-mail przypisany do konta"
+              title={tr('Adres e-mail przypisany do konta')}
             >
               <Mail size={17} className="pp-input-icon" aria-hidden="true" />
               <input
@@ -191,7 +192,7 @@ const ProfileSettings: React.FC = () => {
             [
               {
                 name: 'phone',
-                label: 'Telefon',
+                label: tr('Telefon'),
                 type: 'tel',
                 autoComplete: 'tel',
                 icon: Phone,
@@ -199,15 +200,15 @@ const ProfileSettings: React.FC = () => {
               },
               {
                 name: 'company',
-                label: 'Firma',
+                label: tr('Firma'),
                 type: 'text',
                 autoComplete: 'organization',
                 icon: Building2,
-                placeholder: 'Nazwa firmy',
+                placeholder: tr('Nazwa firmy'),
               },
               {
                 name: 'website',
-                label: 'Strona internetowa',
+                label: tr('Strona internetowa'),
                 type: 'url',
                 autoComplete: 'url',
                 icon: Link2,
@@ -234,7 +235,7 @@ const ProfileSettings: React.FC = () => {
           ))}
           <div className="pp-field profile-settings__bio">
             <label className="pp-label" htmlFor="bio">
-              O mnie
+              {tr('O mnie')}
             </label>
             <textarea
               id="bio"
@@ -243,17 +244,17 @@ const ProfileSettings: React.FC = () => {
               onChange={handleInputChange}
               className="pp-textarea"
               rows={3}
-              placeholder="Napisz kilka słów o sobie…"
+              placeholder={tr('Napisz kilka słów o sobie…')}
             />
           </div>
         </div>
       </section>
 
       <section className="settings-card profile-settings__preferences">
-        <SectionHeading icon={Globe2} title="Preferencje" />
+        <SectionHeading icon={Globe2} title={tr('Preferencje')} />
         <div className="pp-field">
           <label className="pp-label" htmlFor="timezone">
-            Strefa czasowa
+            {tr('Strefa czasowa')}
           </label>
           <select
             id="timezone"
@@ -262,19 +263,19 @@ const ProfileSettings: React.FC = () => {
             onChange={handleInputChange}
             className="pp-select"
           >
-            <option value="Europe/Warsaw">Europa / Warszawa</option>
-            <option value="Europe/London">Europa / Londyn</option>
-            <option value="America/New_York">Ameryka / Nowy Jork</option>
-            <option value="Asia/Tokyo">Azja / Tokio</option>
+            <option value="Europe/Warsaw">{tr('Europa / Warszawa')}</option>
+            <option value="Europe/London">{tr('Europa / Londyn')}</option>
+            <option value="America/New_York">{tr('Ameryka / Nowy Jork')}</option>
+            <option value="Asia/Tokyo">{tr('Azja / Tokio')}</option>
           </select>
         </div>
 
-        <p>Język interfejsu możesz zmienić w zakładce Wygląd.</p>
+        <p>{tr('Język interfejsu możesz zmienić w zakładce Wygląd.')}</p>
       </section>
       <SettingsActions
         status={saveStatus}
         error={saveError}
-        success="Zapisano profil."
+        success={tr('Zapisano profil.')}
         dismiss={() => setSaveStatus('idle')}
       >
         {dirty && (
@@ -287,7 +288,7 @@ const ProfileSettings: React.FC = () => {
               setSaveStatus('idle');
             }}
           >
-            Cofnij zmiany
+            {tr('Cofnij zmiany')}
           </button>
         )}
       </SettingsActions>

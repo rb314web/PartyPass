@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/ErrorBoundary/ErrorBoundary.tsx
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
@@ -103,15 +104,15 @@ const DefaultErrorFallback: React.FC<FallbackProps> = ({ error, onReset }) => {
           <AlertTriangle size={64} />
         </div>
         
-        <h1 className="error-boundary__title">Ups! Coś poszło nie tak</h1>
+        <h1 className="error-boundary__title">{tr('Ups! Coś poszło nie tak')}</h1>
         
         <p className="error-boundary__message">
-          Napotkaliśmy nieoczekiwany problem. Nie martw się, Twoje dane są bezpieczne.
+          {tr('Napotkaliśmy nieoczekiwany problem. Nie martw się, Twoje dane są bezpieczne.')}
         </p>
 
         {error && process.env.NODE_ENV === 'development' && (
           <details className="error-boundary__details">
-            <summary>Szczegóły techniczne</summary>
+            <summary>{tr('Szczegóły techniczne')}</summary>
             <pre className="error-boundary__error">
               {error.toString()}
               {error.stack && `\n\n${error.stack}`}
@@ -125,7 +126,7 @@ const DefaultErrorFallback: React.FC<FallbackProps> = ({ error, onReset }) => {
             onClick={handleReload}
           >
             <RefreshCw size={18} />
-            Odśwież stronę
+            {tr('Odśwież stronę')}
           </button>
           
           <button
@@ -133,12 +134,12 @@ const DefaultErrorFallback: React.FC<FallbackProps> = ({ error, onReset }) => {
             onClick={handleGoHome}
           >
             <Home size={18} />
-            Wróć do strony głównej
+            {tr('Wróć do strony głównej')}
           </button>
         </div>
 
         <p className="error-boundary__help">
-          Jeśli problem się powtarza, skontaktuj się z nami: <a href="mailto:support@partypass.pl">support@partypass.pl</a>
+          {tr('Jeśli problem się powtarza, skontaktuj się z nami:')} <a href="mailto:support@partypass.pl">{tr('support@partypass.pl')}</a>
         </p>
       </div>
     </div>

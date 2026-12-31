@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import type { EventGuest, GuestStatus } from '../../../../types';
 import {
@@ -23,12 +24,12 @@ const EventGuestPartyDisplay: React.FC<EventGuestPartyDisplayProps> = ({
 
   if (status === 'declined') {
     return (
-      <p className="event-details__guest-party-note">Nie przychodzą</p>
+      <p className="event-details__guest-party-note">{tr('Nie przychodzą')}</p>
     );
   }
 
   if (status !== 'pending' && !attendingIds.length && eventGuest.attendingCount === 1) {
-    return <p className="event-details__guest-party-note">1 z 2 osób · nie wskazano której</p>;
+    return <p className="event-details__guest-party-note">{tr('1 z 2 osób · nie wskazano której')}</p>;
   }
 
   const isMemberAttending = (memberId: string) => {
@@ -39,7 +40,7 @@ const EventGuestPartyDisplay: React.FC<EventGuestPartyDisplayProps> = ({
   return (
     <p className="event-details__guest-party-note">
       {members.map((member, index) => {
-        const name = formatMemberName(member) || 'Osoba towarzysząca';
+        const name = formatMemberName(member) || tr('Osoba towarzysząca');
         const attending = isMemberAttending(member.id);
 
         return (

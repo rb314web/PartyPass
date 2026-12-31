@@ -1,3 +1,4 @@
+import { tr } from '../i18n/tr';
 export interface AppError {
   message: string;
   code?: string | number;
@@ -61,61 +62,61 @@ export const logErrorToService = (error: AppError) => {
 
 // Utility to create user-friendly error messages
 export const getUserFriendlyErrorMessage = (error: any): string => {
-  if (!error) return 'Wystąpił nieznany błąd';
+  if (!error) return tr('Wystąpił nieznany błąd');
 
   // Network errors
   if (error.code === 'NETWORK_ERROR' || error.message?.includes('network')) {
-    return 'Problem z połączeniem internetowym. Sprawdź połączenie i spróbuj ponownie.';
+    return tr('Problem z połączeniem internetowym. Sprawdź połączenie i spróbuj ponownie.');
   }
 
   // Authentication errors
   if (error.code === 'auth/user-not-found') {
-    return 'Nie znaleziono użytkownika o podanych danych.';
+    return tr('Nie znaleziono użytkownika o podanych danych.');
   }
   if (error.code === 'auth/wrong-password') {
-    return 'Nieprawidłowe hasło.';
+    return tr('Nieprawidłowe hasło.');
   }
   if (error.code === 'auth/email-already-in-use') {
-    return 'Ten adres email jest już używany.';
+    return tr('Ten adres email jest już używany.');
   }
   if (error.code === 'auth/weak-password') {
-    return 'Hasło jest zbyt słabe. Użyj przynajmniej 6 znaków.';
+    return tr('Hasło jest zbyt słabe. Użyj przynajmniej 6 znaków.');
   }
 
   // Permission errors
   if (error.code === 'permission-denied') {
-    return 'Brak uprawnień do wykonania tej operacji.';
+    return tr('Brak uprawnień do wykonania tej operacji.');
   }
 
   // Not found errors
   if (error.code === 'not-found') {
-    return 'Nie znaleziono żądanego zasobu.';
+    return tr('Nie znaleziono żądanego zasobu.');
   }
 
   // Rate limiting
   if (error.code === 'resource-exhausted') {
-    return 'Zbyt wiele prób. Spróbuj ponownie za chwilę.';
+    return tr('Zbyt wiele prób. Spróbuj ponownie za chwilę.');
   }
 
   // Firebase specific errors
   if (error.code === 'cancelled') {
-    return 'Operacja została anulowana.';
+    return tr('Operacja została anulowana.');
   }
   if (error.code === 'unknown') {
-    return 'Wystąpił nieznany błąd serwera.';
+    return tr('Wystąpił nieznany błąd serwera.');
   }
   if (error.code === 'invalid-argument') {
-    return 'Podano nieprawidłowe dane.';
+    return tr('Podano nieprawidłowe dane.');
   }
   if (error.code === 'deadline-exceeded') {
-    return 'Upłynął limit czasu operacji.';
+    return tr('Upłynął limit czasu operacji.');
   }
   if (error.code === 'already-exists') {
-    return 'Ten zasób już istnieje.';
+    return tr('Ten zasób już istnieje.');
   }
 
   // Generic fallback
-  return error.message || 'Wystąpił nieoczekiwany błąd. Spróbuj ponownie.';
+  return error.message || tr('Wystąpił nieoczekiwany błąd. Spróbuj ponownie.');
 };
 
 // Utility to determine if error is retryable

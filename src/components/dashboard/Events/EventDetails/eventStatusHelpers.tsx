@@ -1,14 +1,15 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import { CheckCircle, XCircle, HelpCircle, Clock } from 'lucide-react';
 import { Event, GuestStatus } from '../../../../types';
 
 export const getGuestStatusLabel = (status: GuestStatus): string => {
   switch (status) {
-    case 'accepted': return 'Potwierdził';
-    case 'declined': return 'Odrzucił';
-    case 'maybe': return 'Może';
-    case 'pending': return 'Oczekuje';
-    default: return 'Nieznany';
+    case 'accepted': return tr('Potwierdził');
+    case 'declined': return tr('Odrzucił');
+    case 'maybe': return tr('Może');
+    case 'pending': return tr('Oczekuje');
+    default: return tr('Nieznany');
   }
 };
 
@@ -38,9 +39,9 @@ export const getEventStatusColor = (status: Event['status']): string => {
 
 export const getEventStatusLabel = (status: Event['status']): string => {
   switch (status) {
-    case 'active': return 'Aktywne';
-    case 'completed': return 'Zakończone';
-    case 'cancelled': return 'Anulowane';
+    case 'active': return tr('Aktywne');
+    case 'completed': return tr('Zakończone');
+    case 'cancelled': return tr('Odwołane');
     default: return status;
   }
 };

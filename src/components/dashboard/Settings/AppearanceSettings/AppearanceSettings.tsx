@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 // components/dashboard/Settings/AppearanceSettings/AppearanceSettings.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,49 +36,49 @@ import { safeStorage } from '../../../../utils/safeStorage';
 const accentColors = [
   {
     id: 'blue',
-    name: 'Niebieski',
+    get name() { return tr('Niebieski'); },
     value: '#5b7fd4',
     light: '#7a9ee3',
     dark: '#4663b8',
   },
   {
     id: 'purple',
-    name: 'Fioletowy',
+    get name() { return tr('Fioletowy'); },
     value: '#8b7ab8',
     light: '#a594cc',
     dark: '#7461a0',
   },
   {
     id: 'green',
-    name: 'Zielony',
+    get name() { return tr('Zielony'); },
     value: '#5ba083',
     light: '#75b89a',
     dark: '#477066',
   },
   {
     id: 'orange',
-    name: 'Pomarańczowy',
+    get name() { return tr('Pomarańczowy'); },
     value: '#d4945b',
     light: '#e0ad7c',
     dark: '#b87a45',
   },
   {
     id: 'red',
-    name: 'Czerwony',
+    get name() { return tr('Czerwony'); },
     value: '#d4695b',
     light: '#e0857c',
     dark: '#b85145',
   },
   {
     id: 'teal',
-    name: 'Morski',
+    get name() { return tr('Morski'); },
     value: '#5ba8a0',
     light: '#7cbab4',
     dark: '#45827c',
   },
   {
     id: 'slate',
-    name: 'Łupkowy',
+    get name() { return tr('Łupkowy'); },
     value: '#6b7a8f',
     light: '#8a96a8',
     dark: '#535f6f',
@@ -170,7 +171,7 @@ const AppearanceSettings: React.FC = () => {
         }
       } catch (error) {
         console.error('Error loading appearance settings:', error);
-        setLoadError('Nie udało się załadować ustawień wyglądu.');
+        setLoadError(tr('Nie udało się załadować ustawień wyglądu.'));
       } finally {
         setIsLoadingSettings(false);
       }
@@ -252,7 +253,7 @@ const AppearanceSettings: React.FC = () => {
       const message =
         error instanceof Error
           ? error.message
-          : 'Nie udało się zapisać ustawień wyglądu.';
+          : tr('Nie udało się zapisać ustawień wyglądu.');
       setSaveError(message);
       setSaveStatus('error');
     }
@@ -272,7 +273,7 @@ const AppearanceSettings: React.FC = () => {
           className="pp-btn pp-btn--outline"
           onClick={() => setAttempt(n => n + 1)}
         >
-          Spróbuj ponownie
+          {tr('Spróbuj ponownie')}
         </button>
       </div>
     );
@@ -290,13 +291,13 @@ const AppearanceSettings: React.FC = () => {
       <section className="settings-card appearance-settings__style">
         <SectionHeading icon={Palette} title={t('settings.appearanceTitle')} />
         <fieldset>
-          <legend>Motyw na tym urządzeniu</legend>
+          <legend>{tr('Motyw na tym urządzeniu')}</legend>
           <div className="appearance-settings__themes">
             {(
               [
-                { id: 'light', icon: Sun, label: 'Jasny' },
-                { id: 'dark', icon: Moon, label: 'Ciemny' },
-                { id: 'system', icon: Monitor, label: 'Systemowy' },
+                { id: 'light', icon: Sun, label: tr('Jasny') },
+                { id: 'dark', icon: Moon, label: tr('Ciemny') },
+                { id: 'system', icon: Monitor, label: tr('Systemowy') },
               ] as const
             ).map(({ id, icon: Icon, label }) => (
               <label key={id} className="appearance-settings__theme">
@@ -356,7 +357,7 @@ const AppearanceSettings: React.FC = () => {
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="dateFormat">
-              Format daty
+              {tr('Format daty')}
             </label>
             <select
               id="dateFormat"
@@ -364,15 +365,15 @@ const AppearanceSettings: React.FC = () => {
               value={settings.dateFormat}
               onChange={e => handleSettingChange('dateFormat', e.target.value)}
             >
-              <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-              <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+              <option value="DD/MM/YYYY">{tr('DD/MM/YYYY')}</option>
+              <option value="MM/DD/YYYY">{tr('MM/DD/YYYY')}</option>
+              <option value="YYYY-MM-DD">{tr('YYYY-MM-DD')}</option>
             </select>
           </div>
 
           <div className="pp-field">
             <label className="pp-label" htmlFor="timeFormat">
-              Format czasu
+              {tr('Format czasu')}
             </label>
             <select
               id="timeFormat"
@@ -380,61 +381,45 @@ const AppearanceSettings: React.FC = () => {
               value={settings.timeFormat}
               onChange={e => handleSettingChange('timeFormat', e.target.value)}
             >
-              <option value="24h">24-godzinny (15:30)</option>
-              <option value="12h">12-godzinny (3:30 PM)</option>
+              <option value="24h">{tr('24-godzinny (15:30)')}</option>
+              <option value="12h">{tr('12-godzinny (3:30 PM)')}</option>
             </select>
           </div>
 
-          <div className="pp-field">
-            <label className="pp-label" htmlFor="currency">
-              Waluta
-            </label>
-            <select
-              id="currency"
-              className="pp-select"
-              value={settings.currency}
-              onChange={e => handleSettingChange('currency', e.target.value)}
-            >
-              <option value="PLN">PLN (Polski złoty)</option>
-              <option value="EUR">EUR (Euro)</option>
-              <option value="USD">USD (Dolar amerykański)</option>
-              <option value="GBP">GBP (Funt brytyjski)</option>
-            </select>
-          </div>
         </div>
       </section>
 
       <section className="settings-card appearance-settings__access">
-        <SectionHeading icon={Type} title="Dostępność" />
+        <SectionHeading icon={Type} title={tr('Dostępność')} />
         <SettingsToggle
-          label="Tryb kompaktowy"
-          description="Mniejsze odstępy między elementami."
+          label={tr('Tryb kompaktowy')}
+          description={tr('Mniejsze odstępy między elementami.')}
           checked={settings.compactMode}
           onChange={value => handleSettingChange('compactMode', value)}
         />
         <SettingsToggle
-          label="Ograniczone animacje"
-          description="Mniej ruchu podczas korzystania z aplikacji."
+          label={tr('Ograniczone animacje')}
+          description={tr('Mniej ruchu podczas korzystania z aplikacji.')}
           checked={settings.reducedMotion}
           onChange={value => handleSettingChange('reducedMotion', value)}
         />
         <SettingsToggle
-          label="Wysoki kontrast"
-          description="Wyraźniejsze granice i tekst."
+          label={tr('Wysoki kontrast')}
+          description={tr('Wyraźniejsze granice i tekst.')}
           checked={settings.highContrast}
           onChange={value => handleSettingChange('highContrast', value)}
         />
       </section>
 
       <section className="settings-card appearance-settings__preview">
-        <SectionHeading icon={CalendarDays} title="Podgląd wydarzenia" />
+        <SectionHeading icon={CalendarDays} title={tr('Podgląd wydarzenia')} />
         <div
           className="appearance-settings__event"
           data-compact={settings.compactMode}
           data-contrast={settings.highContrast}
         >
           <div>
-            <strong>Urodziny Ani</strong>
+            <strong>{tr('Urodziny Ani')}</strong>
             <span>
               {dateExample} ·{' '}
               {settings.timeFormat === '24h' ? '19:00' : '7:00 PM'}
@@ -445,7 +430,7 @@ const AppearanceSettings: React.FC = () => {
       <SettingsActions
         status={saveStatus}
         error={saveError}
-        success="Zapisano ustawienia wyglądu."
+        success={tr('Zapisano ustawienia wyglądu.')}
         dismiss={() => setSaveStatus('idle')}
         disabled={!user?.id}
       />

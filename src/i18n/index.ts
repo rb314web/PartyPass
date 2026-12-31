@@ -40,7 +40,11 @@ const LANGUAGE_LOADERS: Record<AppLanguage, () => Promise<TranslationResource>> 
 
 export const ensureLanguageLoaded = async (language: AppLanguage): Promise<void> => {
   if (i18n.hasResourceBundle(language, 'translation')) return;
-  const resource = await LANGUAGE_LOADERS[language]();
+  const [resource, panel] = await Promise.all([
+    LANGUAGE_LOADERS[language](),
+    language === 'en' ? import('./locales/panel.en.json') : null,
+  ]);
+  if (panel) i18n.addResourceBundle(language, 'panel', panel.default);
   i18n.addResourceBundle(language, 'translation', resource, true, true);
 };
 

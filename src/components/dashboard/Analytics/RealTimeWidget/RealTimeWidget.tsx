@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 // components/dashboard/Analytics/RealTimeWidget/RealTimeWidget.tsx
 import React, { useState, useEffect } from 'react';
 import {
@@ -57,7 +59,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
           setMetrics([
             {
               id: 'page_views',
-              label: 'Wyświetlenia stron',
+              label: tr('Wyświetlenia stron'),
               value: aggregated.pageViews.current,
               change: aggregated.pageViews.change,
               icon: <Eye size={20} />,
@@ -65,7 +67,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
             },
             {
               id: 'user_actions',
-              label: 'Akcje użytkownika',
+              label: tr('Akcje użytkownika'),
               value: aggregated.userActions.current,
               change: aggregated.userActions.change,
               icon: <Activity size={20} />,
@@ -73,7 +75,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
             },
             {
               id: 'events_created',
-              label: 'Nowe wydarzenia',
+              label: tr('Nowe wydarzenia'),
               value: aggregated.eventsCreated.current,
               change: aggregated.eventsCreated.change,
               icon: <Calendar size={20} />,
@@ -81,7 +83,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
             },
             {
               id: 'rsvp_responses',
-              label: 'Odpowiedzi RSVP',
+              label: tr('Odpowiedzi RSVP'),
               value: aggregated.rsvpResponses.current,
               change: aggregated.rsvpResponses.change,
               icon: <Users size={20} />,
@@ -103,10 +105,10 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
   }, [user?.id, attempt]);
 
   if (connection === 'pending') {
-    return <p role="status">Łączenie z danymi aktywności…</p>;
+    return <p role="status">{tr('Łączenie z danymi aktywności…')}</p>;
   }
 
-  const formatValue = (value: number): string => value.toLocaleString('pl-PL');
+  const formatValue = (value: number): string => value.toLocaleString(getIntlLocale());
 
   const getChangeIcon = (change: number) => {
     if (change > 0) return <TrendingUp size={14} />;
@@ -129,17 +131,17 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
     >
       {!embedded && (
         <div className="realtime-widget__header">
-          <h3>Metryki w czasie rzeczywistym</h3>
+          <h3>{tr('Metryki w czasie rzeczywistym')}</h3>
           <div className="realtime-widget__status">
             {isConnected ? (
               <div className="realtime-widget__status-connected">
                 <Wifi size={16} />
-                <span>Połączono</span>
+                <span>{tr('Połączono')}</span>
               </div>
             ) : (
               <div className="realtime-widget__status-disconnected">
                 <WifiOff size={16} />
-                <span>Rozłączono</span>
+                <span>{tr('Rozłączono')}</span>
               </div>
             )}
           </div>
@@ -152,18 +154,18 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
             {isConnected ? (
               <div className="realtime-widget__status-connected">
                 <Wifi size={14} />
-                <span>Połączono</span>
+                <span>{tr('Połączono')}</span>
               </div>
             ) : (
               <div className="realtime-widget__status-disconnected">
                 <WifiOff size={14} />
-                <span>Rozłączono</span>
+                <span>{tr('Rozłączono')}</span>
               </div>
             )}
           </div>
           {lastUpdate && (
             <span className="realtime-widget__inline-update">
-              {lastUpdate.toLocaleTimeString('pl-PL')}
+              {lastUpdate.toLocaleTimeString(getIntlLocale())}
             </span>
           )}
         </div>
@@ -173,7 +175,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
         <div className="realtime-widget__last-update">
           <RefreshCw size={14} />
           <span>
-            Ostatnia aktualizacja: {lastUpdate.toLocaleTimeString('pl-PL')}
+            {tr('Ostatnia aktualizacja: {{lastUpdate}}', { lastUpdate: lastUpdate.toLocaleTimeString(getIntlLocale()) })}
           </span>
         </div>
       )}
@@ -181,8 +183,8 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
       {isDev && (
         <p className="realtime-widget__dev-note">
           {embedded
-            ? 'Śledzenie wyłączone lokalnie — dane po wdrożeniu.'
-            : 'Śledzenie aktywności jest wyłączone lokalnie — dane pojawią się po wdrożeniu produkcyjnym.'}
+            ? tr('Śledzenie wyłączone lokalnie — dane po wdrożeniu.')
+            : tr('Śledzenie aktywności jest wyłączone lokalnie — dane pojawią się po wdrożeniu produkcyjnym.')}
         </p>
       )}
 
@@ -207,7 +209,7 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
                 >
                   {getChangeIcon(metric.change)}
                   <span>
-                    vs poprzednie 24 h: {Math.abs(metric.change).toFixed(1)}%
+                    {tr('vs poprzednie 24 h: {{toFixed}}%', { toFixed: Math.abs(metric.change).toFixed(1) })}
                   </span>
                 </div>
               )}
@@ -218,19 +220,19 @@ const RealTimeWidget: React.FC<{ embedded?: boolean }> = ({
 
       {!hasActivity && isConnected && !isDev && (
         <div className="realtime-widget__empty">
-          <p>Brak zarejestrowanej aktywności w ostatnich 24 godzinach.</p>
+          <p>{tr('Brak zarejestrowanej aktywności w ostatnich 24 godzinach.')}</p>
         </div>
       )}
 
       {!isConnected && (
         <div className="realtime-widget__error">
-          <p>Brak połączenia z danymi w czasie rzeczywistym</p>
+          <p>{tr('Brak połączenia z danymi w czasie rzeczywistym')}</p>
           <button
             type="button"
             onClick={() => setAttempt(n => n + 1)}
             className="realtime-widget__retry"
           >
-            Spróbuj ponownie
+            {tr('Spróbuj ponownie')}
           </button>
         </div>
       )}

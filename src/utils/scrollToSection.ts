@@ -4,6 +4,7 @@ const DEFAULT_TIMEOUT_MS = 4000;
 type ScrollOptions = {
   /** Po tym czasie przewijamy do tego, co jest (np. skeletonu), i przestajemy czekać. */
   timeoutMs?: number;
+  behavior?: ScrollBehavior;
 };
 
 const toId = (target: string) => (target.startsWith('#') ? target.slice(1) : target);
@@ -12,9 +13,6 @@ const findSection = (id: string) => (id ? document.getElementById(id) : null);
 
 const isReady = (element: HTMLElement | null): element is HTMLElement =>
   element !== null && !element.classList.contains(SKELETON_CLASS);
-
-const scrollTo = (element: HTMLElement) =>
-  element.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 /**
  * Przewija do sekcji landingu po id (`contact` lub `#contact`).
@@ -26,9 +24,11 @@ const scrollTo = (element: HTMLElement) =>
  */
 export function scrollToSectionWhenReady(
   target: string,
-  { timeoutMs = DEFAULT_TIMEOUT_MS }: ScrollOptions = {}
+  { timeoutMs = DEFAULT_TIMEOUT_MS, behavior = 'smooth' }: ScrollOptions = {}
 ): { found: boolean; cancel: () => void } {
   const id = toId(target);
+  const scrollTo = (element: HTMLElement) =>
+    element.scrollIntoView({ behavior, block: 'start' });
   const current = findSection(id);
 
   if (isReady(current)) {

@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 import {eventZone} from '../../../../utils/eventWallTime';
 import { Feedback } from '../../../common/Toast/Toast';
 import React, { useState, useEffect } from 'react';
@@ -30,18 +32,18 @@ const INVITATION_OPTIONS: {
 }[] = [
   {
     value: 'individual',
-    label: 'Jedna osoba',
-    hint: '1 miejsce',
+    get label() { return tr('Jedna osoba'); },
+    get hint() { return tr('1 miejsce'); },
   },
   {
     value: 'couple',
-    label: 'Para',
-    hint: '2 miejsca dla pary',
+    get label() { return tr('Para'); },
+    get hint() { return tr('2 miejsca dla pary'); },
   },
   {
     value: 'individual_with_companion',
-    label: 'Z osobą towarzyszącą',
-    hint: '2 miejsca dla gościa i osoby towarzyszącej',
+    get label() { return tr('Z osobą towarzyszącą'); },
+    get hint() { return tr('2 miejsca dla gościa i osoby towarzyszącej'); },
   },
 ];
 
@@ -89,7 +91,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
         const result = availableEvents ?? (await fetchEvents(user.id));
         setEvents(result.filter(event => event.status === 'active'));
       } catch (err: any) {
-        setError('Błąd podczas ładowania wydarzeń');
+        setError(tr('Błąd podczas ładowania wydarzeń'));
         console.error('Error loading events:', err);
       } finally {
         setLoadingEvents(false);
@@ -118,6 +120,14 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading || !selected || plan.problem || !user?.id) return;
+    if (
+      formData.invitationKind === 'couple' &&
+      (!formData.plusOneDetails.firstName.trim() ||
+        !formData.plusOneDetails.lastName.trim())
+    ) {
+      setError(tr('Podaj imię i nazwisko partnera / partnerki.'));
+      return;
+    }
     const failed: Contact[] = [];
     const failures: string[] = [];
     const deliveryErrors: string[] = [];
@@ -161,7 +171,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
             ' ' +
             c.lastName +
             ' — ' +
-            (err instanceof Error ? err.message : 'Błąd zapisu')
+            (err instanceof Error ? err.message : tr('Błąd zapisu'))
         );
       }
       setProgress(index + 1);
@@ -169,13 +179,13 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
     const added = plan.guests.length - failed.length;
     const summary = [
       report,
-      'Dodano: ' + added + '.',
-      plan.skipped ? 'Już na liście: ' + plan.skipped + '.' : '',
-      send ? 'Wysłano e-mail: ' + sent + '.' : '',
+      tr('Dodano: ') + added + '.',
+      plan.skipped ? tr('Już na liście: ') + plan.skipped + '.' : '',
+      send ? tr('Wysłano e-mail: ') + sent + '.' : '',
       deliveryErrors.length
-        ? 'Nie potwierdzono wysyłki do: ' +
+        ? tr('Nie potwierdzono wysyłki do: ') +
           deliveryErrors.join(', ') +
-          '. Sprawdź historię wysyłki w wydarzeniu.'
+          tr('. Sprawdź historię wysyłki w wydarzeniu.')
         : '',
     ]
       .filter(Boolean)
@@ -215,8 +225,8 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
       onClose={handleClose}
       title={
         remaining
-          ? 'Dodaj kontakty do wydarzenia'
-          : 'Dodaj kontakt do wydarzenia'
+          ? tr('Dodaj kontakty do wydarzenia')
+          : tr('Dodaj kontakt do wydarzenia')
       }
       icon={<CalendarPlus size={24} />}
       size="md"
@@ -229,7 +239,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
             onClick={handleClose}
             disabled={loading}
           >
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button
             type="submit"
@@ -238,12 +248,12 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
             disabled={loading || !!plan.problem}
           >
             {loading
-              ? `Zapisywanie ${progress}/${plan.guests.length}`
+              ? tr('Zapisywanie {{progress}}/{{length}}', { progress, length: plan.guests.length })
               : send
-                ? 'Dodaj i wyślij e-mail'
+                ? tr('Dodaj i wyślij e-mail')
                 : locked
-                  ? 'Ponów dodawanie'
-                  : 'Dodaj do wydarzenia'}
+                  ? tr('Ponów dodawanie')
+                  : tr('Dodaj do wydarzenia')}
           </button>
         </>
       }
@@ -256,7 +266,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
 
           {remaining ? (
             <details className="add-contact-event__group">
-              <summary>Osobne zaproszenia ({remaining.length})</summary>
+              <summary>{tr('Osobne zaproszenia ({{length}})', { length: remaining.length })}</summary>
               <p>
                 {remaining.map(c => c.firstName + ' ' + c.lastName).join(', ')}
               </p>
@@ -280,7 +290,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
           )}
           <div className="pp-field">
             <label className="pp-label" htmlFor="event-select">
-              Wydarzenie *
+              {tr('Wydarzenie *')}
             </label>
             <select
               id="event-select"
@@ -299,10 +309,10 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
             >
               <option value="" disabled>
                 {loadingEvents
-                  ? 'Ładowanie wydarzeń...'
+                  ? tr('Ładowanie wydarzeń...')
                   : events.length === 0
-                    ? 'Brak dostępnych wydarzeń'
-                    : 'Wybierz wydarzenie'}
+                    ? tr('Brak dostępnych wydarzeń')
+                    : tr('Wybierz wydarzenie')}
               </option>
               {events.map(event => (
                 <option
@@ -310,9 +320,9 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
                   value={event.id}
                   disabled={availableSeats(event) === 0}
                 >
-                  {event.title} — {event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone)})}{' '}
+                  {event.title} — {event.date.toLocaleDateString(getIntlLocale(),{timeZone:eventZone(event.timeZone)})}{' '}
                   {event.maxGuests > 0
-                    ? ` · wolne: ${availableSeats(event)}`
+                    ? tr(' · wolne: {{seats}}', { seats: availableSeats(event) })
                     : ''}
                 </option>
               ))}
@@ -321,11 +331,11 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
 
           {selected && (
             <div role="status" className="add-contact-event__group">
-              {plan.needed} miejsc · dostępne:{' '}
-              {Number.isFinite(plan.free) ? plan.free : 'bez limitu'}
+              {tr('{{needed}} miejsc · dostępne:', { needed: plan.needed })}{' '}
+              {Number.isFinite(plan.free) ? plan.free : tr('bez limitu')}
               {plan.skipped > 0 && (
                 <div>
-                  Już na liście: {plan.skipped}. Te osoby zostaną pominięte.
+                  {tr('Już na liście: {{skipped}}. Te osoby zostaną pominięte.', { skipped: plan.skipped })}
                 </div>
               )}
               {plan.problem && <div>{plan.problem}</div>}
@@ -336,7 +346,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
             <progress
               value={progress}
               max={plan.guests.length}
-              aria-label="Postęp dodawania"
+              aria-label={tr('Postęp dodawania')}
             />
           )}
           <label className="add-contact-event__delivery">
@@ -346,11 +356,11 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
               disabled={loading}
               onChange={e => setSend(e.target.checked)}
             />{' '}
-            Wyślij e-mail z zaproszeniem po dodaniu do listy gości
+            {tr('Wyślij e-mail z zaproszeniem po dodaniu do listy gości')}
           </label>
           {!remaining && (
             <fieldset className="pp-field">
-              <legend className="pp-label">Typ zaproszenia</legend>
+              <legend className="pp-label">{tr('Typ zaproszenia')}</legend>
               <div className="add-contact-event__options">
                 {INVITATION_OPTIONS.map(option => (
                   <label
@@ -399,13 +409,13 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
             <div className="add-contact-event__plus-one">
               <span className="add-contact-event__field-label">
                 {formData.invitationKind === 'couple'
-                  ? 'Dane partnera / partnerki'
-                  : 'Dane osoby towarzyszącej'}
+                  ? tr('Dane partnera / partnerki')
+                  : tr('Dane osoby towarzyszącej')}
               </span>
               <div className="add-contact-event__plus-one-grid">
                 <div className="pp-field">
                   <label className="pp-label" htmlFor="plus-one-first">
-                    Imię
+                    {tr('Imię')}
                   </label>
                   <input
                     id="plus-one-first"
@@ -426,7 +436,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
                 </div>
                 <div className="pp-field">
                   <label className="pp-label" htmlFor="plus-one-last">
-                    Nazwisko
+                    {tr('Nazwisko')}
                   </label>
                   <input
                     id="plus-one-last"
@@ -448,7 +458,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
               </div>
               <div className="pp-field">
                 <label className="pp-label" htmlFor="plus-one-diet">
-                  Ograniczenia dietetyczne
+                  {tr('Ograniczenia dietetyczne')}
                 </label>
                 <input
                   id="plus-one-diet"
@@ -471,7 +481,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
           )}
           <div className="pp-field">
             <label className="pp-label" htmlFor="event-notes">
-              Notatka do wydarzenia (opcjonalnie)
+              {tr('Notatka do wydarzenia (opcjonalnie)')}
             </label>
             <textarea
               id="event-notes"
@@ -485,7 +495,7 @@ const AddContactToEvent: React.FC<AddContactToEventProps> = ({
                 }))
               }
               disabled={loading}
-              placeholder="Dodaj informację dla organizatora…"
+              placeholder={tr('Dodaj informację dla organizatora…')}
             />
           </div>
         </div>

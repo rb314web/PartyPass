@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { tr } from '../../../../i18n/tr';
+import { trCount } from '../../../../i18n/tr';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Users, UserCheck, X, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { ContactService } from '../../../../services/firebase/contactService';
@@ -11,6 +14,8 @@ interface AddContactsToEventProps {
   onClose: () => void;
   eventId: string;
   eventTitle: string;
+  allowPlusOne: boolean;
+  freeSeats: number;
   onContactsAdded: () => void;
 }
 
@@ -27,6 +32,8 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
   onClose,
   eventId,
   eventTitle,
+  allowPlusOne,
+  freeSeats,
   onContactsAdded
 }) => {
   const { user } = useAuth();
@@ -49,18 +56,18 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
       
       setLoadingContacts(true);
       try {
-        const result = await ContactService.getUserContacts(user.id, {}, 100);
+        const all = await ContactService.getAllContacts(user.id);
         
         // Filter out contacts that are already in the event
         const existingContactIds = await getExistingContactIds();
-        const availableContacts = result.contacts.filter(
+        const availableContacts = all.filter(
           contact => !existingContactIds.includes(contact.id)
         );
         
         setContacts(availableContacts);
         setError(null);
       } catch (err: any) {
-        setError('Błąd podczas ładowania kontaktów');
+        setError(tr('Błąd podczas ładowania kontaktów'));
         console.error('Error loading contacts:', err);
       } finally {
         setLoadingContacts(false);
@@ -92,6 +99,15 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
     );
   });
 
+  const allVisibleSelected =
+    filteredContacts.length > 0 &&
+    filteredContacts.every(contact => selectedContacts.includes(contact.id));
+  const neededSeats = selectedContacts.reduce(
+    (sum, id) =>
+      sum + ((contactGuestOptions[id]?.type ?? 'alone') === 'alone' ? 1 : 2),
+    0
+  );
+
   const handleContactToggle = (contactId: string) => {
     if (loading) return;
     
@@ -116,23 +132,26 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
   const handleSelectAll = () => {
     if (loading || loadingContacts) return;
     
-    if (selectedContacts.length === filteredContacts.length) {
-      setSelectedContacts([]);
-      setContactGuestOptions({});
+    const ids = filteredContacts.map(contact => contact.id);
+    if (allVisibleSelected) {
+      setSelectedContacts(prev => prev.filter(id => !ids.includes(id)));
+      setContactGuestOptions(prev =>
+        Object.fromEntries(
+          Object.entries(prev).filter(([id]) => !ids.includes(id))
+        )
+      );
     } else {
-      const newSelected = filteredContacts.map(contact => contact.id);
-      setSelectedContacts(newSelected);
-      const newOptions: Record<string, GuestOption> = {};
-      newSelected.forEach(id => {
-        newOptions[id] = { type: 'alone' };
-      });
-      setContactGuestOptions(newOptions);
+      setSelectedContacts(prev => [...new Set([...prev, ...ids])]);
+      setContactGuestOptions(prev => ({
+        ...Object.fromEntries(ids.map(id => [id, { type: 'alone' as const }])),
+        ...prev,
+      }));
     }
   };
 
   const handleSubmit = async () => {
     if (selectedContacts.length === 0) {
-      setError('Wybierz przynajmniej jeden kontakt');
+      setError(tr('Wybierz przynajmniej jeden kontakt'));
       return;
     }
 
@@ -142,21 +161,30 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
       const guestOption = contactGuestOptions[contactId] || { type: 'alone' };
       if (guestOption.type === 'spouse') {
         if (!guestOption.spouseFirstName || !guestOption.spouseLastName) {
-          newFieldErrors[contactId] = 'Podaj imię i nazwisko żony/męża';
+          newFieldErrors[contactId] = tr('Podaj imię i nazwisko żony/męża');
         }
       }
     }
     setFieldErrors(newFieldErrors);
     if (Object.keys(newFieldErrors).length > 0) {
-      setError('Uzupełnij wymagane pola dla wybranych kontaktów');
+      setError(tr('Uzupełnij wymagane pola dla wybranych kontaktów'));
+      return;
+    }
+
+    if (neededSeats > freeSeats) {
+      setError(
+        tr('Potrzebne miejsca: {{neededSeats}}, wolne: {{freeSeats}}. Zmień wybór albo limit miejsc wydarzenia.', { neededSeats, freeSeats })
+      );
       return;
     }
 
     setLoading(true);
     setError(null);
 
-    try {
-      for (const contactId of selectedContacts) {
+    const added: string[] = [];
+    const failures: string[] = [];
+    for (const contactId of selectedContacts) {
+      try {
         const guestOption = contactGuestOptions[contactId] || { type: 'alone' };
         let plusOneType: 'none' | 'withDetails' = 'none';
         let plusOneDetails: { firstName?: string; lastName?: string } | undefined = undefined;
@@ -185,14 +213,32 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
           plusOneType,
           plusOneDetails,
         }, user?.id);
+        added.push(contactId);
+      } catch (err: any) {
+        // Another tab may have added this person in the meantime.
+        if (err?.code === 'functions/already-exists') {
+          added.push(contactId);
+          continue;
+        }
+        const contact = contacts.find(c => c.id === contactId);
+        failures.push(
+          `${contact ? getContactName(contact) : tr('Kontakt')}: ${err?.message || tr('błąd zapisu')}`
+        );
       }
-      onContactsAdded();
-      handleClose();
-    } catch (err: any) {
-      setError(err.message || 'Błąd podczas dodawania kontaktów');
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
+    if (added.length) onContactsAdded();
+    if (!failures.length) {
+      handleClose();
+      return;
+    }
+    // Keep only the people who still need a correction.
+    setContacts(prev => prev.filter(c => !added.includes(c.id)));
+    setSelectedContacts(prev => prev.filter(id => !added.includes(id)));
+    setError(
+      (added.length ? tr('Dodano: {{count}}. ', { count: added.length }) : '') +
+        tr('Nie dodano: {{failures}}', { failures: failures.join(' · ') })
+    );
   };
 
   const handleClose = () => {
@@ -217,17 +263,33 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
     return `${contact.firstName} ${contact.lastName}`;
   };
 
+  const closeRef = useRef(handleClose);
+  closeRef.current = handleClose;
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="add-contacts-modal" onClick={(e) => e.target === e.currentTarget && handleClose()}>
-      <div className="add-contacts-modal__dialog">
+      <div
+        className="add-contacts-modal__dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr('Dodaj kontakty do wydarzenia')}
+      >
         {/* Header */}
         <div className="add-contacts-modal__header">
           <div className="add-contacts-modal__title-section">
             <UserCheck size={24} className="add-contacts-modal__title-icon" />
             <div className="add-contacts-modal__title-content">
-              <h2 className="add-contacts-modal__title">Dodaj kontakty do wydarzenia</h2>
+              <h2 className="add-contacts-modal__title">{tr('Dodaj kontakty do wydarzenia')}</h2>
               <p className="add-contacts-modal__subtitle">{eventTitle}</p>
             </div>
           </div>
@@ -235,7 +297,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
             className="add-contacts-modal__close"
             onClick={handleClose}
             disabled={loading}
-            aria-label="Zamknij"
+            aria-label={tr('Zamknij')}
           >
             <X size={20} />
           </button>
@@ -251,7 +313,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
               <button 
                 className="add-contacts-modal__error-close"
                 onClick={() => setError(null)}
-                aria-label="Zamknij błąd"
+                aria-label={tr('Zamknij błąd')}
               >
                 <X size={16} />
               </button>
@@ -263,12 +325,12 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
             <Search size={20} className="pp-search__icon" aria-hidden="true" />
             <input
               type="text"
-              placeholder="Szukaj kontaktów..."
+              placeholder={tr('Szukaj kontaktów...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               disabled={loading || loadingContacts}
               className="pp-input"
-              aria-label="Szukaj kontaktów"
+              aria-label={tr('Szukaj kontaktów')}
             />
           </div>
 
@@ -280,10 +342,11 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                 onClick={handleSelectAll}
                 disabled={loading || loadingContacts}
               >
-                {selectedContacts.length === filteredContacts.length ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}
+                {(allVisibleSelected ? tr('Odznacz ') : tr('Zaznacz ')) +
+                  (searchQuery ? 'widoczne' : 'wszystkie')}
               </button>
               <p className="add-contacts-modal__selected-count">
-                Wybrano: {selectedContacts.length} z {filteredContacts.length}
+                {tr('Wybrano: {{length}} z {{length2}}', { length: selectedContacts.length, length2: contacts.length })}
               </p>
             </div>
           )}
@@ -293,18 +356,18 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
             {loadingContacts ? (
               <div className="add-contacts-modal__empty-state">
                 <div className="add-contacts-modal__spinner"></div>
-                <p>Ładowanie kontaktów...</p>
+                <p>{tr('Ładowanie kontaktów...')}</p>
               </div>
             ) : filteredContacts.length === 0 ? (
               <div className="add-contacts-modal__empty-state">
                 <Users size={48} />
                 <h3>
-                  {searchQuery ? 'Nie znaleziono kontaktów' : 'Brak dostępnych kontaktów'}
+                  {searchQuery ? tr('Nie znaleziono kontaktów') : tr('Brak dostępnych kontaktów')}
                 </h3>
                 <p>
                   {searchQuery 
-                    ? 'Spróbuj zmienić wyszukiwanie'
-                    : 'Wszystkie kontakty są już dodane do wydarzenia'
+                    ? tr('Spróbuj zmienić wyszukiwanie')
+                    : tr('Wszystkie kontakty są już dodane do wydarzenia')
                   }
                 </p>
               </div>
@@ -319,7 +382,10 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                         className={`add-contacts-modal__contact ${selected ? 'add-contacts-modal__contact--selected' : ''} ${loading ? 'add-contacts-modal__contact--loading' : ''}`}
                         onClick={() => handleContactToggle(contact.id)}
                       >
-                        <label className="add-contacts-modal__contact-checkbox">
+                        <label
+                          className="add-contacts-modal__contact-checkbox"
+                          onClick={e => e.stopPropagation()}
+                        >
                           <input
                             type="checkbox"
                             checked={selected}
@@ -348,7 +414,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                       {selected && (
                         <div className="add-contacts-modal__guest-options">
                           <div className="add-contacts-modal__guest-options-header">
-                            <label className="add-contacts-modal__guest-options-label">Opcje gościa</label>
+                            <label className="add-contacts-modal__guest-options-label">{tr('Opcje gościa')}</label>
                             <div className="add-contacts-modal__guest-options-radio-group">
                               <label className="add-contacts-modal__radio-label">
                                 <input
@@ -363,7 +429,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                                     }));
                                   }}
                                 />
-                                <span>Idzie sam</span>
+                                <span>{tr('Idzie sam')}</span>
                               </label>
                               <label className="add-contacts-modal__radio-label">
                                 <input
@@ -378,13 +444,14 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                                     }));
                                   }}
                                 />
-                                <span>Z żoną/mężem</span>
+                                <span>{tr('Z żoną/mężem')}</span>
                               </label>
                               <label className="add-contacts-modal__radio-label">
                                 <input
                                   type="radio"
                                   name={`guest-option-${contact.id}`}
                                   value="companion"
+                                  disabled={!allowPlusOne}
                                   checked={guestOption.type === 'companion'}
                                   onChange={(e) => {
                                     setContactGuestOptions(prev => ({
@@ -393,7 +460,9 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                                     }));
                                   }}
                                 />
-                                <span>Z osobą towarzyszącą</span>
+                                <span>
+                                  {tr('Z osobą towarzyszącą{{value}}', { value: !allowPlusOne && tr(' (wyłączone w wydarzeniu)') })}
+                                </span>
                               </label>
                             </div>
                           </div>
@@ -401,7 +470,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                           {guestOption.type === 'spouse' && (
                             <div className="add-contacts-modal__guest-fields">
                               <div className="add-contacts-modal__field">
-                                <label>Imię żony/męża</label>
+                                <label>{tr('Imię żony/męża')}</label>
                                 <input
                                   type="text"
                                   value={guestOption.spouseFirstName || ''}
@@ -416,7 +485,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                                 />
                               </div>
                               <div className="add-contacts-modal__field">
-                                <label>Nazwisko żony/męża</label>
+                                <label>{tr('Nazwisko żony/męża')}</label>
                                 <input
                                   type="text"
                                   value={guestOption.spouseLastName || ''}
@@ -436,7 +505,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                           {guestOption.type === 'companion' && (
                             <div className="add-contacts-modal__guest-fields">
                               <div className="add-contacts-modal__field">
-                                <label>Imię osoby towarzyszącej (opcjonalnie)</label>
+                                <label>{tr('Imię osoby towarzyszącej (opcjonalnie)')}</label>
                                 <input
                                   type="text"
                                   value={guestOption.companionFirstName || ''}
@@ -450,7 +519,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
                                 />
                               </div>
                               <div className="add-contacts-modal__field">
-                                <label>Nazwisko osoby towarzyszącej (opcjonalnie)</label>
+                                <label>{tr('Nazwisko osoby towarzyszącej (opcjonalnie)')}</label>
                                 <input
                                   type="text"
                                   value={guestOption.companionLastName || ''}
@@ -486,10 +555,10 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
           {selectedContacts.length > 0 && (
             <div className="add-contacts-modal__global-notes">
               <label className="add-contacts-modal__global-notes-label">
-                Notatki dotyczące wydarzenia (dla wszystkich wybranych)
+                {tr('Notatki dotyczące wydarzenia (dla wszystkich wybranych)')}
               </label>
               <textarea
-                placeholder="Dodatkowe informacje dla wszystkich wybranych gości..."
+                placeholder={tr('Dodatkowe informacje dla wszystkich wybranych gości...')}
                 value={globalSettings.eventSpecificNotes}
                 onChange={(e) => setGlobalSettings(prev => ({
                   ...prev,
@@ -510,7 +579,7 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
             onClick={handleClose}
             disabled={loading}
           >
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button 
             className="add-contacts-modal__btn add-contacts-modal__btn--primary"
@@ -518,13 +587,14 @@ const AddContactsToEvent: React.FC<AddContactsToEventProps> = ({
             disabled={loading || selectedContacts.length === 0}
           >
             {loading 
-              ? 'Dodawanie...' 
-              : `Dodaj ${selectedContacts.length} kontakt${selectedContacts.length === 1 ? '' : selectedContacts.length < 5 ? 'y' : 'ów'}`
+              ? tr('Dodawanie...')
+              : trCount(selectedContacts.length, ['Dodaj {{count}} kontakt', 'Dodaj {{count}} kontakty', 'Dodaj {{count}} kontaktów'])
             }
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

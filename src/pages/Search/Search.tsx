@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 // pages/Search/Search.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
@@ -21,9 +22,9 @@ const loadSearchService = () =>
   import('../../services/searchService').then(module => module.default);
 
 const scopes = [
-  { id: 'all', label: 'Wszystkie', icon: SearchIcon },
-  { id: 'event', label: 'Wydarzenia', icon: Calendar },
-  { id: 'contact', label: 'Kontakty', icon: Users },
+  { id: 'all', get label() { return tr('Wszystkie'); }, icon: SearchIcon },
+  { id: 'event', get label() { return tr('Wydarzenia'); }, icon: Calendar },
+  { id: 'contact', get label() { return tr('Kontakty'); }, icon: Users },
 ] as const;
 type Scope = (typeof scopes)[number]['id'];
 const MAX_QUERY_LENGTH = 200;
@@ -78,7 +79,7 @@ const Search: React.FC = () => {
       setSearched(false);
       setResults([]);
       if (term.length > MAX_QUERY_LENGTH)
-        setError('Wpisz maksymalnie 200 znaków.');
+        setError(tr('Wpisz maksymalnie 200 znaków.'));
       finishLoading();
       return;
     }
@@ -89,7 +90,7 @@ const Search: React.FC = () => {
         const now = Date.now();
         requests.current = requests.current.filter(time => now - time < 60000);
         if (requests.current.length >= 100) {
-          setError('Zbyt wiele zapytań. Spróbuj ponownie za chwilę.');
+          setError(tr('Zbyt wiele zapytań. Spróbuj ponownie za chwilę.'));
           finishLoading();
           return;
         }
@@ -108,7 +109,7 @@ const Search: React.FC = () => {
           }
         } catch {
           if (!cancelled)
-            setError('Nie udało się pobrać wyników. Spróbuj ponownie.');
+            setError(tr('Nie udało się pobrać wyników. Spróbuj ponownie.'));
         } finally {
           if (!cancelled) finishLoading();
         }
@@ -157,8 +158,8 @@ const Search: React.FC = () => {
   return (
     <div className={className}>
       <PageHeader
-        title="Wyszukiwanie"
-        subtitle="Znajdź wydarzenia i kontakty"
+        title={tr('Wyszukiwanie')}
+        subtitle={tr('Znajdź wydarzenia i kontakty')}
         icon={SearchIcon}
         className="search-page__header"
       />
@@ -193,8 +194,8 @@ const Search: React.FC = () => {
               className="pp-input"
               value={query}
               autoComplete="off"
-              aria-label="Pole wyszukiwania"
-              placeholder="Wydarzenie lub kontakt"
+              aria-label={tr('Pole wyszukiwania')}
+              placeholder={tr('Wydarzenie lub kontakt')}
               maxLength={MAX_QUERY_LENGTH}
               onChange={event => {
                 const value = event.target.value;
@@ -208,7 +209,7 @@ const Search: React.FC = () => {
               <button
                 type="button"
                 className="pp-search__clear pp-search__clear--visible"
-                aria-label="Wyczyść pole wyszukiwania"
+                aria-label={tr('Wyczyść pole wyszukiwania')}
                 onClick={() => {
                   submit('');
                   input.current?.focus();
@@ -237,7 +238,7 @@ const Search: React.FC = () => {
         <div
           className="search-page__scope"
           role="group"
-          aria-label="Typ wyników"
+          aria-label={tr('Typ wyników')}
         >
           {scopes.map(({ id, label, icon: Icon }) => (
             <button
@@ -255,7 +256,7 @@ const Search: React.FC = () => {
           ))}
         </div>
         <label className="search-page__limit">
-          Limit
+          {tr('Limit')}
           <select
             value={limit}
             onChange={event => {
@@ -284,24 +285,24 @@ const Search: React.FC = () => {
                 className="pp-btn pp-btn--outline"
                 onClick={() => setRetry(n => n + 1)}
               >
-                Spróbuj ponownie
+                {tr('Spróbuj ponownie')}
               </button>
             </div>
           ) : !term || !results.length ? (
             <div className="search-page__empty">
               <SearchIcon size={36} aria-hidden="true" />
               <h2>
-                {term && searched ? 'Brak wyników' : 'Co chcesz znaleźć?'}
+                {term && searched ? tr('Brak wyników') : tr('Co chcesz znaleźć?')}
               </h2>
               <p>
                 {term && searched
-                  ? 'Sprawdź pisownię lub zmień typ wyników.'
-                  : 'Wpisz nazwę wydarzenia, imię, nazwisko lub adres e-mail. Wyniki pojawią się podczas pisania.'}
+                  ? tr('Sprawdź pisownię lub zmień typ wyników.')
+                  : tr('Wpisz nazwę wydarzenia, imię, nazwisko lub adres e-mail. Wyniki pojawią się podczas pisania.')}
               </p>
             </div>
           ) : (
             <section className="search-page__results">
-              <h2>Wyniki wyszukiwania ({results.length})</h2>
+              <h2>{tr('Wyniki wyszukiwania ({{length}})', { length: results.length })}</h2>
               {results.map(result => {
                 const contact = result.type === 'contact';
                 const Icon = contact ? Users : Calendar;
@@ -320,7 +321,7 @@ const Search: React.FC = () => {
                       {result.description && <span>{result.description}</span>}
                     </span>
                     <span className="search-page__badge">
-                      {contact ? 'Kontakt' : 'Wydarzenie'}
+                      {contact ? tr('Kontakt') : tr('Wydarzenie')}
                     </span>
                     <ChevronRight size={18} />
                   </button>

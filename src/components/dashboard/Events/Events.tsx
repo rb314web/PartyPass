@@ -32,6 +32,9 @@ import DashboardViewBody from '../DashboardViewBody/DashboardViewBody';
 import PlanLimitPopover from '../../common/PlanLimitPopover/PlanLimitPopover';
 import PageHeader from '../../common/PageHeader/PageHeader';
 import EmptyState from '../../common/EmptyState/EmptyState';
+import { normalize } from '../../../utils/normalizeSearch';
+import { safeStorage } from '../../../utils/safeStorage';
+import { tr, trCount } from '../../../i18n/tr';
 import './Events.scss';
 import './EventsGallery.scss';
 
@@ -68,11 +71,11 @@ const getStatusColor = (status: Event['status']): string => {
 const getStatusLabel = (status: Event['status']): string => {
   switch (status) {
     case 'active':
-      return 'Aktywne';
+      return tr('Aktywne');
     case 'completed':
-      return 'Zakończone';
+      return tr('Zakończone');
     case 'cancelled':
-      return 'Anulowane';
+      return tr('Odwołane');
     default:
       return status;
   }
@@ -153,26 +156,23 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
   }, [events]);
 
   const totalEvents = events.length;
-  const totalEventsLabel =
-    totalEvents === 0
-      ? ''
-      : totalEvents === 1
-        ? 'wydarzenie'
-        : totalEvents < 5
-          ? 'wydarzenia'
-          : 'wydarzeń';
 
   return (
     <div className={`${listClassName} events-gallery`}>
       <PageHeader
-        title="Wydarzenia"
+        title={tr('Wydarzenia')}
         subtitle={
           <>
-            Zarządzaj swoimi wydarzeniami i śledź postępy
+            {tr('Zarządzaj swoimi wydarzeniami i śledź postępy')}
             {totalEvents > 0 && (
               <span className="events__count">
                 {' '}
-                • {totalEvents} {totalEventsLabel}
+                •{' '}
+                {trCount(totalEvents, [
+                  '{{count}} wydarzenie',
+                  '{{count}} wydarzenia',
+                  '{{count}} wydarzeń',
+                ])}
               </span>
             )}
           </>
@@ -188,31 +188,31 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
                   const changesList = recentChanges
                     .map(change => {
                       const event = events.find(e => e.id === change.id);
-                      const eventTitle = event?.title || 'Nieznane wydarzenie';
+                      const eventTitle = event?.title || tr('Nieznane wydarzenie');
                       const typeLabel =
                         change.type === 'added'
-                          ? 'Dodano'
+                          ? tr('Dodano')
                           : change.type === 'modified'
-                            ? 'Zmieniono'
-                            : 'Usunięto';
+                            ? tr('Zmieniono')
+                            : tr('Usunięto');
                       const timeAgo = Math.round(
                         (Date.now() - change.timestamp.getTime()) / 1000
                       );
                       const timeLabel =
                         timeAgo < 60
-                          ? 'przed chwilą'
+                          ? tr('przed chwilą')
                           : timeAgo < 3600
-                            ? `${Math.round(timeAgo / 60)} min temu`
-                            : `${Math.round(timeAgo / 3600)} godz. temu`;
+                            ? tr('{{value}} min temu', { value: Math.round(timeAgo / 60) })
+                            : tr('{{hours}} godz. temu', { hours: Math.round(timeAgo / 3600) });
                       return `${typeLabel}: ${eventTitle} (${timeLabel})`;
                     })
                     .join(' • ');
 
-                  onShowToast(`Ostatnie zmiany — ${changesList}`, 'success');
+                  onShowToast(tr('Ostatnie zmiany — {{changesList}}', { changesList }), 'success');
                 }}
               >
                 <Bell size={16} aria-hidden="true" />
-                <span>Ostatnie zmiany ({recentChanges.length})</span>
+                <span>{tr('Ostatnie zmiany ({{length}})', { length: recentChanges.length })}</span>
               </button>
             )}
             <PlanLimitPopover isLimitReached={!canAddEvent} limitMessage={limitMessage}>
@@ -223,7 +223,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
                   onClick={onCreateEvent}
                 >
                   <Plus size={18} aria-hidden="true" />
-                  <span>Nowe wydarzenie</span>
+                  <span>{tr('Nowe wydarzenie')}</span>
                 </button>
               ) : (
                 <button
@@ -235,8 +235,8 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
                     <Crown size={19} aria-hidden="true" />
                   </span>
                   <span className="events__upgrade-copy">
-                    <strong>Ulepsz plan</strong>
-                    <span>Osiągnięto limit wydarzeń</span>
+                    <strong>{tr('Ulepsz plan')}</strong>
+                    <span>{tr('Osiągnięto limit wydarzeń')}</span>
                   </span>
                   <ArrowUpRight size={18} aria-hidden="true" />
                 </button>
@@ -252,17 +252,17 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
         loader={<DashboardViewSkeleton variant={viewMode} />}
       >
       {loadFailed && <Feedback type="error">
-        Nie udało się odświeżyć wydarzeń. {events.length > 0 && 'Wyświetlam ostatnie dostępne dane.'}
-        <button type="button" className="pp-btn pp-btn--outline" onClick={retry}>Spróbuj ponownie</button>
+        {tr('Nie udało się odświeżyć wydarzeń. {{value}}', { value: events.length > 0 && tr('Wyświetlam ostatnie dostępne dane.') })}
+        <button type="button" className="pp-btn pp-btn--outline" onClick={retry}>{tr('Spróbuj ponownie')}</button>
       </Feedback>}
-      <section className="events__summary" aria-label="Podsumowanie wydarzeń">
+      <section className="events__summary" aria-label={tr('Podsumowanie wydarzeń')}>
         <div className="events__summary-item">
           <div className="events__summary-label">
             <span
               className="events__summary-dot events__summary-dot--active"
               aria-hidden="true"
             />
-            <span>Aktywne</span>
+            <span>{tr('Aktywne')}</span>
           </div>
           <span className="events__summary-value">{activeCount}</span>
         </div>
@@ -273,7 +273,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
               className="events__summary-dot events__summary-dot--completed"
               aria-hidden="true"
             />
-            <span>Zakończone</span>
+            <span>{tr('Zakończone')}</span>
           </div>
           <span className="events__summary-value">{completedCount}</span>
         </div>
@@ -288,18 +288,18 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
           />
           <input
             type="text"
-            placeholder="Szukaj wydarzeń..."
+            placeholder={tr('Szukaj wydarzeń...')}
             value={searchQuery}
             onChange={e => onSearchChange(e.target.value)}
             className="pp-input"
-            aria-label="Szukaj wydarzeń"
+            aria-label={tr('Szukaj wydarzeń')}
           />
           <button
             type="button"
             className={`pp-search__clear ${searchQuery ? 'pp-search__clear--visible' : ''}`}
             onClick={() => onSearchChange('')}
-            title="Wyczyść wyszukiwanie"
-            aria-label="Wyczyść wyszukiwanie"
+            title={tr('Wyczyść wyszukiwanie')}
+            aria-label={tr('Wyczyść wyszukiwanie')}
             aria-hidden={!searchQuery}
             tabIndex={searchQuery ? 0 : -1}
           >
@@ -314,33 +314,33 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
             onClick={onToggleFilters}
           >
             <Filter size={16} aria-hidden="true" />
-            <span>Filtry</span>
+            <span>{tr('Filtry')}</span>
           </button>
 
-          <label className="events__sort" aria-label="Sortowanie wydarzeń">
-            <span className="events__sort-label">Sortuj</span>
+          <label className="events__sort" aria-label={tr('Sortowanie wydarzeń')}>
+            <span className="events__sort-label">{tr('Sortuj')}</span>
             <select
               value={sortBy}
               onChange={e => onSortChange(e.target.value as SortBy)}
             >
-              <option value="date">Data</option>
-              <option value="name">Nazwa</option>
-              <option value="guests">Goście</option>
-              <option value="created">Utworzono</option>
+              <option value="date">{tr('Data')}</option>
+              <option value="name">{tr('Nazwa')}</option>
+              <option value="guests">{tr('Goście')}</option>
+              <option value="created">{tr('Utworzono')}</option>
             </select>
           </label>
 
           <div
             className="events__view-toggle"
             role="group"
-            aria-label="Tryb widoku"
+            aria-label={tr('Tryb widoku')}
           >
             <button
               type="button"
               className={`events__view-btn ${viewMode === 'grid' ? 'events__view-btn--active' : ''}`}
               onClick={() => onViewModeChange('grid')}
               aria-pressed={viewMode === 'grid'}
-              aria-label="Widok kafelkowy"
+              aria-label={tr('Widok kafelkowy')}
             >
               <Grid3X3 size={16} aria-hidden="true" />
             </button>
@@ -349,7 +349,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
               className={`events__view-btn ${viewMode === 'list' ? 'events__view-btn--active' : ''}`}
               onClick={() => onViewModeChange('list')}
               aria-pressed={viewMode === 'list'}
-              aria-label="Widok listy"
+              aria-label={tr('Widok listy')}
             >
               <List size={16} aria-hidden="true" />
             </button>
@@ -361,7 +361,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
         <div
           className="events__status-chips"
           role="list"
-          aria-label="Filtruj według statusu"
+          aria-label={tr('Filtruj według statusu')}
         >
           {(
             [
@@ -387,7 +387,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
               >
                 <span>
                   {status === 'all'
-                    ? 'Wszystkie'
+                    ? tr('Wszystkie')
                     : getStatusLabel(status as Event['status'])}
                 </span>
                 <span className="pp-badge pp-badge--neutral pp-badge--sm events__status-count">
@@ -405,18 +405,18 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
             icon={Calendar}
             title={
               searchQuery || filterStatus !== 'all'
-                ? 'Brak wyników'
-                : 'Nie masz jeszcze żadnych wydarzeń'
+                ? tr('Brak wyników')
+                : tr('Nie masz jeszcze żadnych wydarzeń')
             }
             description={
               searchQuery || filterStatus !== 'all'
-                ? 'Dostosuj wyszukiwanie lub filtry, aby zobaczyć wydarzenia.'
-                : 'Dodaj swoje pierwsze wydarzenie i zacznij planowanie.'
+                ? tr('Dostosuj wyszukiwanie lub filtry, aby zobaczyć wydarzenia.')
+                : tr('Dodaj swoje pierwsze wydarzenie i zacznij planowanie.')
             }
             action={
               !searchQuery && filterStatus === 'all' && canAddEvent
                 ? {
-                    label: 'Nowe wydarzenie',
+                    label: tr('Nowe wydarzenie'),
                     onClick: onCreateEvent,
                   }
                 : undefined
@@ -440,9 +440,9 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
                     .filter(ev => ev.status === 'active')
                     .every(ev => ev.guestCount === 0) && (
                     <div className="events__hint">
-                      <h4>Aktywne wydarzenia nie mają jeszcze gości</h4>
+                      <h4>{tr('Aktywne wydarzenia nie mają jeszcze gości')}</h4>
                       <p>
-                        Dodaj uczestników, aby monitorować postęp zaproszeń.
+                        {tr('Dodaj uczestników, aby monitorować postęp zaproszeń.')}
                       </p>
                     </div>
                   )}
@@ -467,7 +467,9 @@ const Events: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [events, setEvents] = useState<Event[]>([]);
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    safeStorage.getItem('events.view') === 'list' ? 'list' : 'grid'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
   const [sortBy, setSortBy] = useState<SortBy>('date');
@@ -534,11 +536,11 @@ const Events: React.FC = () => {
 
   // Filter and sort events
   const filteredAndSortedEvents = useMemo(() => {
+    const term = normalize(searchQuery.trim());
+    const now = Date.now();
     let filtered = events.filter(event => {
-      const matchesSearch =
-        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        event.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        event.location.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = [event.title, event.description, event.location]
+        .some(text => normalize(text || '').includes(term));
 
       const matchesStatus =
         filterStatus === 'all' || event.status === filterStatus;
@@ -550,7 +552,14 @@ const Events: React.FC = () => {
     filtered.sort((a, b) => {
       switch (sortBy) {
         case 'date':
-          return new Date(b.date).getTime() - new Date(a.date).getTime();
+          // Najbliższe wydarzenia na początku, a minione na końcu, od ostatniego.
+          {
+            const first = new Date(a.date).getTime();
+            const second = new Date(b.date).getTime();
+            const upcoming = first >= now;
+            if (upcoming !== (second >= now)) return upcoming ? -1 : 1;
+            return upcoming ? first - second : second - first;
+          }
         case 'name':
           return a.title.localeCompare(b.title);
         case 'guests':
@@ -623,14 +632,14 @@ const Events: React.FC = () => {
     if (!user || !eventToDuplicate) return;
 
     const result = await EventService.duplicateEvent(eventToDuplicate.id, user.id, duplicateData);
-    showToast(result.warning ?? 'Utworzono kopię wydarzenia.', result.warning ? 'warning' : 'success');
+    showToast(result.warning ?? tr('Utworzono kopię wydarzenia.'), result.warning ? 'warning' : 'success');
   };
 
   const handleDeleteEvent = async (eventId: string) => {
     try {
       await EventService.deleteEvent(eventId);
     } catch (error: any) {
-      showToast(`Błąd podczas usuwania wydarzenia: ${error.message}`);
+      showToast(tr('Błąd podczas usuwania wydarzenia: {{message}}', { message: error.message }));
     }
   };
 
@@ -671,7 +680,10 @@ const Events: React.FC = () => {
                   sortBy={sortBy}
                   onSortChange={setSortBy}
                   viewMode={viewMode}
-                  onViewModeChange={setViewMode}
+                  onViewModeChange={mode => {
+                    setViewMode(mode);
+                    safeStorage.setItem('events.view', mode);
+                  }}
                   filteredEvents={filteredAndSortedEvents}
                   filterStatus={filterStatus}
                   onFilterStatusChange={setFilterStatus}

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/Footer/Footer.tsx
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -111,7 +112,7 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
                   className="footer__contact-pill"
                 >
                   {isLanding && <Mail size={16} aria-hidden="true" />}
-                  kontakt@partypass.pl
+                  {tr('kontakt@partypass.pl')}
                 </a>
                 {isLanding ? (
                   <button
@@ -141,7 +142,7 @@ const Footer: React.FC<FooterProps> = ({ variant = 'default' }) => {
           <nav 
             className="footer__nav-sections"
             role="navigation"
-            aria-label="Footer navigation"
+            aria-label={tr('Footer navigation')}
           >
           {/* Site Map Section */}
             <section className="footer__section">

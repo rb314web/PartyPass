@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 /**
  * Plan Limits Service
  * Zarządza limitami dla poszczególnych planów użytkowników
@@ -71,8 +72,8 @@ export function canCreateContact(currentContactCount: number, planType: PlanType
  */
 export function getContactLimitErrorMessage(planType: PlanType = 'starter'): string {
   const limits = getPlanLimits(planType);
-  if (planType === 'enterprise') return 'Limit kontaktów: brak (plan Enterprise)';
-  return `Osiągnąłeś limit ${limits.contacts} kontaktów dla planu ${planType}. Uaktualnij plan aby dodawać więcej.`;
+  if (planType === 'enterprise') return tr('Limit kontaktów: brak (plan Enterprise)');
+  return tr('Osiągnąłeś limit {{contacts}} kontaktów dla planu {{planType}}. Uaktualnij plan aby dodawać więcej.', { contacts: limits.contacts, planType });
 }
 
 /**
@@ -87,10 +88,10 @@ export function getEventLimitErrorMessage(planType: PlanType = 'starter'): strin
   const limits = getPlanLimits(planType);
   
   if (planType === 'enterprise') {
-    return 'Limit zdarzeń: brak (plan Enterprise)';
+    return tr('Limit zdarzeń: brak (plan Enterprise)');
   }
   
-  return `Osiągnąłeś limit ${limits.events} zdarzeń dla planu ${planType}. Uaktualnij plan aby tworzyć więcej.`;
+  return tr('Osiągnąłeś limit {{events}} zdarzeń dla planu {{planType}}. Uaktualnij plan aby tworzyć więcej.', { events: limits.events, planType });
 }
 
 /**
@@ -100,10 +101,10 @@ export function getGuestLimitErrorMessage(planType: PlanType = 'starter'): strin
   const limits = getPlanLimits(planType);
   
   if (planType === 'enterprise') {
-    return 'Limit gości: brak (plan Enterprise)';
+    return tr('Limit gości: brak (plan Enterprise)');
   }
   
-  return `Osiągnąłeś limit ${limits.guests} gości dla planu ${planType}. Uaktualnij plan aby dodawać więcej.`;
+  return tr('Osiągnąłeś limit {{guests}} gości dla planu {{planType}}. Uaktualnij plan aby dodawać więcej.', { guests: limits.guests, planType });
 }
 
 /**

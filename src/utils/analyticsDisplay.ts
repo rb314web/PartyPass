@@ -1,3 +1,4 @@
+import { tr, trCount } from '../i18n/tr';
 const CATEGORY_LABELS: Record<string, string> = {
   other: 'Inne',
   birthday: 'Urodziny',
@@ -16,14 +17,11 @@ export function formatPolishCount(
   count: number,
   forms: [string, string, string]
 ): string {
-  const n = Math.abs(count);
-  if (n === 1) return `1 ${forms[0]}`;
-  const lastTwo = n % 100;
-  const last = n % 10;
-  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) {
-    return `${count} ${forms[1]}`;
-  }
-  return `${count} ${forms[2]}`;
+  return trCount(count, [
+    `{{count}} ${forms[0]}`,
+    `{{count}} ${forms[1]}`,
+    `{{count}} ${forms[2]}`,
+  ]);
 }
 
 export function formatDurationHours(hours: number): string {
@@ -31,19 +29,19 @@ export function formatDurationHours(hours: number): string {
   if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
   if (hours < 48) return `${Math.round(hours)} h`;
   const days = Math.round(hours / 24);
-  if (days < 14) return `${days} dni`;
+  if (days < 14) return tr('{{count}} dni', { count: days });
   const weeks = Math.round(days / 7);
-  return `~${weeks} tyg.`;
+  return tr('~{{weeks}} tyg.', { weeks });
 }
 
 export function formatEventCategory(category: string): string {
   const trimmed = category.trim();
-  if (!trimmed) return 'Inne';
+  if (!trimmed) return tr('Inne');
 
   const mapped = CATEGORY_LABELS[trimmed.toLowerCase()];
-  if (mapped) return mapped;
+  if (mapped) return tr(mapped);
 
-  if (trimmed.toLowerCase() === 'inne') return 'Inne';
+  if (trimmed.toLowerCase() === 'inne') return tr('Inne');
 
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
@@ -52,9 +50,10 @@ export function shortenLocationLabel(
   location: string,
   maxLength = 42
 ): { short: string; full: string } {
-  const full = location.trim() || 'Brak lokalizacji';
-  if (full === 'Brak lokalizacji') {
-    return { short: full, full };
+  const full = location.trim();
+  if (!full || full === 'Brak lokalizacji') {
+    const missing = tr('Brak lokalizacji');
+    return { short: missing, full: missing };
   }
 
   const parts = full

@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/tr';
 import {
   collection,
   doc,
@@ -12,7 +13,7 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from './callable';
 import { getFirebaseFunctions, auth } from '../../config/firebase';
 import { db } from '../../config/firestore';
 import { Contact, CreateContactData, UpdateContactData } from '../../types';
@@ -158,7 +159,7 @@ export class ContactService {
         hasMore,
       };
     } catch (error: any) {
-      throw new Error('Błąd podczas pobierania kontaktów: ' + error.message);
+      throw new Error(tr('Błąd podczas pobierania kontaktów: ') + error.message);
     }
   }
 
@@ -179,7 +180,7 @@ export class ContactService {
 
       return null;
     } catch (error: any) {
-      throw new Error('Błąd podczas pobierania kontaktu: ' + error.message);
+      throw new Error(tr('Błąd podczas pobierania kontaktu: ') + error.message);
     }
   }
 
@@ -191,7 +192,7 @@ export class ContactService {
     keepPartner = false
   ) {
     const uid = auth.currentUser?.uid;
-    if (!uid) throw new Error('Zaloguj się ponownie.');
+    if (!uid) throw new Error(tr('Zaloguj się ponownie.'));
     return this.save('update', uid, data, contactId, version, samePerson, keepPartner);
   }
 
@@ -225,7 +226,7 @@ export class ContactService {
 
       return !querySnapshot.empty;
     } catch (error: any) {
-      throw new Error('Błąd podczas sprawdzania emaila: ' + error.message);
+      throw new Error(tr('Błąd podczas sprawdzania emaila: ') + error.message);
     }
   }
 }

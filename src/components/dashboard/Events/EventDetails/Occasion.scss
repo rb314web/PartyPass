@@ -163,6 +163,23 @@
       background: #4937c6;
     }
   }
+  .occasion-invite:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .occasion-cancelled {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    color: var(--ink);
+    background: color-mix(in srgb, #ef637b 14%, transparent);
+    svg {
+      flex-shrink: 0;
+    }
+  }
   .occasion-overview {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -503,6 +520,11 @@ html.dark .event-details.occasion {
   .occasion-search input::placeholder,
   .event-details__guest-email {
     color: var(--muted);
+  }
+  .event-details__guest-note {
+    color: var(--ink);
+    font-size: 0.85rem;
+    white-space: pre-line;
   }
   .occasion-search select { color: var(--ink); }
   .event-location-map__info { background: var(--bg-secondary); }

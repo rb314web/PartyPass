@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { useState, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 
@@ -9,7 +10,7 @@ interface StableSearchInputProps {
 // Completely isolated search input that maintains its own state
 const StableSearchInput: React.FC<StableSearchInputProps> = ({
   onSearch,
-  placeholder = 'Szukaj...',
+  placeholder = tr('Szukaj...'),
 }) => {
   const [localValue, setLocalValue] = useState('');
   // Najnowszy callback w refie — zmiana tożsamości onSearch nie uruchamia ponownie wyszukiwania.

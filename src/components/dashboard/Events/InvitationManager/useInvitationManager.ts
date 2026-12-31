@@ -1,12 +1,14 @@
+import { tr } from '../../../../i18n/tr';
 import {
   beginProgress,
   readProgress,
   settleProgress,
   MailProgress,
 } from './mailProgress';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable } from '../../../../services/firebase/callable';
 import { getFirebaseFunctions } from '../../../../config/firebase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRsvpDeadline } from '../../../../hooks/useRsvpDeadline';
 import { NewRSVPService } from '../../../../services/firebase/newRSVPService';
 import { InvitationService } from '../../../../services/firebase/invitationService';
 import {
@@ -67,22 +69,7 @@ export function useInvitationManager(event: Event) {
     return job;
   }
   const [invitations, setInvitations] = useState<GuestInvitation[]>([]);
-  const [closed, setClosed] = useState(false);
-  useEffect(() => {
-    const deadline = Math.min(
-      event.date?.getTime() ?? Infinity,
-      event.rsvpDeadline?.getTime() ?? Infinity
-    );
-    let timer: number;
-    function check() {
-      const remaining = deadline - Date.now();
-      setClosed(remaining <= 0);
-      if (remaining > 0 && Number.isFinite(remaining))
-        timer = window.setTimeout(check, Math.min(remaining, 2147483647));
-    }
-    check();
-    return () => window.clearTimeout(timer);
-  }, [event.date, event.rsvpDeadline]);
+  const { closed, checkDeadline } = useRsvpDeadline(event);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -154,8 +141,8 @@ export function useInvitationManager(event: Event) {
       console.error(err);
       setLoadError(
         err instanceof Error && err.message.includes('Termin RSVP')
-          ? 'Termin RSVP minął. Zmień termin w edycji wydarzenia.'
-          : 'Nie udało się przygotować zaproszeń. Spróbuj ponownie.'
+          ? tr('Termin RSVP minął. Zmień termin w edycji wydarzenia.')
+          : tr('Nie udało się przygotować zaproszeń. Spróbuj ponownie.')
       );
     } finally {
       setLoading(false);
@@ -227,11 +214,18 @@ export function useInvitationManager(event: Event) {
     }
   };
 
+  const [copyNotice, setCopyNotice] = useState('');
+  useEffect(() => {
+    if (!copyNotice) return;
+    const timer = window.setTimeout(() => setCopyNotice(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [copyNotice]);
   const copyLink = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
+      setCopyNotice(tr('Skopiowano link RSVP.'));
     } catch {
-      /* ignore */
+      setCopyNotice(tr('Nie udało się skopiować linku. Otwórz podgląd QR i zaznacz adres.'));
     }
   };
 
@@ -242,7 +236,7 @@ export function useInvitationManager(event: Event) {
       link.href = await ensureQr(inv.rsvpToken);
       link.click();
     } catch {
-      setSendError('Nie udało się wygenerować kodu QR.');
+      setSendError(tr('Nie udało się wygenerować kodu QR.'));
     }
   };
 
@@ -256,19 +250,19 @@ export function useInvitationManager(event: Event) {
       );
     } catch {
       setPreviewToken(current => (current === token ? null : current));
-      setSendError('Nie udało się wygenerować kodu QR.');
+      setSendError(tr('Nie udało się wygenerować kodu QR.'));
     }
   };
 
   const openPrint = async (items: GuestInvitation[]) => {
     const win = window.open('', '_blank');
-    if (!win) throw new Error('Zezwól na otwarcie okna wydruku.');
+    if (!win) throw new Error(tr('Zezwól na otwarcie okna wydruku.'));
     try {
       win.opener = null;
-      win.document.body.textContent = 'Przygotowuję kody QR…';
+      win.document.body.textContent = tr('Przygotowuję kody QR…');
       const cards = [];
       for (const guest of items) {
-        if (win.closed) throw new Error('Zamknięto okno wydruku.');
+        if (win.closed) throw new Error(tr('Zamknięto okno wydruku.'));
         cards.push({ ...guest, qrCode: await ensureQr(guest.rsvpToken) });
       }
       win.document.open();
@@ -304,22 +298,12 @@ export function useInvitationManager(event: Event) {
 
   const sending = useRef(false);
   const send = async (batch: GuestInvitation[], retry = false) => {
-    if (!batch.length || sending.current || closed) return;
-    if (
-      Date.now() >=
-      Math.min(
-        event.date?.getTime() ?? Infinity,
-        event.rsvpDeadline?.getTime() ?? Infinity
-      )
-    ) {
-      setClosed(true);
-      return;
-    }
+    if (!batch.length || sending.current || checkDeadline()) return;
     const previous = readProgress(progressKey, kind);
     if (method === 'email') {
       if (batch.some(g => g.manualEmail?.[kind]?.status === 'pending')) {
         setSendError(
-          'Wysyłka trwa lub wynik jest nieznany. Sprawdź historię u dostawcy.'
+          tr('Wysyłka trwa lub wynik jest nieznany. Sprawdź historię u dostawcy.')
         );
         return;
       }
@@ -335,9 +319,9 @@ export function useInvitationManager(event: Event) {
       if (
         repeat.length &&
         !window.confirm(
-          'Ponownie wysłać wiadomość do ' +
+          tr('Ponownie wysłać wiadomość do ') +
             repeat.length +
-            ' wcześniej obsłużonych odbiorców? Sprawdź historię, aby uniknąć duplikatów.'
+            tr(' wcześniej obsłużonych odbiorców? Sprawdź historię, aby uniknąć duplikatów.')
         )
       )
         return;
@@ -472,7 +456,7 @@ export function useInvitationManager(event: Event) {
         setSendError(
           err instanceof Error
             ? err.message
-            : 'Nie udało się potwierdzić wysyłki.'
+            : tr('Nie udało się potwierdzić wysyłki.')
         );
         setPhase('error');
       }
@@ -495,7 +479,7 @@ export function useInvitationManager(event: Event) {
   return {
     loading,
     loadError: closed
-      ? 'Termin RSVP minął. Zmień termin w edycji wydarzenia przed wysyłką.'
+      ? tr('Termin RSVP minął. Zmień termin w edycji wydarzenia przed wysyłką.')
       : loadError,
     invitations,
     visible,
@@ -563,6 +547,7 @@ export function useInvitationManager(event: Event) {
     resume,
     previewGuest,
     copyLink,
+    copyNotice,
     downloadQr,
     reload,
   };

@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/common/SearchBar/SearchBar.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Search, X } from 'lucide-react';
@@ -26,7 +27,7 @@ export interface SearchBarProps {
 
 const SearchBar: React.FC<SearchBarProps> = ({
   variant = 'simple',
-  placeholder = 'Wyszukaj...',
+  placeholder = tr('Wyszukaj...'),
   onSearch,
   onResultClick,
   debounceMs = 300,
@@ -112,13 +113,13 @@ const SearchBar: React.FC<SearchBarProps> = ({
           onChange={handleInputChange}
           placeholder={placeholder}
           className="search-bar__input"
-          aria-label="Wyszukaj"
+          aria-label={tr('Wyszukaj')}
         />
         {query && (
           <button
             onClick={handleClear}
             className="search-bar__clear"
-            aria-label="Wyczyść"
+            aria-label={tr('Wyczyść')}
           >
             <X size={16} />
           </button>
@@ -128,7 +129,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
       {variant === 'advanced' && showResults && isOpen && query && (
         <div className="search-bar__results">
           {isLoading ? (
-            <div className="search-bar__loading">Szukam...</div>
+            <div className="search-bar__loading">{tr('Szukam...')}</div>
           ) : results.length > 0 ? (
             results.map(result => (
               <button
@@ -155,7 +156,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
               </button>
             ))
           ) : (
-            <div className="search-bar__empty">Brak wyników</div>
+            <div className="search-bar__empty">{tr('Brak wyników')}</div>
           )}
         </div>
       )}

@@ -1,3 +1,5 @@
+import { tr } from '../../../i18n/tr';
+import { getIntlLocale } from '../../../utils/locale';
 import {eventZone} from '../../../utils/eventWallTime';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -35,10 +37,10 @@ export default function ContactDetails({
 }: Props) {
   const navigate = useNavigate();
   const labels = {
-    accepted: 'Potwierdzono',
-    declined: 'Odmowa',
-    pending: 'Oczekuje',
-    maybe: 'Może',
+    accepted: tr('Potwierdzono'),
+    declined: tr('Odmowa'),
+    pending: tr('Oczekuje'),
+    maybe: tr('Może'),
   };
   const dialog = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
@@ -51,13 +53,13 @@ export default function ContactDetails({
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setMessage('Skopiowano do schowka.');
+      setMessage(tr('Skopiowano do schowka.'));
     } catch {
-      setMessage('Nie udało się skopiować. Zaznacz tekst ręcznie.');
+      setMessage(tr('Nie udało się skopiować. Zaznacz tekst ręcznie.'));
     }
   }
   const favorite = contact.tags?.includes('Ulubione') ?? false;
-  const favoriteLabel = favorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych';
+  const favoriteLabel = favorite ? tr('Usuń z ulubionych') : tr('Dodaj do ulubionych');
   return (
     <dialog
       ref={dialog}
@@ -73,8 +75,8 @@ export default function ContactDetails({
       }}
     >
       <header>
-        <strong>Szczegóły kontaktu</strong>
-        <button onClick={onClose} aria-label="Zamknij">
+        <strong>{tr('Szczegóły kontaktu')}</strong>
+        <button onClick={onClose} aria-label={tr('Zamknij')}>
           <X size={20} />
         </button>
       </header>
@@ -98,7 +100,7 @@ export default function ContactDetails({
               await onFavorite();
               setMessage('');
             } catch {
-              setMessage('Nie udało się zmienić ulubionych.');
+              setMessage(tr('Nie udało się zmienić ulubionych.'));
             } finally {
               setSaving(false);
             }
@@ -111,7 +113,7 @@ export default function ContactDetails({
         {(
           [
             ['E-mail', contact.email, Mail],
-            ['Telefon', contact.phone, Phone],
+            [tr('Telefon'), contact.phone, Phone],
           ] as const
         ).map(
           ([label, value, Icon]) =>
@@ -124,8 +126,8 @@ export default function ContactDetails({
                 </div>
                 <button
                   onClick={() => copy(value)}
-                  aria-label={`Kopiuj ${value}`}
-                  title={`Kopiuj: ${label}`}
+                  aria-label={tr('Kopiuj {{value}}', { value })}
+                  title={tr('Kopiuj: {{label}}', { label })}
                 >
                   <Copy size={16} />
                 </button>
@@ -137,9 +139,9 @@ export default function ContactDetails({
       <div className="actions">
         {(
           [
-            ['invite', 'Zaproś', CalendarPlus],
-            ['edit', 'Edytuj', Pencil],
-            ['delete', 'Usuń', Trash2],
+            ['invite', tr('Zaproś'), CalendarPlus],
+            ['edit', tr('Edytuj'), Pencil],
+            ['delete', tr('Usuń'), Trash2],
           ] as const
         ).map(([key, title, Icon]) => (
           <button
@@ -158,14 +160,14 @@ export default function ContactDetails({
       <section>
         <h3>
           <Utensils />
-          Preferencje dietetyczne
+          {tr('Preferencje dietetyczne')}
         </h3>
-        <p>{contact.dietaryRestrictions || 'Brak informacji'}</p>
+        <p>{contact.dietaryRestrictions || tr('Brak informacji')}</p>
       </section>
       <section>
         <h3>
           <Tags />
-          Tagi
+          {tr('Tagi')}
         </h3>
         {contact.tags?.length ? (
           <div className="tags">
@@ -174,25 +176,25 @@ export default function ContactDetails({
             ))}
           </div>
         ) : (
-          <p>Brak tagów</p>
+          <p>{tr('Brak tagów')}</p>
         )}
       </section>
       <section>
         <h3>
           <NotebookText />
-          Notatki
+          {tr('Notatki')}
         </h3>
-        <p>{contact.notes || 'Brak notatek'}</p>
+        <p>{contact.notes || tr('Brak notatek')}</p>
       </section>
       <section>
         <h3>
           <CalendarDays />
-          Historia wydarzeń {events && <span>{events.length}</span>}
+          {tr('Historia wydarzeń')} {events && <span>{events.length}</span>}
         </h3>
         {events?.length ? (
           <>
             <p>
-              Potwierdzone wydarzenia:{' '}
+              {tr('Potwierdzone wydarzenia:')}{' '}
               {events.filter(e => e.response?.status === 'accepted').length}
             </p>
             {events.map(event => (
@@ -206,34 +208,34 @@ export default function ContactDetails({
                   >
                     {event.title}
                   </button>
-                  <time>{event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone)})}</time>
+                  <time>{event.date.toLocaleDateString(getIntlLocale(),{timeZone:eventZone(event.timeZone)})}</time>
                 </div>
                 {event.response && (
                   <p>
                     {labels[event.response.status]} ·{' '}
-                    {event.response.seats === 2 ? '2 osoby' : '1 osoba'}
+                    {event.response.seats === 2 ? tr('2 osoby') : tr('1 osoba')}
                     {event.response.sentAt && (
                       <span>
-                        Wysłano:{' '}
-                        {event.response.sentAt.toLocaleDateString('pl-PL')}
+                        {tr('Wysłano:')}{' '}
+                        {event.response.sentAt.toLocaleDateString(getIntlLocale())}
                       </span>
                     )}
                     {event.response.respondedAt && (
                       <span>
-                        Odpowiedź:{' '}
-                        {event.response.respondedAt.toLocaleDateString('pl-PL')}
+                        {tr('Odpowiedź:')}{' '}
+                        {event.response.respondedAt.toLocaleDateString(getIntlLocale())}
                       </span>
                     )}
                     {event.response.eventNotes && (
                       <span>
-                        Notatka organizatora: {event.response.eventNotes}
+                        {tr('Notatka organizatora: {{eventNotes}}', { eventNotes: event.response.eventNotes })}
                       </span>
                     )}
                     {event.response.reply && (
-                      <span>Wiadomość gościa: {event.response.reply}</span>
+                      <span>{tr('Wiadomość gościa: {{reply}}', { reply: event.response.reply })}</span>
                     )}
                     {event.response.diet && (
-                      <span>Dieta na wydarzeniu: {event.response.diet}</span>
+                      <span>{tr('Dieta na wydarzeniu: {{diet}}', { diet: event.response.diet })}</span>
                     )}
                   </p>
                 )}
@@ -241,16 +243,16 @@ export default function ContactDetails({
             ))}
           </>
         ) : (
-          <p>{events ? 'Brak wydarzeń' : 'Historia jest niedostępna.'}</p>
+          <p>{events ? tr('Brak wydarzeń') : tr('Historia jest niedostępna.')}</p>
         )}
       </section>
       <section>
         <p>
-          Dodano: {contact.createdAt.toLocaleDateString('pl-PL')}
+          {tr('Dodano: {{createdAt}}', { createdAt: contact.createdAt.toLocaleDateString(getIntlLocale()) })}
           {contact.updatedAt && (
             <>
               <br />
-              Ostatnia zmiana: {contact.updatedAt.toLocaleString('pl-PL')}
+              {tr('Ostatnia zmiana: {{updatedAt}}', { updatedAt: contact.updatedAt.toLocaleString(getIntlLocale()) })}
             </>
           )}
         </p>

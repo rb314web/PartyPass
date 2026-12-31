@@ -1,5 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
 import { parseFirestoreDate, isRSVPTokenActive } from './rsvpTokenUtils';
+import { isRsvpDeadlinePassed } from './rsvpEventHelpers';
 
 describe('parseFirestoreDate', () => {
   it('returns undefined for null/undefined', () => {
@@ -46,6 +47,18 @@ describe('parseFirestoreDate', () => {
 });
 
 describe('isRSVPTokenActive', () => {
+  it('closes the form and the link at the exact deadline', () => {
+    const expiresAt = new Date();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(+expiresAt);
+    try {
+      expect(isRsvpDeadlinePassed(expiresAt, +expiresAt - 1)).toBe(false);
+      expect(isRsvpDeadlinePassed(expiresAt)).toBe(true);
+      expect(isRSVPTokenActive({ expiresAt })).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('stays active for an already-used token before the deadline (reusable)', () => {
     expect(
       isRSVPTokenActive({

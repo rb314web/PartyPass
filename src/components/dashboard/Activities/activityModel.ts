@@ -1,27 +1,29 @@
+import { tr } from '../../../i18n/tr';
+import { trMessage } from '../../../i18n/tr';
+import { getDateFnsLocale } from '../../../utils/locale';
 import { format, isSameDay, isYesterday, isToday } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import type { Activity } from '../../../types';
 
 export const categories = {
-  all: 'Wszystkie',
+  get all() { return tr('Wszystkie'); },
   guest: 'RSVP',
-  event: 'Wydarzenia',
-  contact: 'Kontakty',
+  get event() { return tr('Wydarzenia'); },
+  get contact() { return tr('Kontakty'); },
 };
 export type Category = keyof typeof categories;
 export type Selection = Category | Activity['type'];
 export const labels: Record<Activity['type'], string> = {
-  guest_accepted: 'Potwierdzenie',
-  guest_declined: 'Odmowa',
-  guest_maybe: 'Może',
-  guest_response: 'Odpowiedź',
-  event_created: 'Utworzono',
-  event_updated: 'Zmieniono',
-  event_duplicated: 'Skopiowano',
-  event_deleted: 'Usunięto',
-  event_cancelled: 'Anulowano',
-  contact_added: 'Dodano kontakt',
-  contact_updated: 'Zmieniono kontakt',
+  get guest_accepted() { return tr('Potwierdzenie'); },
+  get guest_declined() { return tr('Odmowa'); },
+  get guest_maybe() { return tr('Może'); },
+  get guest_response() { return tr('Odpowiedź'); },
+  get event_created() { return tr('Utworzono'); },
+  get event_updated() { return tr('Zmieniono'); },
+  get event_duplicated() { return tr('Skopiowano'); },
+  get event_deleted() { return tr('Usunięto'); },
+  get event_cancelled() { return tr('Odwołano'); },
+  get contact_added() { return tr('Dodano kontakt'); },
+  get contact_updated() { return tr('Zmieniono kontakt'); },
 };
 
 export function categoryOf(type: Selection): Category {
@@ -32,9 +34,9 @@ export function categoryOf(type: Selection): Category {
 }
 
 export function dayTitle(date: Date) {
-  if (isToday(date)) return 'Dzisiaj';
-  if (isYesterday(date)) return 'Wczoraj';
-  const day = format(date, 'EEEE', {locale: pl});
+  if (isToday(date)) return tr('Dzisiaj');
+  if (isYesterday(date)) return tr('Wczoraj');
+  const day = format(date, 'EEEE', {locale: getDateFnsLocale()});
   return day[0].toUpperCase()+day.slice(1);
 }
 
@@ -45,19 +47,20 @@ export function normalize(value: string) {
 
 export function describeActivity(item: Activity, eventNames: Map<string,string>) {
   const category = categoryOf(item.type);
+  const message = trMessage(item.message);
   const title = item.eventTitle || item.metadata?.newEventTitle || item.metadata?.eventTitle
     || (item.eventId && eventNames.get(item.eventId)) || '';
-  const label = labels[item.type] || 'Aktywność';
+  const label = labels[item.type] || tr('Aktywność');
   const name = item.guestName || (category === 'guest' ? item.message.split(': ')[0] : '');
-  const heading = category === 'guest' ? name || item.message : title || item.message;
+  const heading = category === 'guest' ? name || message : title || message;
   const detail = category === 'guest'
-    ? title || (name && item.message !== name ? item.message.slice(name.length+2) : '')
-    : item.type === 'event_duplicated' && title ? item.message : '';
+    ? title || (name && item.message !== name ? trMessage(item.message.slice(name.length+2)) : '')
+    : item.type === 'event_duplicated' && title ? message : '';
   const link = item.type === 'event_deleted' ? undefined :
     item.eventId ? '/dashboard/events/'+encodeURIComponent(item.eventId)
     : item.contactId || item.eventGuestId ? '/dashboard/contacts' : undefined;
   return { ...item, title, label, name, heading, detail, category, link,
-    text: normalize([heading, title, item.message, label].join(' ')) };
+    text: normalize([heading, title, message, label].join(' ')) };
 }
 
 export type Entry = ReturnType<typeof describeActivity>;

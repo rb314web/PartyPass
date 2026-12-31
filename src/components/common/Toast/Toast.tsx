@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, AlertTriangle, CheckCircle, X } from 'lucide-react';
@@ -38,7 +39,7 @@ export function Feedback({
           type="button"
           className="pp-feedback__close"
           onClick={onClose}
-          aria-label={english ? 'Dismiss message' : 'Zamknij komunikat'}
+          aria-label={english ? 'Dismiss message' : tr('Zamknij komunikat')}
         >
           <X size={18} aria-hidden="true" />
         </button>

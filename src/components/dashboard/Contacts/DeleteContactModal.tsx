@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Contact } from '../../../types';
@@ -41,7 +42,7 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title="Usuń kontakt"
+      title={tr('Usuń kontakt')}
       size="sm"
       icon={<AlertTriangle size={24} />}
       iconVariant="danger"
@@ -54,7 +55,7 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
             onClick={onClose}
             disabled={isDeleting}
           >
-            {pending ? 'Cofnij' : 'Anuluj'}
+            {pending ? tr('Cofnij') : tr('Anuluj')}
           </button>
           {!pending && (
             <button
@@ -63,7 +64,7 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
               onClick={onConfirm}
               disabled={isDeleting}
             >
-              {isDeleting ? 'Usuwanie...' : 'Usuń kontakt'}
+              {isDeleting ? tr('Usuwanie...') : tr('Usuń kontakt')}
             </button>
           )}
         </>
@@ -85,19 +86,18 @@ const DeleteContactModal: React.FC<DeleteContactModalProps> = ({
       {pending ? (
         <p className="delete-contact-modal__message" role="status">
           {isDeleting
-            ? 'Usuwanie…'
-            : `Usunięcie za ${seconds} s. Zamknięcie okna anuluje operację.`}
+            ? tr('Usuwanie…')
+            : tr('Usunięcie za {{seconds}} s. Zamknięcie okna anuluje operację.', { seconds })}
         </p>
       ) : (
         <p className="delete-contact-modal__message">
-          Usunąć ten kontakt z listy?
+          {tr('Usunąć ten kontakt z listy?')}
           {!!eventCount && (
             <span>
-              Powiązane wydarzenia: {eventCount}. Dane gościa i odpowiedzi RSVP
-              pozostaną w wydarzeniach.
+              {tr('Powiązane wydarzenia: {{eventCount}}. Dane gościa i odpowiedzi RSVP pozostaną w wydarzeniach.', { eventCount })}
             </span>
           )}
-          <span>Po potwierdzeniu masz 5 sekund na cofnięcie usunięcia.</span>
+          <span>{tr('Po potwierdzeniu masz 5 sekund na cofnięcie usunięcia.')}</span>
         </p>
       )}
     </Modal>

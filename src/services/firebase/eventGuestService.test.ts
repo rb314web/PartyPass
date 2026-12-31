@@ -38,7 +38,7 @@ it.each([50, 500, 2000])(
       .mockClear()
       .mockImplementation(async query => {
         const ids = query as unknown as string[];
-        expect(ids.length).toBeLessThanOrEqual(30);
+        expect(ids.length).toBeLessThanOrEqual(10);
         peak = Math.max(peak, ++active);
         await Promise.resolve();
         active--;
@@ -52,7 +52,7 @@ it.each([50, 500, 2000])(
       expect(guests[0].contact.firstName).toBe('Test');
     }
     expect(peak).toBeLessThanOrEqual(4);
-    expect(load).toHaveBeenCalledTimes(Math.ceil(size / 30));
+    expect(load).toHaveBeenCalledTimes(Math.ceil(size / 10));
   }
 );
 

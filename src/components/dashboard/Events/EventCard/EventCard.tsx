@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 import { eventZone, daysUntilEvent } from '../../../../utils/eventWallTime';
 // components/dashboard/Events/EventCard/EventCard.tsx
 import { useDateFormats } from '../../../../hooks/useAppearance';
@@ -37,6 +40,7 @@ const EventCard: React.FC<EventCardProps> = ({
   getStatusColor,
   getStatusLabel,
 }) => {
+  useTranslation();
   const display = useDateFormats();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -55,10 +59,10 @@ const EventCard: React.FC<EventCardProps> = ({
   const getDateLabel = (item: Event) => {
     const zone = eventZone(item.timeZone);
     const days = daysUntilEvent(item.date, zone);
-    if (days === 0) return 'Dzisiaj';
-    if (days === 1) return 'Jutro';
-    if (days < 0) return 'Minęło';
-    return days <= 7 ? 'Za ' + days + ' dni' : display.date(item.date, zone);
+    if (days === 0) return tr('Dzisiaj');
+    if (days === 1) return tr('Jutro');
+    if (days < 0) return tr('Minęło');
+    return days <= 7 ? tr('Za {{days}} dni', { days }) : display.date(item.date, zone);
   };
 
   const getGuestStats = () => {
@@ -110,17 +114,17 @@ const EventCard: React.FC<EventCardProps> = ({
   const dateLabel = getDateLabel(event);
   const formattedDate = display.date(event.date, eventZone(event.timeZone));
   const formattedTime = display.time(event.date, eventZone(event.timeZone));
-  const dateDay = event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),day:'numeric'});
-  const dateMonth = event.date.toLocaleDateString('pl-PL',{timeZone:eventZone(event.timeZone),month:'short'}).toUpperCase();
+  const dateDay = event.date.toLocaleDateString(getIntlLocale(),{timeZone:eventZone(event.timeZone),day:'numeric'});
+  const dateMonth = event.date.toLocaleDateString(getIntlLocale(),{timeZone:eventZone(event.timeZone),month:'short'}).toUpperCase();
   const rsvpDeadlineLabel = event.rsvpDeadline
-    ? `RSVP do ${[display.date(new Date(event.rsvpDeadline), eventZone(event.timeZone)), display.time(new Date(event.rsvpDeadline), eventZone(event.timeZone))].join(', ')}`
-    : 'RSVP do dnia wydarzenia';
+    ? tr('RSVP do {{join}}', { join: [display.date(new Date(event.rsvpDeadline), eventZone(event.timeZone)), display.time(new Date(event.rsvpDeadline), eventZone(event.timeZone))].join(', ') })
+    : tr('RSVP do dnia wydarzenia');
   
   // Skrócona lokalizacja - tylko pierwsze 2-3 elementy
   const trimmedLocation = event.location?.trim() || '';
   const locationParts = trimmedLocation.split(',').map(part => part.trim());
   const shortLocation = locationParts.slice(0, 2).join(', ');
-  const locationLabel = trimmedLocation || 'Brak lokalizacji';
+  const locationLabel = trimmedLocation || tr('Brak lokalizacji');
   const displayedLocation = shortLocation || locationLabel;
 
   const handleCardActivate = () => {
@@ -164,7 +168,7 @@ const EventCard: React.FC<EventCardProps> = ({
           <div className="event-card__top-row">
             <div
               className="event-card__status-chip"
-              aria-label={`Status wydarzenia: ${getStatusLabel(event.status)}`}
+              aria-label={tr('Status wydarzenia: {{status}}', { status: getStatusLabel(event.status) })}
             >
               <span className="event-card__status-icon">{statusIcon}</span>
               {getStatusLabel(event.status)}
@@ -178,7 +182,7 @@ const EventCard: React.FC<EventCardProps> = ({
                 }}
                 aria-haspopup="menu"
                 aria-expanded={showMenu}
-                aria-label={`Akcje wydarzenia: ${event.title}`}
+                aria-label={tr('Akcje wydarzenia: {{title}}', { title: event.title })}
               >
                 <MoreVertical size={18} />
               </button>
@@ -196,7 +200,7 @@ const EventCard: React.FC<EventCardProps> = ({
                     }}
                   >
                     <Eye size={16} />
-                    Zobacz szczegóły
+                    {tr('Zobacz szczegóły')}
                   </button>
                   <button
                     onClick={btnClick => {
@@ -206,7 +210,7 @@ const EventCard: React.FC<EventCardProps> = ({
                     }}
                   >
                     <Edit size={16} />
-                    Edytuj
+                    {tr('Edytuj')}
                   </button>
                   <button
                     onClick={btnClick => {
@@ -216,7 +220,7 @@ const EventCard: React.FC<EventCardProps> = ({
                     }}
                   >
                     <Copy size={16} />
-                    Duplikuj
+                    {tr('Duplikuj')}
                   </button>
                   <button
                     className="event-card__menu-delete"
@@ -227,7 +231,7 @@ const EventCard: React.FC<EventCardProps> = ({
                     }}
                   >
                     <Trash2 size={16} />
-                    Usuń
+                    {tr('Usuń')}
                   </button>
                 </div>
               )}
@@ -248,7 +252,7 @@ const EventCard: React.FC<EventCardProps> = ({
               <span
                 className="event-card__top-text"
                 title={locationLabel}
-                aria-label={`Lokalizacja: ${locationLabel}`}
+                aria-label={tr('Lokalizacja: {{location}}', { location: locationLabel })}
               >
                 {displayedLocation}
               </span>
@@ -271,19 +275,19 @@ const EventCard: React.FC<EventCardProps> = ({
           <div className="event-card__meta-item">
             <Users size={16} aria-hidden="true" />
             <span>
-              {guestStats.accepted}/{guestStats.total} potwierdzonych
+              {tr('{{accepted}}/{{total}} potwierdzonych', { accepted: guestStats.accepted, total: guestStats.total })}
             </span>
           </div>
           {guestStats.pending > 0 && (
             <div className="event-card__meta-item">
               <Clock size={16} aria-hidden="true" />
               <span className="event-card__pending-chip">
-                {guestStats.pending} oczekuje
+                {tr('{{pending}} oczekuje', { pending: guestStats.pending })}
               </span>
             </div>
           )}
           {visibleTags.length > 0 && (
-            <ul className="event-card__tags" aria-label="Tagi wydarzenia">
+            <ul className="event-card__tags" aria-label={tr('Tagi wydarzenia')}>
               {visibleTags.map((tag, index) => (
                 <li key={`${tag}-${index}`} title={tag}>{tag}</li>
               ))}
@@ -295,7 +299,7 @@ const EventCard: React.FC<EventCardProps> = ({
         {guestStats.total > 0 && (
           <div
             className="event-card__progress"
-            aria-label={`Potwierdzono ${Math.round(responseRate)}% zaproszeń`}
+            aria-label={tr('Potwierdzono {{value}}% zaproszeń', { value: Math.round(responseRate) })}
           >
             <div className="event-card__progress-track">
               <div
@@ -304,7 +308,7 @@ const EventCard: React.FC<EventCardProps> = ({
               />
             </div>
             <div className="event-card__progress-meta">
-              <span>{Math.round(responseRate)}% potwierdzonych</span>
+              <span>{tr('{{value}}% potwierdzonych', { value: Math.round(responseRate) })}</span>
             </div>
           </div>
         )}
@@ -312,7 +316,7 @@ const EventCard: React.FC<EventCardProps> = ({
 
       <footer className="event-card__footer">
         <span className="event-card__created">
-          Utworzono {display.date(event.createdAt)}
+          {tr('Utworzono {{display}}', { display: display.date(event.createdAt) })}
         </span>
 
         {event.status === 'active' && event.date.getTime() >= Date.now() && (

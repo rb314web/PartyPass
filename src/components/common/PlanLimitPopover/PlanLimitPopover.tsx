@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Crown, ArrowUpRight, Zap } from 'lucide-react';
@@ -57,14 +58,14 @@ const PlanLimitPopover: React.FC<PlanLimitPopoverProps> = ({
             <div className="plan-limit-popover__icon">
               <Crown size={16} />
             </div>
-            <span className="plan-limit-popover__title">Osiągnięto limit planu</span>
+            <span className="plan-limit-popover__title">{tr('Osiągnięto limit planu')}</span>
           </div>
 
           <p className="plan-limit-popover__message">{limitMessage}</p>
 
           <button className="plan-limit-popover__cta" onClick={handleUpgrade}>
             <Zap size={14} />
-            <span>Zmień plan</span>
+            <span>{tr('Zmień plan')}</span>
             <ArrowUpRight size={14} />
           </button>
         </div>

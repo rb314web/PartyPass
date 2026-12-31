@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/DashboardHome/PlanLimitsCard.tsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -69,13 +70,13 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
   const getPlanDescription = () => {
     switch (planType) {
       case 'starter':
-        return 'Idealny do rozpoczęcia';
+        return tr('Idealny do rozpoczęcia');
       case 'pro':
-        return 'Dla profesjonalistów';
+        return tr('Dla profesjonalistów');
       case 'enterprise':
-        return 'Bez limitu';
+        return tr('Bez limitu');
       default:
-        return 'Wykorzystane limity';
+        return tr('Wykorzystane limity');
     }
   };
 
@@ -86,21 +87,21 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
           <Crown size={20} />
         </div>
         <div className="plan-limits-card__title">
-          <h3>Plan {planType.charAt(0).toUpperCase() + planType.slice(1)}</h3>
-          <p className="plan-limits-card__subtitle-mobile">Wykorzystane limity</p>
+          <h3>{tr('Plan {{value}}', { value: planType.charAt(0).toUpperCase() + planType.slice(1) })}</h3>
+          <p className="plan-limits-card__subtitle-mobile">{tr('Wykorzystane limity')}</p>
           <p className="plan-limits-card__subtitle-desktop">{getPlanDescription()}</p>
         </div>
       </div>
 
       {/* Limity i wykorzystanie */}
       <div className="plan-limits-card__limits">
-        <div className="plan-limits-card__limits-info">Limity planu</div>
+        <div className="plan-limits-card__limits-info">{tr('Limity planu')}</div>
         <div className="plan-limits-card__limit-item plan-limits-card__limit-item--events">
           <div className="plan-limits-card__limit-item-header">
             <div className="plan-limits-card__limit-item-icon plan-limits-card__limit-item-icon--blue">
               <Calendar size={18} />
             </div>
-            <span className="plan-limits-card__limit-item-label">Wydarzenia</span>
+            <span className="plan-limits-card__limit-item-label">{tr('Wydarzenia')}</span>
           </div>
           <div className="plan-limits-card__limit-item-value">
             <span className="plan-limits-card__limit-item-used">{usedEvents}</span>
@@ -113,7 +114,7 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
             <div className="plan-limits-card__limit-item-icon plan-limits-card__limit-item-icon--green">
               <Users size={18} />
             </div>
-            <span className="plan-limits-card__limit-item-label">Goście</span>
+            <span className="plan-limits-card__limit-item-label">{tr('Goście')}</span>
           </div>
           <div className="plan-limits-card__limit-item-value">
             <span className="plan-limits-card__limit-item-used">{usedGuests}</span>
@@ -127,8 +128,8 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
       {planPrice.monthly > 0 && (
         <div className="plan-limits-card__plan-info plan-limits-card__plan-info--desktop">
           <div className="plan-limits-card__plan-price">
-            <span className="plan-limits-card__plan-price-amount">{planPrice.monthly} PLN</span>
-            <span className="plan-limits-card__plan-price-period">/miesiąc</span>
+            <span className="plan-limits-card__plan-price-amount">{tr('{{monthly}} PLN', { monthly: planPrice.monthly })}</span>
+            <span className="plan-limits-card__plan-price-period">{tr('/miesiąc')}</span>
           </div>
         </div>
       )}
@@ -136,12 +137,12 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
       {/* Kluczowe funkcje planu - tylko na większych ekranach */}
       {features.length > 0 && (
         <div className="plan-limits-card__features plan-limits-card__features--desktop">
-          <div className="plan-limits-card__features-title">Kluczowe funkcje:</div>
+          <div className="plan-limits-card__features-title">{tr('Kluczowe funkcje:')}</div>
           <div className="plan-limits-card__features-list">
             {features.map((feature, idx) => (
               <div key={idx} className="plan-limits-card__feature">
                 <Check size={16} />
-                <span>{feature}</span>
+                <span>{tr(feature)}</span>
               </div>
             ))}
           </div>
@@ -153,13 +154,13 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
         <div className="plan-limits-card__upgrade-benefits plan-limits-card__upgrade-benefits--desktop">
           <div className="plan-limits-card__upgrade-benefits-title">
             <Zap size={16} />
-            <span>Po upgrade zyskasz:</span>
+            <span>{tr('Po upgrade zyskasz:')}</span>
           </div>
           <div className="plan-limits-card__upgrade-benefits-list">
             {nextPlanBenefits.slice(0, 2).map((benefit, idx) => (
               <div key={idx} className="plan-limits-card__upgrade-benefit">
                 <ArrowUpRight size={14} />
-                <span>{benefit}</span>
+                <span>{tr(benefit)}</span>
               </div>
             ))}
           </div>
@@ -171,7 +172,7 @@ const PlanLimitsCard: React.FC<PlanLimitsCardProps> = ({
           className="plan-limits-card__upgrade-btn"
           onClick={handleUpgrade}
         >
-          <span>Rozwiń możliwości</span>
+          <span>{tr('Rozwiń możliwości')}</span>
           <ArrowUpRight size={16} />
         </button>
       )}

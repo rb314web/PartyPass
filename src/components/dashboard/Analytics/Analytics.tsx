@@ -1,3 +1,5 @@
+import { tr } from '../../../i18n/tr';
+import { getIntlLocale } from '../../../utils/locale';
 import { Feedback } from '../../common/Toast/Toast';
 // components/dashboard/Analytics/Analytics.tsx
 import { Link } from 'react-router-dom';
@@ -47,7 +49,7 @@ const RealTimeWidget = lazy(() => import('./RealTimeWidget/RealTimeWidget'));
 
 const AnalyticsChartFallback = () => (
   <div className="analytics__chart-lazy" role="status" aria-busy="true">
-    Ładowanie wykresów…
+    {tr('Ładowanie wykresów…')}
   </div>
 );
 
@@ -78,20 +80,20 @@ const RSVP_SEGMENT_COLORS = {
 const RSVP_SEGMENTS = [
   {
     key: 'confirmed' as const,
-    label: 'Potwierdzone',
+    get label() { return tr('Potwierdzone'); },
     color: RSVP_SEGMENT_COLORS.confirmed,
   },
   {
     key: 'pending' as const,
-    label: 'Oczekujące',
+    get label() { return tr('Oczekujące'); },
     color: RSVP_SEGMENT_COLORS.pending,
   },
   {
     key: 'declined' as const,
-    label: 'Odrzucone',
+    get label() { return tr('Odrzucone'); },
     color: RSVP_SEGMENT_COLORS.declined,
   },
-  { key: 'maybe' as const, label: 'Może', color: RSVP_SEGMENT_COLORS.maybe },
+  { key: 'maybe' as const, get label() { return tr('Może'); }, color: RSVP_SEGMENT_COLORS.maybe },
 ];
 
 function polarToCartesian(
@@ -131,11 +133,11 @@ function describeDonutSegment(
 }
 
 const TIME_RANGES: TimeRange[] = [
-  { label: 'Ostatnie 7 dni', value: '7d', days: 7 },
-  { label: 'Ostatnie 30 dni', value: '30d', days: 30 },
-  { label: 'Ostatnie 90 dni', value: '90d', days: 90 },
-  { label: 'Ostatni rok', value: '1y', days: 365 },
-  { label: 'Najbliższe 30 dni', value: 'next', days: 30 },
+  { get label() { return tr('Ostatnie 7 dni'); }, value: '7d', days: 7 },
+  { get label() { return tr('Ostatnie 30 dni'); }, value: '30d', days: 30 },
+  { get label() { return tr('Ostatnie 90 dni'); }, value: '90d', days: 90 },
+  { get label() { return tr('Ostatni rok'); }, value: '1y', days: 365 },
+  { get label() { return tr('Najbliższe 30 dni'); }, value: 'next', days: 30 },
 ];
 
 const getGrowthColor = (rate: number) => {
@@ -212,7 +214,7 @@ const DonutChart: React.FC<{
       >
         <div className="analytics__donut-center">
           <div className="analytics__donut-total">0</div>
-          <div className="analytics__donut-label">Brak danych</div>
+          <div className="analytics__donut-label">{tr('Brak danych')}</div>
         </div>
       </div>
     );
@@ -225,7 +227,7 @@ const DonutChart: React.FC<{
       className="analytics__donut-chart"
       style={{ width: size, height: size }}
       role="img"
-      aria-label={`Status zaproszeń, łącznie ${total}`}
+      aria-label={tr('Status zaproszeń, łącznie {{total}}', { total })}
     >
       <svg
         className="analytics__donut-svg"
@@ -282,7 +284,7 @@ const DonutChart: React.FC<{
       </svg>
       <div className="analytics__donut-center">
         <div className="analytics__donut-total">{total}</div>
-        <div className="analytics__donut-label">Łącznie</div>
+        <div className="analytics__donut-label">{tr('Łącznie')}</div>
       </div>
     </div>
   );
@@ -291,7 +293,7 @@ const EventBreakdown = ({ rows }: { rows: EventSummary[] }) => {
   const [expanded, setExpanded] = useState(false);
   return (
     <section className="analytics__section">
-      <h2 className="analytics__section-title">RSVP według wydarzenia</h2>
+      <h2 className="analytics__section-title">{tr('RSVP według wydarzenia')}</h2>
       <div className="analytics__events">
         {(expanded ? rows : rows.slice(0, 5)).map(row => (
           <Link
@@ -301,22 +303,22 @@ const EventBreakdown = ({ rows }: { rows: EventSummary[] }) => {
           >
             <span className="analytics__event-name">
               <strong>{row.title}</strong>
-              {row.date?.toLocaleDateString('pl-PL')}
+              {row.date?.toLocaleDateString(getIntlLocale())}
             </span>
             <span>
-              Potwierdzone osoby
+              {tr('Potwierdzone osoby')}
               <strong>
-                {row.confirmed} z {row.invited}
+                {tr('{{part}} z {{total}}', { part: row.confirmed, total: row.invited })}
               </strong>
             </span>
             <span>
-              Odpowiedzi
+              {tr('Odpowiedzi')}
               <strong>
-                {row.responses} z {row.invitations}
+                {tr('{{part}} z {{total}}', { part: row.responses, total: row.invitations })}
               </strong>
             </span>
             <span>
-              Bez odpowiedzi<strong>{row.invitations - row.responses}</strong>
+              {tr('Bez odpowiedzi')}<strong>{row.invitations - row.responses}</strong>
             </span>
             <ChevronRight size={18} aria-hidden="true" />
           </Link>
@@ -327,7 +329,7 @@ const EventBreakdown = ({ rows }: { rows: EventSummary[] }) => {
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
-            {expanded ? 'Pokaż mniej' : `Pokaż wszystkie (${rows.length})`}
+            {expanded ? tr('Pokaż mniej') : tr('Pokaż wszystkie ({{length}})', { length: rows.length })}
           </button>
         )}
       </div>
@@ -349,7 +351,7 @@ const Analytics: React.FC = () => {
     staleTime: 0,
     retry: 1,
   });
-  const error = source.isError ? 'Nie udało się odświeżyć raportu.' : null;
+  const error = source.isError ? tr('Nie udało się odświeżyć raportu.') : null;
   const loadAnalytics = () => void source.refetch();
   const {
     isLoading: loading,
@@ -419,9 +421,9 @@ const Analytics: React.FC = () => {
   }, [source.isLoading, startLoading, finishLoading]);
   const invalid =
     reportFilters.startDate > reportFilters.endDate
-      ? 'Data końcowa musi przypadać po dacie początkowej lub w tym samym dniu.'
+      ? tr('Data końcowa musi przypadać po dacie początkowej lub w tym samym dniu.')
       : guestCountRange.max != null && guestCountRange.min > guestCountRange.max
-        ? 'Maksymalna liczba gości jest mniejsza od minimalnej.'
+        ? tr('Maksymalna liczba gości jest mniejsza od minimalnej.')
         : '';
   const analyticsData = useMemo(
     () =>
@@ -435,7 +437,7 @@ const Analytics: React.FC = () => {
     : 0;
   const custom = !!(customDates.start || customDates.end);
   const activeRangeLabel = [reportFilters.startDate, reportFilters.endDate]
-    .map(d => d.toLocaleDateString('pl-PL'))
+    .map(d => d.toLocaleDateString(getIntlLocale()))
     .join(' – ');
   const handleExport = () => {
     if (!analyticsData) return;
@@ -531,7 +533,7 @@ const Analytics: React.FC = () => {
       <div className="analytics analytics--error">
         <div className="analytics__error">
           <AlertCircle size={32} />
-          <h3>Błąd podczas ładowania danych</h3>
+          <h3>{tr('Błąd podczas ładowania danych')}</h3>
           <p>{error}</p>
           <button
             type="button"
@@ -539,7 +541,7 @@ const Analytics: React.FC = () => {
             onClick={loadAnalytics}
           >
             <RefreshCw size={16} />
-            Spróbuj ponownie
+            {tr('Spróbuj ponownie')}
           </button>
         </div>
       </div>
@@ -551,8 +553,8 @@ const Analytics: React.FC = () => {
       <div className="analytics analytics--empty">
         <EmptyState
           icon={BarChart3}
-          title="Brak danych analitycznych"
-          description="Rozpocznij organizowanie wydarzeń, aby zobaczyć statystyki"
+          title={tr('Brak danych analitycznych')}
+          description={tr('Rozpocznij organizowanie wydarzeń, aby zobaczyć statystyki')}
         />
       </div>
     );
@@ -561,15 +563,15 @@ const Analytics: React.FC = () => {
     <ErrorBoundary>
       <div className={viewClassName} id="analytics-dashboard">
         <PageHeader
-          title="Analityka"
-          subtitle={`Daty wydarzeń · ${activeRangeLabel}`}
+          title={tr('Analityka')}
+          subtitle={tr('Daty wydarzeń · {{activeRangeLabel}}', { activeRangeLabel })}
           icon={BarChart3}
           actions={
             <div className="analytics__header-actions">
               <div
                 className="analytics__time-pills"
                 role="group"
-                aria-label="Zakres czasu"
+                aria-label={tr('Zakres czasu')}
               >
                 {TIME_RANGES.map(range => (
                   <button
@@ -590,8 +592,8 @@ const Analytics: React.FC = () => {
               <button
                 type="button"
                 className="analytics__refresh"
-                aria-label="Odśwież raport"
-                title="Odśwież raport"
+                aria-label={tr('Odśwież raport')}
+                title={tr('Odśwież raport')}
                 disabled={source.isFetching}
                 onClick={loadAnalytics}
               >
@@ -607,7 +609,7 @@ const Analytics: React.FC = () => {
                   onClick={handleExport}
                 >
                   <Download size={16} />
-                  Eksport CSV
+                  {tr('Eksport CSV')}
                 </button>
               )}
             </div>
@@ -625,13 +627,13 @@ const Analytics: React.FC = () => {
 
         <span className="analytics__result-count" role="status">
           {analyticsData &&
-            `Wydarzenia: ${analyticsData.totalEvents}, zaproszeni: ${analyticsData.totalGuests}`}
+            tr('Wydarzenia: {{events}}, zaproszeni: {{guests}}', { events: analyticsData.totalEvents, guests: analyticsData.totalGuests })}
         </span>
         {invalid && (
           <Feedback type="error">{invalid}</Feedback>
         )}
         {error && (
-          <Feedback type="warning">{error} Wyświetlam ostatnie dostępne dane.</Feedback>
+          <Feedback type="warning">{tr('{{error}} Wyświetlam ostatnie dostępne dane.', { error })}</Feedback>
         )}
         <DashboardViewBody
           showLoader={showLoader}
@@ -646,7 +648,7 @@ const Analytics: React.FC = () => {
                   {source.data?.events.length ? (
                     <>
                       <p>
-                        Żadne wydarzenie nie pasuje do wybranych dat i filtrów.
+                        {tr('Żadne wydarzenie nie pasuje do wybranych dat i filtrów.')}
                       </p>
                       <button
                         type="button"
@@ -658,18 +660,18 @@ const Analytics: React.FC = () => {
                         }}
                       >
                         {timeRange === 'next'
-                          ? 'Pokaż ostatnie 30 dni'
-                          : 'Pokaż najbliższe 30 dni'}
+                          ? tr('Pokaż ostatnie 30 dni')
+                          : tr('Pokaż najbliższe 30 dni')}
                       </button>
                     </>
                   ) : (
                     <>
-                      <p>Utwórz pierwsze wydarzenie, aby zobaczyć raport.</p>
+                      <p>{tr('Utwórz pierwsze wydarzenie, aby zobaczyć raport.')}</p>
                       <Link
                         className="pp-btn pp-btn--primary"
                         to="/dashboard/events/create"
                       >
-                        Utwórz wydarzenie
+                        {tr('Utwórz wydarzenie')}
                       </Link>
                     </>
                   )}
@@ -679,37 +681,37 @@ const Analytics: React.FC = () => {
                 <div className="analytics__report">
                   <div className="analytics__stats-grid">
                     <StatCard
-                      title="Wydarzenia"
+                      title={tr('Wydarzenia')}
                       value={analyticsData.totalEvents}
-                      subtitle="w wybranym zakresie dat"
+                      subtitle={tr('w wybranym zakresie dat')}
                       icon={<Calendar size={20} />}
                       color="primary"
                     />
                     <StatCard
-                      title="Zaproszeni"
-                      subtitle="osoby, w tym towarzyszące"
+                      title={tr('Zaproszeni')}
+                      subtitle={tr('osoby, w tym towarzyszące')}
                       value={analyticsData.totalGuests}
                       icon={<Users size={20} />}
                       color="success"
                     />
                     <StatCard
-                      title="Średnia liczba gości"
-                      subtitle="na wydarzenie"
+                      title={tr('Średnia liczba gości')}
+                      subtitle={tr('na wydarzenie')}
                       value={analyticsData.averageGuestsPerEvent.toLocaleString(
-                        'pl-PL',
+                        getIntlLocale(),
                         { maximumFractionDigits: 1 }
                       )}
                       icon={<Users size={20} />}
                       color="info"
                     />
                     <StatCard
-                      title="Wskaźnik RSVP"
+                      title={tr('Wskaźnik RSVP')}
                       value={
                         invitations
                           ? `${Math.round(analyticsData.rsvpRate)}%`
                           : '—'
                       }
-                      subtitle={`${invitations - analyticsData.guestEngagement.pending} z ${invitations} zaproszeń`}
+                      subtitle={tr('{{value}} z {{invitations}} zaproszeń', { value: invitations - analyticsData.guestEngagement.pending, invitations })}
                       icon={<Mail size={20} />}
                       color="warning"
                     />
@@ -721,9 +723,9 @@ const Analytics: React.FC = () => {
                         <div className="analytics__rsvp-health-header">
                           <div>
                             <span className="analytics__rsvp-health-eyebrow">
-                              Skuteczność zaproszeń
+                              {tr('Skuteczność zaproszeń')}
                             </span>
-                            <h3>Jak reagują goście</h3>
+                            <h3>{tr('Jak reagują goście')}</h3>
                           </div>
                           <div
                             className={`analytics__rsvp-health-badge analytics__rsvp-health-badge--${
@@ -734,7 +736,7 @@ const Analytics: React.FC = () => {
                                   : 'neutral'
                             }`}
                           >
-                            Cel {RSVP_GOAL_PERCENT}%
+                            {tr('Cel {{value}}%', { value: RSVP_GOAL_PERCENT })}
                           </div>
                         </div>
 
@@ -744,7 +746,7 @@ const Analytics: React.FC = () => {
                               {Math.round(analyticsData.rsvpRate)}%
                             </span>
                             <span className="analytics__rsvp-health-caption">
-                              wskaźnik odpowiedzi
+                              {tr('wskaźnik odpowiedzi')}
                             </span>
                           </div>
                           <div className="analytics__rsvp-health-goal">
@@ -756,23 +758,23 @@ const Analytics: React.FC = () => {
                               <div
                                 className="analytics__rsvp-health-goal-marker"
                                 style={{ left: '100%' }}
-                                title={`Cel ${RSVP_GOAL_PERCENT}%`}
+                                title={tr('Cel {{percent}}%', { percent: RSVP_GOAL_PERCENT })}
                               />
                             </div>
                             <div className="analytics__rsvp-health-goal-labels">
                               <span>0%</span>
-                              <span>{RSVP_GOAL_PERCENT}% cel</span>
+                              <span>{tr('{{value}}% cel', { value: RSVP_GOAL_PERCENT })}</span>
                             </div>
                           </div>
                         </div>
 
                         <div className="analytics__rsvp-health-pace">
                           <p className="analytics__rsvp-health-pace-title">
-                            Tempo odpowiedzi
+                            {tr('Tempo odpowiedzi')}
                           </p>
                           {[
                             {
-                              label: 'Szybkie',
+                              label: tr('Szybkie'),
                               hint: '< 24 h',
                               value:
                                 analyticsData.responseTimeAnalysis
@@ -780,16 +782,16 @@ const Analytics: React.FC = () => {
                               tone: 'fast',
                             },
                             {
-                              label: 'Średnie',
-                              hint: '1–7 dni',
+                              label: tr('Średnie'),
+                              hint: tr('1–7 dni'),
                               value:
                                 analyticsData.responseTimeAnalysis
                                   .mediumResponders,
                               tone: 'medium',
                             },
                             {
-                              label: 'Powolne',
-                              hint: '> 7 dni',
+                              label: tr('Powolne'),
+                              hint: tr('> 7 dni'),
                               value:
                                 analyticsData.responseTimeAnalysis
                                   .slowResponders,
@@ -820,7 +822,7 @@ const Analytics: React.FC = () => {
                         <p className="analytics__rsvp-health-footer">
                           {analyticsData.guestEngagement.pending > 0 ? (
                             <>
-                              Zaproszenia bez odpowiedzi ·{' '}
+                              {tr('Zaproszenia bez odpowiedzi ·')}{' '}
                               <strong>
                                 {analyticsData.guestEngagement.pending}
                               </strong>
@@ -828,7 +830,7 @@ const Analytics: React.FC = () => {
                                 .averageResponseTime > 0 && (
                                 <>
                                   {' '}
-                                  · średnio{' '}
+                                  {tr('· średnio')}{' '}
                                   <strong>
                                     {formatDurationHours(
                                       analyticsData.responseTimeAnalysis
@@ -840,12 +842,12 @@ const Analytics: React.FC = () => {
                             </>
                           ) : analyticsData.totalGuests > 0 ? (
                             <>
-                              Wszyscy goście odpowiedzieli
+                              {tr('Wszyscy goście odpowiedzieli')}
                               {analyticsData.responseTimeAnalysis
                                 .averageResponseTime > 0 && (
                                 <>
                                   {' '}
-                                  · średnio{' '}
+                                  {tr('· średnio')}{' '}
                                   <strong>
                                     {formatDurationHours(
                                       analyticsData.responseTimeAnalysis
@@ -856,13 +858,13 @@ const Analytics: React.FC = () => {
                               )}
                             </>
                           ) : (
-                            'Brak gości w wybranym okresie'
+                            tr('Brak gości w wybranym okresie')
                           )}
                         </p>
                       </div>
 
                       <ChartCard
-                        title="Status zaproszeń"
+                        title={tr('Status zaproszeń')}
                         className="analytics__chart-card--rsvp-status"
                       >
                         <div className="analytics__engagement-chart">
@@ -902,9 +904,9 @@ const Analytics: React.FC = () => {
                   <EventBreakdown rows={analyticsData.eventSummaries} />
                   <section className="analytics__section analytics__section--trends">
                     <h2 className="analytics__section-title">
-                      Trendy w czasie
+                      {tr('Trendy w czasie')}
                     </h2>
-                    <ChartCard title="Wydarzenia i goście według miesiąca">
+                    <ChartCard title={tr('Wydarzenia i goście według miesiąca')}>
                       <div className="analytics__trends-panel">
                         <div className="analytics__trends-chart">
                           <Suspense fallback={<AnalyticsChartFallback />}>
@@ -915,23 +917,23 @@ const Analytics: React.FC = () => {
                         {trendsSummary && (
                           <div
                             className="analytics__trends-summary"
-                            aria-label="Podsumowanie trendów"
+                            aria-label={tr('Podsumowanie trendów')}
                           >
                             <div className="analytics__trends-summary-grid">
                               <div className="analytics__trends-stat">
                                 <strong>{trendsSummary.totalEvents}</strong>
-                                <span>Wydarzenia</span>
+                                <span>{tr('Wydarzenia')}</span>
                               </div>
                               <div className="analytics__trends-stat">
                                 <strong>{trendsSummary.totalGuests}</strong>
-                                <span>Goście</span>
+                                <span>{tr('Goście')}</span>
                               </div>
                               <div className="analytics__trends-stat">
                                 <strong>
                                   {trendsSummary.activeMonths}/
                                   {analyticsData.monthlyTrends.length}
                                 </strong>
-                                <span>Aktywne mies.</span>
+                                <span>{tr('Aktywne mies.')}</span>
                               </div>
                             </div>
 
@@ -939,7 +941,7 @@ const Analytics: React.FC = () => {
                               trendsSummary.peakMonth.guests > 0) && (
                               <div className="analytics__trends-highlight">
                                 <span className="analytics__trends-highlight-label">
-                                  Najlepszy miesiąc
+                                  {tr('Najlepszy miesiąc')}
                                 </span>
                                 <div className="analytics__trends-highlight-body">
                                   <strong>
@@ -967,27 +969,27 @@ const Analytics: React.FC = () => {
 
                   <section className="analytics__section analytics__section--distribution">
                     <h2 className="analytics__section-title">
-                      Rozkład i kategorie
+                      {tr('Rozkład i kategorie')}
                     </h2>
                     <div className="analytics__charts-grid">
-                      <ChartCard title="Typy wydarzeń">
+                      <ChartCard title={tr('Typy wydarzeń')}>
                         <Suspense fallback={<AnalyticsChartFallback />}>
                           <RankedBarList
                             items={eventTypeChartData}
-                            emptyMessage="Brak wydarzeń w wybranym okresie"
+                            emptyMessage={tr('Brak wydarzeń w wybranym okresie')}
                           />
                         </Suspense>
                       </ChartCard>
-                      <ChartCard title="Najczęstsze lokalizacje">
+                      <ChartCard title={tr('Najczęstsze lokalizacje')}>
                         <Suspense fallback={<AnalyticsChartFallback />}>
                           <RankedBarList
                             items={locationChartData}
-                            emptyMessage="Brak lokalizacji w wybranym okresie"
+                            emptyMessage={tr('Brak lokalizacji w wybranym okresie')}
                           />
                         </Suspense>
                         {locationChartData.length > 0 && (
                           <p className="analytics__chart-footnote">
-                            Najedź na nazwę, aby zobaczyć pełny adres.
+                            {tr('Najedź na nazwę, aby zobaczyć pełny adres.')}
                           </p>
                         )}
                       </ChartCard>
@@ -996,24 +998,24 @@ const Analytics: React.FC = () => {
 
                   <section className="analytics__section analytics__detailed-section">
                     <h2 className="analytics__section-title">
-                      Szczegółowe analizy
+                      {tr('Szczegółowe analizy')}
                     </h2>
                     <div className="analytics__detailed-grid">
-                      <ChartCard title="Dni tygodnia">
+                      <ChartCard title={tr('Dni tygodnia')}>
                         <Suspense fallback={<AnalyticsChartFallback />}>
                           <WeekdayHeatmap
                             data={analyticsData.weekdayDistribution}
                           />
                         </Suspense>
                       </ChartCard>
-                      <ChartCard title="Pory dnia">
+                      <ChartCard title={tr('Pory dnia')}>
                         <Suspense fallback={<AnalyticsChartFallback />}>
                           <HourBucketChart
                             distribution={analyticsData.timeDistribution}
                           />
                         </Suspense>
                       </ChartCard>
-                      <ChartCard title="Czas odpowiedzi gości">
+                      <ChartCard title={tr('Czas odpowiedzi gości')}>
                         <Suspense fallback={<AnalyticsChartFallback />}>
                           <ResponsePaceCard
                             fast={
@@ -1047,7 +1049,7 @@ const Analytics: React.FC = () => {
                 </div>
               )}
               <section className="analytics__section analytics__section--activity">
-                <ChartCard title="Aktywność konta · ostatnie 24 h">
+                <ChartCard title={tr('Aktywność konta · ostatnie 24 h')}>
                   <Suspense fallback={<AnalyticsChartFallback />}>
                     <RealTimeWidget key={user?.id} embedded />
                   </Suspense>

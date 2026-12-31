@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/AnalyticsWidget/AnalyticsWidget.tsx
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -67,7 +68,7 @@ const AnalyticsWidget: React.FC = () => {
     return (
       <div className="analytics-widget">
         <div className="analytics-widget__header">
-          <h3>Analityka</h3>
+          <h3>{tr('Analityka')}</h3>
           <LoadingSpinner variant="simple" />
         </div>
       </div>
@@ -78,13 +79,13 @@ const AnalyticsWidget: React.FC = () => {
     return (
       <div className="analytics-widget">
         <div className="analytics-widget__header">
-          <h3>Analityka</h3>
+          <h3>{tr('Analityka')}</h3>
           <Link to="/dashboard/analytics" className="analytics-widget__link">
             <ArrowRight size={16} />
           </Link>
         </div>
         <div className="analytics-widget__empty">
-          <p>Brak danych analitycznych</p>
+          <p>{tr('Brak danych analitycznych')}</p>
         </div>
       </div>
     );
@@ -101,7 +102,7 @@ const AnalyticsWidget: React.FC = () => {
       <div className="analytics-widget__header">
         <div className="analytics-widget__title">
           <BarChart3 size={20} />
-          <h3>Podsumowanie (30 dni)</h3>
+          <h3>{tr('Podsumowanie (30 dni)')}</h3>
         </div>
         <Link to="/dashboard/analytics" className="analytics-widget__link">
           <ArrowRight size={16} />
@@ -115,14 +116,14 @@ const AnalyticsWidget: React.FC = () => {
             <div className="analytics-widget__metric">
               <div className="analytics-widget__metric-header">
                 <Calendar size={16} />
-                <h5>Wydarzenia</h5>
+                <h5>{tr('Wydarzenia')}</h5>
               </div>
               <div className="analytics-widget__metric-value">
                 <strong>{analyticsData.totalEvents}</strong>
                 {getGrowthIcon(analyticsData.growthRate)}
                 <span
                   className={`analytics-widget__trend analytics-widget__trend--${getGrowthColor(analyticsData.growthRate)}`}
-                  title="Wzrost nowo utworzonych wydarzeń m/m"
+                  title={tr('Wzrost nowo utworzonych wydarzeń m/m')}
                 >
                   {analyticsData.growthRate > 0 ? '+' : ''}
                   {Math.round(analyticsData.growthRate)}% m/m
@@ -132,12 +133,12 @@ const AnalyticsWidget: React.FC = () => {
             <div className="analytics-widget__metric">
               <div className="analytics-widget__metric-header">
                 <Users size={16} />
-                <h5>Średnia frekwencja</h5>
+                <h5>{tr('Średnia frekwencja')}</h5>
               </div>
               <div className="analytics-widget__metric-value">
-                <strong>{avgGuestsPerEvent} os.</strong>
+                <strong>{tr('{{avgGuestsPerEvent}} os.', { avgGuestsPerEvent })}</strong>
                 <span className="analytics-widget__metric-label">
-                  na wydarzenie
+                  {tr('na wydarzenie')}
                 </span>
               </div>
             </div>
@@ -147,21 +148,21 @@ const AnalyticsWidget: React.FC = () => {
             <div className="analytics-widget__metric">
               <div className="analytics-widget__metric-header">
                 <Eye size={16} />
-                <h5>Wskaźnik odpowiedzi</h5>
+                <h5>{tr('Wskaźnik odpowiedzi')}</h5>
               </div>
               <div className="analytics-widget__metric-value">
                 <strong>{Math.round(analyticsData.rsvpRate)}%</strong>
                 <span
                   className={`analytics-widget__trend analytics-widget__trend--success`}
                 >
-                  cel: 85%
+                  {tr('cel: 85%')}
                 </span>
               </div>
             </div>
             <div className="analytics-widget__metric">
               <div className="analytics-widget__metric-header">
                 <Activity size={16} />
-                <h5>Aktywność</h5>
+                <h5>{tr('Aktywność')}</h5>
               </div>
               <div className="analytics-widget__metric-value">
                 <strong>
@@ -169,7 +170,7 @@ const AnalyticsWidget: React.FC = () => {
                     analyticsData.guestEngagement.pending}
                 </strong>
                 <span className="analytics-widget__metric-label">
-                  interakcji
+                  {tr('interakcji')}
                 </span>
               </div>
             </div>
@@ -178,7 +179,7 @@ const AnalyticsWidget: React.FC = () => {
 
         {/* Response Status */}
         <div className="analytics-widget__response-status">
-          <h4>Status zaproszeń</h4>
+          <h4>{tr('Status zaproszeń')}</h4>
           <div className="analytics-widget__response-bars">
             <div className="analytics-widget__response-bar">
               <div
@@ -204,40 +205,37 @@ const AnalyticsWidget: React.FC = () => {
               <div className="analytics-widget__legend-item">
                 <div className="analytics-widget__legend-dot analytics-widget__legend-dot--confirmed" />
                 <span>
-                  {analyticsData.totalGuests > 0
+                  {tr('{{value}}% Potwierdzone', { value: analyticsData.totalGuests > 0
                     ? Math.round(
                         (analyticsData.guestEngagement.confirmed /
                           analyticsData.totalGuests) *
                           100
                       )
-                    : 0}
-                  % Potwierdzone
+                    : 0 })}
                 </span>
               </div>
               <div className="analytics-widget__legend-item">
                 <div className="analytics-widget__legend-dot analytics-widget__legend-dot--pending" />
                 <span>
-                  {analyticsData.totalGuests > 0
+                  {tr('{{value}}% Oczekujące', { value: analyticsData.totalGuests > 0
                     ? Math.round(
                         (analyticsData.guestEngagement.pending /
                           analyticsData.totalGuests) *
                           100
                       )
-                    : 0}
-                  % Oczekujące
+                    : 0 })}
                 </span>
               </div>
               <div className="analytics-widget__legend-item">
                 <div className="analytics-widget__legend-dot analytics-widget__legend-dot--declined" />
                 <span>
-                  {analyticsData.totalGuests > 0
+                  {tr('{{value}}% Odrzucone', { value: analyticsData.totalGuests > 0
                     ? Math.round(
                         (analyticsData.guestEngagement.declined /
                           analyticsData.totalGuests) *
                           100
                       )
-                    : 0}
-                  % Odrzucone
+                    : 0 })}
                 </span>
               </div>
             </div>
@@ -251,7 +249,7 @@ const AnalyticsWidget: React.FC = () => {
             className="analytics-widget__view-all"
           >
             <BarChart3 size={16} />
-            Zobacz szczegółowe statystyki
+            {tr('Zobacz szczegółowe statystyki')}
           </Link>
         </div>
       </div>

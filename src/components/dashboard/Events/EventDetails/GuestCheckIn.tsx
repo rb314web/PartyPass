@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
@@ -96,7 +97,7 @@ function CameraReader({
       stop();
     };
   }, []);
-  return <video muted playsInline ref={ref} aria-label="Podgląd aparatu" />;
+  return <video muted playsInline ref={ref} aria-label={tr('Podgląd aparatu')} />;
 }
 
 export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose }: Props) {
@@ -134,7 +135,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
       setMessage('');
     } else if (selected && !currentSelection) {
       setSelected(null);
-      setMessage('Zaproszenie zmieniło się. Zeskanuj aktualny kod ponownie.');
+      setMessage(tr('Zaproszenie zmieniło się. Zeskanuj aktualny kod ponownie.'));
     }
   }, [cancelled, failed, selected, currentSelection]);
   const saved = typeof message === 'string' ? undefined : roster.find(g =>
@@ -142,12 +143,12 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
   );
   const notice = typeof message !== 'string'
     ? saved
-      ? `${name(saved)} · na miejscu: ${saved.checkedInCount ?? 0}`
-      : 'Lista się zmieniła. Sprawdź aktualne dane.'
+      ? tr('{{name}} · na miejscu: {{value}}', { name: name(saved), value: saved.checkedInCount ?? 0 })
+      : tr('Lista się zmieniła. Sprawdź aktualne dane.')
     : message || (currentSelection
       ? (currentSelection.checkedInCount ?? 0) > 0
-        ? 'Wejście już odnotowane. Sprawdź liczbę osób.'
-        : 'Znaleziono zaproszenie. Potwierdź liczbę osób na miejscu.'
+        ? tr('Wejście już odnotowane. Sprawdź liczbę osób.')
+        : tr('Znaleziono zaproszenie. Potwierdź liczbę osób na miejscu.')
       : '');
   const total = roster.reduce((n, g) => n + (g.checkedInCount ?? 0), 0);
   const seats = React.useMemo(() => aggregateRsvpCountsFromGuests(guests).guestCount, [guests]);
@@ -168,7 +169,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
     setSelected(null);
     setBusy(true);
     const initialGuests = latestGuests.current;
-    setMessage('Sprawdzam kod…');
+    setMessage(tr('Sprawdzam kod…'));
     try {
       let value: string | undefined;
       if (typeof source === 'string') value = source;
@@ -181,18 +182,18 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
         }
       }
       if (!value) {
-        setMessage('Nie znaleziono kodu QR na zdjęciu.');
+        setMessage(tr('Nie znaleziono kodu QR na zdjęciu.'));
         return;
       }
       const id = await identifyInvitation(event.id, value);
       const match = latestGuests.current.find(g => g.id === id && !g.invitationConflict);
       if (!id || !match) {
-        setMessage('Kod nie pasuje do listy gości tego wydarzenia.');
+        setMessage(tr('Kod nie pasuje do listy gości tego wydarzenia.'));
         return;
       }
       const initial = initialGuests.find(g => g.id === id && !g.invitationConflict);
       if (!initial || (initial.partyVersion ?? 0) !== (match.partyVersion ?? 0)) {
-        setMessage('Zaproszenie zmieniło się. Zeskanuj aktualny kod ponownie.');
+        setMessage(tr('Zaproszenie zmieniło się. Zeskanuj aktualny kod ponownie.'));
         return;
       }
       setSelected(match);
@@ -200,8 +201,8 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
     } catch (error) {
       setMessage(
         error instanceof TypeError
-          ? 'Nieprawidłowy kod zaproszenia.'
-          : 'Nie udało się odczytać kodu. Spróbuj ponownie.'
+          ? tr('Nieprawidłowy kod zaproszenia.')
+          : tr('Nie udało się odczytać kodu. Spróbuj ponownie.')
       );
     } finally {
       setBusy(false);
@@ -214,10 +215,10 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
       setMessage(
         ok
           ? g
-          : 'Lista się zmieniła. Sprawdź aktualne dane przed ponownym zapisem.'
+          : tr('Lista się zmieniła. Sprawdź aktualne dane przed ponownym zapisem.')
       );
     } catch {
-      setMessage('Nie udało się zapisać obecności. Sprawdź połączenie.');
+      setMessage(tr('Nie udało się zapisać obecności. Sprawdź połączenie.'));
     } finally {
       setBusy(false);
     }
@@ -226,7 +227,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
     <Modal
       open
       onClose={onClose}
-      title="Wejście na wydarzenie"
+      title={tr('Wejście na wydarzenie')}
       icon={<ScanLine />}
       size="lg"
     >
@@ -234,28 +235,26 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
         <header>
           <strong>{event.title}</strong>
           <span>
-            Na miejscu{' '}
+            {tr('Na miejscu')}{' '}
             <b>
               {total} / {seats}
             </b>
           </span>
         </header>
         <p>
-          Kod RSVP wyszukuje zaproszenie. Oznaczenie obecności nie zmienia
-          odpowiedzi gościa.
+          {tr('Kod RSVP wyszukuje zaproszenie. Oznaczenie obecności nie zmienia odpowiedzi gościa.')}
         </p>
         {ready && disputed > 0 && (
           <p role="alert">
-            Nierozstrzygnięte miejsca: {disputed}. Aby oznaczyć ich obecność,
-            zamknij okno i wybierz „Sprawdź zaproszenia”.
+            {tr('Nierozstrzygnięte miejsca: {{disputed}}. Aby oznaczyć ich obecność, zamknij okno i wybierz „Sprawdź zaproszenia”.', { disputed })}
           </p>
         )}
         {failed ? (
-          <p role="alert">Nie można odświeżyć listy. Otwórz ją ponownie.</p>
+          <p role="alert">{tr('Nie można odświeżyć listy. Otwórz ją ponownie.')}</p>
         ) : cancelled ? (
-          <p role="alert">Wydarzenie anulowane. Rejestracja wejść jest wstrzymana.</p>
+          <p role="alert">{tr('Wydarzenie odwołane. Rejestracja wejść jest wstrzymana.')}</p>
         ) : !ready ? (
-          <p role="status">Ładowanie listy…</p>
+          <p role="status">{tr('Ładowanie listy…')}</p>
         ) : (
           <>
             <div className="guest-entry__tools">
@@ -270,7 +269,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
                 }}
               >
                 <Camera size={17} />
-                {camera ? 'Wyłącz aparat' : 'Skanuj QR'}
+                {camera ? tr('Wyłącz aparat') : tr('Skanuj QR')}
               </button>
               <button
                 type="button"
@@ -282,14 +281,14 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
                 }}
               >
                 <ImagePlus size={17} />
-                Wczytaj obraz
+                {tr('Wczytaj obraz')}
               </button>
               <input
                 ref={file}
                 type="file"
                 accept="image/*"
                 hidden
-                aria-label="Obraz z kodem QR"
+                aria-label={tr('Obraz z kodem QR')}
                 onChange={e => {
                   const f = e.target.files?.[0];
                   e.target.value = '';
@@ -303,7 +302,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
                 onError={() => {
                   setCamera(false);
                   setMessage(
-                    'Brak dostępu do aparatu. Wczytaj obraz lub wyszukaj gościa.'
+                    tr('Brak dostępu do aparatu. Wczytaj obraz lub wyszukaj gościa.')
                   );
                 }}
               />
@@ -318,33 +317,33 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
                   setTerm('');
                 }}
               >
-                Wróć do pełnej listy
+                {tr('Wróć do pełnej listy')}
               </button>
             ) : (
               <div className="guest-entry__tools">
                 <label>
                   <Search size={16} />
                   <input
-                    aria-label="Szukaj na liście wejść"
+                    aria-label={tr('Szukaj na liście wejść')}
                     type="search"
                     value={term}
-                    placeholder="Imię, e-mail lub telefon"
+                    placeholder={tr('Imię, e-mail lub telefon')}
                     onChange={e => setTerm(e.target.value)}
                   />
                 </label>
                 <select
-                  aria-label="Obecność"
+                  aria-label={tr('Obecność')}
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
                 >
-                  <option value="all">Wszyscy</option>
-                  <option value="in">Na miejscu</option>
-                  <option value="out">Jeszcze nie wszyscy</option>
+                  <option value="all">{tr('Wszyscy')}</option>
+                  <option value="in">{tr('Na miejscu')}</option>
+                  <option value="out">{tr('Jeszcze nie wszyscy')}</option>
                 </select>
               </div>
             )}
             <div role="status">{notice}</div>
-            {!visible.length && <p>Brak pasujących gości.</p>}
+            {!visible.length && <p>{tr('Brak pasujących gości.')}</p>}
             {visible.map(g => {
               const n = g.checkedInCount ?? 0;
               const max = getInvitedSeatCount(g);
@@ -354,12 +353,11 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
                   <div>
                     <strong>{name(g)}</strong>
                     <small>{g.contact.email}</small>
-                    {g.missingInvitationDate && <small>Brak daty zaproszenia</small>}
-                    {g.ambiguousCompanion && <small>Możliwy dodatkowy wpis. Sprawdź przed oznaczeniem wejścia.</small>}
+                    {g.missingInvitationDate && <small>{tr('Brak daty zaproszenia')}</small>}
+                    {g.ambiguousCompanion && <small>{tr('Możliwy dodatkowy wpis. Sprawdź przed oznaczeniem wejścia.')}</small>}
                     <small>
-                      RSVP · {getGuestStatusLabel(g.status)}
-                      {participants && ` · ${participants}`} · Na miejscu {n}/
-                      {max}
+                      {tr('RSVP · {{getGuestStatusLabel}}', { getGuestStatusLabel: getGuestStatusLabel(g.status) })}
+                      {tr('{{value}} · Na miejscu {{n}}/{{max}}', { value: participants && ` · ${participants}`, n, max })}
                     </small>
                   </div>
                   <div className="guest-entry__tools">
@@ -379,13 +377,13 @@ export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose
                         {i === n && <CheckCircle2 size={15} />}
                         {i === 0
                           ? n
-                            ? 'Cofnij'
-                            : 'Nieobecny'
+                            ? tr('Cofnij')
+                            : tr('Nieobecny')
                           : max === 1
-                            ? 'Na miejscu'
+                            ? tr('Na miejscu')
                             : i === 1
-                              ? '1 osoba'
-                              : '2 osoby'}
+                              ? tr('1 osoba')
+                              : tr('2 osoby')}
                       </button>
                     ))}
                   </div>

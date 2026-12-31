@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/DashboardHome/PlanSummary.tsx
 import React from 'react';
 import { useAuth } from '../../../hooks/useAuth';
@@ -37,17 +38,17 @@ const PlanSummary: React.FC<PlanSummaryProps> = ({
       </div>
       <div className="plan-summary__content">
         <div className="plan-summary__row">
-          <span>Plan:</span>
+          <span>{tr('Plan:')}</span>
           <strong>{plan.charAt(0).toUpperCase() + plan.slice(1)}</strong>
         </div>
         <div className="plan-summary__row">
-          <span>Wydarzenia:</span>
+          <span>{tr('Wydarzenia:')}</span>
           <strong>
             {totalEvents} / {!isFinite(limits.events) ? '∞' : limits.events}
           </strong>
         </div>
         <div className="plan-summary__row">
-          <span>Goście:</span>
+          <span>{tr('Goście:')}</span>
           <strong>
             {totalGuests} / {!isFinite(limits.guests) ? '∞' : limits.guests}
           </strong>

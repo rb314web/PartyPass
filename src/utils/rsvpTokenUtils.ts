@@ -31,8 +31,5 @@ export function parseFirestoreDate(value: unknown): Date | undefined {
 export function isRSVPTokenActive(
   token: Pick<RSVPToken, 'expiresAt'>
 ): boolean {
-  if (token.expiresAt && token.expiresAt.getTime() < Date.now()) {
-    return false;
-  }
-  return true;
+  return !token.expiresAt || token.expiresAt.getTime() > Date.now();
 }

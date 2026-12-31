@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/tr';
+import { getIntlLocale } from '../../utils/locale';
 // services/firebase/newRSVPService.ts
 import {
   collection,
@@ -11,8 +13,8 @@ import {
   type QueryDocumentSnapshot,
   type DocumentData,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { resolveRsvpDeadlineFromDates } from '../../utils/rsvpEventHelpers';
+import { httpsCallable } from './callable';
+import { getRsvpResponseDeadline, isRsvpDeadlinePassed } from '../../utils/rsvpEventHelpers';
 import { getFirebaseFunctions } from '../../config/firebase';
 import { db } from '../../config/firestore';
 import {
@@ -55,6 +57,17 @@ export type InvitationEvent = Pick<
   | 'requireRSVP'
 >;
 
+/** Dane pokazywane, gdy nie można już odpowiedzieć na zaproszenie. */
+export type ClosedInvitation = Pick<
+  InvitationEvent,
+  | 'timeZone'
+  | 'title'
+  | 'date'
+  | 'location'
+  | 'organizerEmail'
+  | 'organizerPhone'
+> & { status: GuestStatus };
+
 export class InvitationChangedError extends Error {}
 export class ReplyChangedError extends Error {}
 
@@ -69,14 +82,13 @@ export class NewRSVPService {
     const event = (await getDoc(doc(db, COLLECTIONS.EVENTS, eventId))).data();
     const date = parseFirestoreDate(event?.date);
     if (!date || event?.status === 'cancelled' || event?.status === 'completed')
-      throw new Error('Wydarzenie nie jest dostępne.');
-    const deadline = resolveRsvpDeadlineFromDates(
-      parseFirestoreDate(event?.rsvpDeadline),
-      date
-    );
-    if (Math.min(+deadline, +date) <= Date.now())
-      throw new Error('Termin RSVP minął.');
-    return deadline < date ? deadline : date;
+      throw new Error(tr('Wydarzenie nie jest dostępne.'));
+    const { date: deadline } = getRsvpResponseDeadline({
+      date,
+      rsvpDeadline: parseFirestoreDate(event?.rsvpDeadline),
+    });
+    if (isRsvpDeadlinePassed(deadline)) throw new Error(tr('Termin RSVP minął.'));
+    return deadline;
   }
 
   static async generateRSVPToken(
@@ -86,7 +98,7 @@ export class NewRSVPService {
   ): Promise<RSVPToken> {
     try {
       const expiresAt = deadline ?? (await this.getInvitationDeadline(eventId));
-      if (+expiresAt <= Date.now()) throw new Error('Termin RSVP minął.');
+      if (+expiresAt <= Date.now()) throw new Error(tr('Termin RSVP minął.'));
       const token = this.generateUniqueToken();
       const now = new Date();
 
@@ -114,7 +126,7 @@ export class NewRSVPService {
         expiresAt,
       };
     } catch (error: any) {
-      throw new Error(`Błąd podczas generowania tokenu RSVP: ${error.message}`);
+      throw new Error(tr('Błąd podczas generowania tokenu RSVP: {{message}}', { message: error.message }));
     }
   }
 
@@ -130,6 +142,8 @@ export class NewRSVPService {
           })
         | null;
       eventPassed?: boolean;
+      cancelled?: boolean;
+      closed?: (Omit<ClosedInvitation, 'date'> & { date: number }) | null;
       meta: {
         id: string;
         eventGuestId: string;
@@ -169,7 +183,7 @@ export class NewRSVPService {
       data.guest === undefined ||
       (data.event === null) !== (data.guest === null)
     ) {
-      throw new Error('Niepełna odpowiedź usługi RSVP.');
+      throw new Error(tr('Niepełna odpowiedź usługi RSVP.'));
     }
     const rsvpToken: RSVPToken = {
       ...data.meta,
@@ -182,6 +196,10 @@ export class NewRSVPService {
       guest: data.guest,
       event: data.event,
       eventPassed: data.eventPassed,
+      cancelled: data.cancelled,
+      closed: data.closed
+        ? { ...data.closed, date: new Date(data.closed.date) }
+        : undefined,
     };
   }
 
@@ -197,17 +215,17 @@ export class NewRSVPService {
   ): Promise<{ valid: boolean; reason?: string }> {
     try {
       const preview = await this.readInvitation(token);
-      if (!preview) return { valid: false, reason: 'Token nie istnieje' };
+      if (!preview) return { valid: false, reason: tr('Token nie istnieje') };
       if (!preview.guest || !preview.event) {
         return {
           valid: false,
-          reason: 'Termin na przesłanie odpowiedzi minął',
+          reason: tr('Termin na przesłanie odpowiedzi minął'),
         };
       }
 
       return { valid: true };
     } catch (error) {
-      return { valid: false, reason: 'Błąd podczas walidacji tokenu' };
+      return { valid: false, reason: tr('Błąd podczas walidacji tokenu') };
     }
   }
 
@@ -218,13 +236,23 @@ export class NewRSVPService {
     eventGuest: (EventGuest & { contact: Contact }) | null;
     event: InvitationEvent | null;
     eventPassed?: boolean;
+    cancelled?: boolean;
+    closed?: ClosedInvitation;
     rsvpToken: RSVPToken;
   } | null> {
     const preview = await this.readInvitation(token);
     if (!preview) return null;
-    const { rsvpToken, guest, event: details, eventPassed } = preview;
+    const { rsvpToken, guest, event: details } = preview;
     if (!guest || !details) {
-      return { eventGuest: null, event: null, eventPassed, rsvpToken };
+      const { eventPassed, cancelled, closed } = preview;
+      return {
+        eventGuest: null,
+        event: null,
+        eventPassed,
+        cancelled,
+        closed,
+        rsvpToken,
+      };
     }
     const event: InvitationEvent = {
       ...details,
@@ -283,7 +311,7 @@ export class NewRSVPService {
       const reason = (error as { details?: { reason?: string } })?.details?.reason;
       if (reason === 'reply-changed') throw new ReplyChangedError();
       if (reason === 'party-changed')
-        throw new InvitationChangedError('Skład zaproszenia się zmienił.');
+        throw new InvitationChangedError(tr('Skład zaproszenia się zmienił.'));
       throw new Error(this.formatRsvpError(error));
     }
   }
@@ -300,22 +328,22 @@ export class NewRSVPService {
     ) {
       return message.includes('Błąd podczas przetwarzania')
         ? message
-        : `Błąd podczas przetwarzania odpowiedzi RSVP: ${message}`;
+        : tr('Błąd podczas przetwarzania odpowiedzi RSVP: {{message}}', { message });
     }
 
     const friendly: Record<string, string> = {
-      'invalid-argument': 'Nieprawidłowe dane odpowiedzi RSVP',
-      'not-found': 'Link RSVP jest nieprawidłowy lub wygasł',
-      'failed-precondition': 'Termin na przesłanie odpowiedzi minął',
-      'permission-denied': 'Brak uprawnień do zapisu odpowiedzi',
+      'invalid-argument': tr('Nieprawidłowe dane odpowiedzi RSVP'),
+      'not-found': tr('Link RSVP jest nieprawidłowy lub wygasł'),
+      'failed-precondition': tr('Termin na przesłanie odpowiedzi minął'),
+      'permission-denied': tr('Brak uprawnień do zapisu odpowiedzi'),
       internal:
-        'Serwer RSVP jest chwilowo niedostępny. Spróbuj ponownie za chwilę.',
-      unavailable: 'Serwer RSVP jest chwilowo niedostępny',
+        tr('Serwer RSVP jest chwilowo niedostępny. Spróbuj ponownie za chwilę.'),
+      unavailable: tr('Serwer RSVP jest chwilowo niedostępny'),
     };
 
     return (
       friendly[code] ||
-      'Nie udało się zapisać odpowiedzi RSVP. Spróbuj ponownie.'
+      tr('Nie udało się zapisać odpowiedzi RSVP. Spróbuj ponownie.')
     );
   }
 
@@ -343,7 +371,7 @@ export class NewRSVPService {
       });
       return qrCodeDataUrl;
     } catch (error: any) {
-      throw new Error('Nie udało się wygenerować kodu QR');
+      throw new Error(tr('Nie udało się wygenerować kodu QR'));
     }
   }
 
@@ -379,7 +407,7 @@ export class NewRSVPService {
         token: rsvpToken.token,
       };
     } catch (error: any) {
-      throw new Error(`Błąd podczas generowania linku RSVP: ${error.message}`);
+      throw new Error(tr('Błąd podczas generowania linku RSVP: {{message}}', { message: error.message }));
     }
   }
 
@@ -443,7 +471,7 @@ export class NewRSVPService {
 
       return invitations;
     } catch (error: any) {
-      throw new Error(`Błąd podczas generowania zaproszeń: ${error.message}`);
+      throw new Error(tr('Błąd podczas generowania zaproszeń: {{message}}', { message: error.message }));
     }
   }
 
@@ -536,7 +564,7 @@ export class NewRSVPService {
    * Generuje wiadomość SMS
    */
   static generateSMSMessage(invitation: GuestInvitation, event: Event): string {
-    return `Cześć ${invitation.firstName}! Zapraszamy na "${event.title}" ${event.date.toLocaleDateString('pl-PL', { timeZone: eventZone(event.timeZone) })}. Potwierdź obecność: ${invitation.rsvpUrl}`;
+    return tr('Cześć {{firstName}}! Zapraszamy na "{{title}}" {{date}}. Potwierdź obecność: {{rsvpUrl}}', { firstName: invitation.firstName, title: event.title, date: event.date.toLocaleDateString(getIntlLocale(), { timeZone: eventZone(event.timeZone) }), rsvpUrl: invitation.rsvpUrl });
   }
 
   /**

@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import { Users, CheckCircle, Clock, HelpCircle, XCircle } from 'lucide-react';
 import type { EventRsvpCounts } from '../../../../utils/partyInvitationUtils';
@@ -25,28 +26,28 @@ export default function EventStatsPanel({
     {
       key: 'accepted',
       icon: CheckCircle,
-      label: 'Potwierdzeni',
+      label: tr('Potwierdzeni'),
       value: acceptedCount,
       color: '#24c39b',
     },
     {
       key: 'pending',
       icon: Clock,
-      label: 'Oczekujący',
+      label: tr('Oczekujący'),
       value: pendingCount,
       color: '#f4b64d',
     },
     {
       key: 'maybe',
       icon: HelpCircle,
-      label: 'Niezdecydowani',
+      label: tr('Niezdecydowani'),
       value: maybeCount,
       color: '#9082ff',
     },
     {
       key: 'declined',
       icon: XCircle,
-      label: 'Odmówili',
+      label: tr('Odmówili'),
       value: declinedCount,
       color: '#f47289',
     },
@@ -59,10 +60,10 @@ export default function EventStatsPanel({
       <div className="occasion-rsvp-head">
         <h2>
           <Users size={18} />
-          Odpowiedzi RSVP
+          {tr('Odpowiedzi RSVP')}
         </h2>
         <span>
-          Odpowiedziało <strong>{rate}%</strong>
+          {tr('Odpowiedziało')} <strong>{rate}%</strong>
         </span>
       </div>
       <div className="occasion-track" aria-hidden="true">
@@ -85,7 +86,7 @@ export default function EventStatsPanel({
             type="button"
             key={key}
             aria-pressed={filter === key}
-            title={'Filtruj listę gości: ' + label}
+            title={tr('Filtruj listę gości: ') + label}
             onClick={() => onFilter(filter === key ? 'all' : key)}
           >
             <Icon size={18} color={color} />
@@ -96,21 +97,21 @@ export default function EventStatsPanel({
       </div>
       <dl className="occasion-capacity">
         <div>
-          <dt>Zajęte miejsca</dt>
+          <dt>{tr('Zajęte miejsca')}</dt>
           <dd>
             {guestCount} / {maxGuests}
           </dd>
         </div>
         <div>
-          <dt>Wolne miejsca</dt>
+          <dt>{tr('Wolne miejsca')}</dt>
           <dd>{Math.max(0, maxGuests - guestCount)}</dd>
         </div>
         <div>
-          <dt>Spodziewani goście</dt>
+          <dt>{tr('Spodziewani goście')}</dt>
           <dd>{expectedAttendance}</dd>
         </div>
         <div>
-          <dt>Zaproszenia</dt>
+          <dt>{tr('Zaproszenia')}</dt>
           <dd>{invitationCount}</dd>
         </div>
       </dl>

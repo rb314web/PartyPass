@@ -1,3 +1,4 @@
+import { trMessage } from '../../../i18n/tr';
 // components/dashboard/DashboardHome/ActivityWeather.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -211,7 +212,7 @@ const ActivityWeather: React.FC<ActivityWeatherProps> = ({
 
         {lastActivity ? (
           <div className="activity-weather__content activity-weather__content--activity">
-            <p className="activity-weather__message">{lastActivity.message}</p>
+            <p className="activity-weather__message">{trMessage(lastActivity.message)}</p>
             <span className="activity-weather__time">
               {formatDistanceToNow(new Date(lastActivity.timestamp), {
                 addSuffix: true,

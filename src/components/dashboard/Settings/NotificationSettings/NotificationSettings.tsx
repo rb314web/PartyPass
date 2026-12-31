@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import { Feedback } from '../../../common/Toast/Toast';
 // components/dashboard/Settings/NotificationSettings/NotificationSettings.tsx
 import React, { useState, useEffect } from 'react';
@@ -52,7 +53,7 @@ const NotificationSettings: React.FC = () => {
         setSettings(userSettings);
       } catch (error) {
         console.error('Error loading notification settings:', error);
-        setLoadError('Nie udało się załadować ustawień powiadomień.');
+        setLoadError(tr('Nie udało się załadować ustawień powiadomień.'));
       } finally {
         setIsLoadingSettings(false);
       }
@@ -91,7 +92,7 @@ const NotificationSettings: React.FC = () => {
       setSaveError(
         error instanceof Error
           ? error.message
-          : 'Nie udało się zapisać ustawień powiadomień.'
+          : tr('Nie udało się zapisać ustawień powiadomień.')
       );
       setSaveStatus('error');
     }
@@ -102,7 +103,7 @@ const NotificationSettings: React.FC = () => {
       setTestStatus({
         type: 'email',
         status: 'error',
-        message: 'Brak adresu e-mail użytkownika',
+        message: tr('Brak adresu e-mail użytkownika'),
       });
       return;
     }
@@ -113,19 +114,19 @@ const NotificationSettings: React.FC = () => {
     try {
       await NotificationTriggers.sendTestEmail(
         user.email,
-        user.displayName || 'Użytkownik'
+        user.displayName || tr('Użytkownik')
       );
       setTestStatus({
         type: 'email',
         status: 'success',
-        message: `Wysłano testowy e-mail na ${user.email}. Sprawdź swoją skrzynkę!`,
+        message: tr('Wysłano testowy e-mail na {{email}}. Sprawdź swoją skrzynkę!', { email: user.email }),
       });
     } catch (error) {
       console.error('Error sending test email:', error);
       setTestStatus({
         type: 'email',
         status: 'error',
-        message: 'Nie udało się wysłać. Sprawdź konfigurację EmailJS.',
+        message: tr('Nie udało się wysłać. Sprawdź konfigurację EmailJS.'),
       });
     } finally {
       setTestingEmail(false);
@@ -138,19 +139,19 @@ const NotificationSettings: React.FC = () => {
 
     try {
       if (!('Notification' in window)) {
-        throw new Error('Przeglądarka nie obsługuje lokalnych powiadomień.');
+        throw new Error(tr('Przeglądarka nie obsługuje lokalnych powiadomień.'));
       }
       const permission = Notification.permission === 'default'
         ? await Notification.requestPermission()
         : Notification.permission;
-      if (permission !== 'granted') throw new Error('Zezwól na powiadomienia w ustawieniach przeglądarki.');
+      if (permission !== 'granted') throw new Error(tr('Zezwól na powiadomienia w ustawieniach przeglądarki.'));
       new Notification('PartyPass', {
-        body: 'Test lokalnego powiadomienia przeglądarki.',
+        body: tr('Test lokalnego powiadomienia przeglądarki.'),
         icon: '/logo192.png',
       });
-      setTestStatus({ type: 'push', status: 'success', message: 'Uruchomiono test na tym urządzeniu.' });
+      setTestStatus({ type: 'push', status: 'success', message: tr('Uruchomiono test na tym urządzeniu.') });
     } catch (error) {
-      setTestStatus({ type: 'push', status: 'error', message: error instanceof Error ? error.message : 'Nie udało się uruchomić testu.' });
+      setTestStatus({ type: 'push', status: 'error', message: error instanceof Error ? error.message : tr('Nie udało się uruchomić testu.') });
     } finally {
       setTestingPush(false);
     }
@@ -165,12 +166,12 @@ const NotificationSettings: React.FC = () => {
           className="pp-btn pp-btn--outline"
           onClick={() => setAttempt(n => n + 1)}
         >
-          Spróbuj ponownie
+          {tr('Spróbuj ponownie')}
         </button>
       </div>
     );
   if (isLoadingSettings || !settings)
-    return <p role="status">Ładowanie ustawień…</p>;
+    return <p role="status">{tr('Ładowanie ustawień…')}</p>;
 
   const testResult = (channel: 'email' | 'push') =>
     testStatus?.type === channel && (
@@ -181,11 +182,11 @@ const NotificationSettings: React.FC = () => {
 
   return (
     <form className="notification-settings" onSubmit={handleSave}>
-      <section className="settings-card" aria-label="E-mail">
-        <SectionHeading icon={Mail} title="E-mail" description={user?.email} />
+      <section className="settings-card" aria-label={tr('E-mail')}>
+        <SectionHeading icon={Mail} title={tr('E-mail')} description={user?.email} />
         <SettingsToggle
-          label="Odpowiedzi gości"
-          description="Gdy ktoś odpowie na zaproszenie."
+          label={tr('Odpowiedzi gości')}
+          description={tr('Gdy ktoś odpowie na zaproszenie.')}
           checked={
             settings.email.enabled &&
             settings.email.rsvpUpdates &&
@@ -194,14 +195,14 @@ const NotificationSettings: React.FC = () => {
           onChange={value => handleToggle('guestResponses', value)}
         />
         <SettingsToggle
-          label="Aktualizacje systemowe"
-          description="Ważne zmiany w działaniu PartyPass."
+          label={tr('Aktualizacje systemowe')}
+          description={tr('Ważne zmiany w działaniu PartyPass.')}
           checked={!!settings.email.systemUpdates}
           onChange={value => handleToggle('systemUpdates', value)}
         />
         <SettingsToggle
-          label="Marketing i promocje"
-          description="Newsletter, porady i oferty specjalne."
+          label={tr('Marketing i promocje')}
+          description={tr('Newsletter, porady i oferty specjalne.')}
           checked={!!settings.email.marketing}
           onChange={value => handleToggle('marketing', value)}
         />
@@ -212,15 +213,15 @@ const NotificationSettings: React.FC = () => {
           disabled={testingEmail || !user?.email}
         >
           <Mail size={16} aria-hidden="true" />
-          {testingEmail ? 'Wysyłanie…' : 'Wyślij testowy e-mail'}
+          {testingEmail ? tr('Wysyłanie…') : tr('Wyślij testowy e-mail')}
         </button>
         {testResult('email')}
       </section>
-      <section className="settings-card" aria-label="Powiadomienia push">
+      <section className="settings-card" aria-label={tr('Powiadomienia push')}>
         <SectionHeading
           icon={Bell}
-          title="Powiadomienia push"
-          description="Automatyczne powiadomienia push są niedostępne. Test sprawdza tylko lokalne powiadomienia tej przeglądarki."
+          title={tr('Powiadomienia push')}
+          description={tr('Automatyczne powiadomienia push są niedostępne. Test sprawdza tylko lokalne powiadomienia tej przeglądarki.')}
         />
         <button
           type="button"
@@ -229,30 +230,28 @@ const NotificationSettings: React.FC = () => {
           disabled={testingPush}
         >
           <Bell size={16} aria-hidden="true" />
-          {testingPush ? 'Wysyłanie…' : 'Sprawdź powiadomienie lokalne'}
+          {testingPush ? tr('Wysyłanie…') : tr('Sprawdź powiadomienie lokalne')}
         </button>
         {testResult('push')}
       </section>
       <details className="settings-card notification-settings__info">
         <summary>
           <Info size={18} aria-hidden="true" />
-          SMS, przypomnienia i raporty
+          {tr('SMS, przypomnienia i raporty')}
           <ChevronDown size={18} aria-hidden="true" />
         </summary>
         <p>
-          Powiadomienia SMS dla organizatora, automatyczne przypomnienia dla organizatora i
-          tygodniowe podsumowania są niedostępne.
+          {tr('Powiadomienia SMS dla organizatora, automatyczne przypomnienia dla organizatora i tygodniowe podsumowania są niedostępne.')}
         </p>
         <p>
-          Przypomnienia dla gości ustawisz podczas tworzenia lub edycji
-          wydarzenia. Raport CSV możesz pobrać w{' '}
-          <Link to="/dashboard/analytics">Analityce</Link>.
+          {tr('Przypomnienia dla gości ustawisz podczas tworzenia lub edycji wydarzenia. Raport CSV możesz pobrać w')}{' '}
+          <Link to="/dashboard/analytics">{tr('Analityce')}</Link>.
         </p>
       </details>
       <SettingsActions
         status={saveStatus}
         error={saveError}
-        success="Zapisano ustawienia powiadomień."
+        success={tr('Zapisano ustawienia powiadomień.')}
         dismiss={() => setSaveStatus('idle')}
         disabled={!user?.id}
       />

@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 // components/dashboard/Settings/SecuritySettings/SecuritySettings.tsx
 import React, { useState } from 'react';
 import { Lock, Key, Eye, EyeOff, AlertTriangle, Trash2 } from 'lucide-react';
@@ -9,9 +10,8 @@ import { SectionHeading } from '../SettingsControls';
 import { useToast } from '../../../../hooks/useToast';
 import './SecuritySettings.scss';
 
-const DELETE_CONFIRM_PHRASE = 'USUŃ KONTO';
-
 const SecuritySettings: React.FC = () => {
+  const confirmPhrase = tr('USUŃ KONTO');
   const googleOnly =
     auth.currentUser?.providerData.some(p => p.providerId === 'google.com') &&
     !auth.currentUser?.providerData.some(p => p.providerId === 'password');
@@ -42,12 +42,12 @@ const SecuritySettings: React.FC = () => {
     e.preventDefault();
 
     if (newPassword !== confirmPassword) {
-      showError('Nowe hasła nie są identyczne');
+      showError(tr('Nowe hasła nie są identyczne'));
       return;
     }
 
     if (newPassword.length < 8) {
-      showError('Hasło musi mieć co najmniej 8 znaków');
+      showError(tr('Hasło musi mieć co najmniej 8 znaków'));
       return;
     }
 
@@ -56,7 +56,7 @@ const SecuritySettings: React.FC = () => {
 
     try {
       await changePassword(currentPassword, newPassword);
-      showSuccess('Hasło zostało zmienione');
+      showSuccess(tr('Hasło zostało zmienione'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -78,12 +78,12 @@ const SecuritySettings: React.FC = () => {
 
   const handleDeleteAccount = async () => {
     if (!googleOnly && !deletePassword) {
-      showError('Wprowadź hasło aby usunąć konto');
+      showError(tr('Wprowadź hasło aby usunąć konto'));
       return;
     }
 
-    if (deleteConfirmText !== DELETE_CONFIRM_PHRASE) {
-      showError(`Aby potwierdzić, wpisz dokładnie: ${DELETE_CONFIRM_PHRASE}`);
+    if (deleteConfirmText !== confirmPhrase) {
+      showError(tr('Aby potwierdzić, wpisz dokładnie: {{confirmPhrase}}', { confirmPhrase }));
       return;
     }
 
@@ -92,7 +92,7 @@ const SecuritySettings: React.FC = () => {
 
     try {
       await deleteAccount(deletePassword);
-      showSuccess('Konto zostało pomyślnie usunięte. Żegnamy!');
+      showSuccess(tr('Konto zostało pomyślnie usunięte. Żegnamy!'));
       closeDeleteModal();
     } catch (error) {
       console.error('Błąd podczas usuwania konta:', error);
@@ -104,12 +104,12 @@ const SecuritySettings: React.FC = () => {
   const getPasswordStrength = (password: string) => {
     if (password.length === 0) return { strength: 0, label: '', color: '' };
     if (password.length < 6)
-      return { strength: 25, label: 'Słabe', color: 'var(--error)' };
+      return { strength: 25, label: tr('Słabe'), color: 'var(--error)' };
     if (password.length < 8)
-      return { strength: 50, label: 'Średnie', color: 'var(--secondary)' };
+      return { strength: 50, label: tr('Średnie'), color: 'var(--secondary)' };
     if (password.length < 12)
-      return { strength: 75, label: 'Dobre', color: '#10b981' };
-    return { strength: 100, label: 'Bardzo silne', color: 'var(--success)' };
+      return { strength: 75, label: tr('Dobre'), color: '#10b981' };
+    return { strength: 100, label: tr('Bardzo silne'), color: 'var(--success)' };
   };
 
   const passwordStrength = getPasswordStrength(newPassword);
@@ -119,11 +119,11 @@ const SecuritySettings: React.FC = () => {
       <section className="settings-card security-settings__section">
         <SectionHeading
           icon={Lock}
-          title="Zmiana hasła"
+          title={tr('Zmiana hasła')}
           description={
             googleOnly
-              ? 'Hasłem zarządzasz na swoim koncie Google.'
-              : 'Nowe hasło musi mieć co najmniej 8 znaków.'
+              ? tr('Hasłem zarządzasz na swoim koncie Google.')
+              : tr('Nowe hasło musi mieć co najmniej 8 znaków.')
           }
         />
         {!googleOnly && (
@@ -133,7 +133,7 @@ const SecuritySettings: React.FC = () => {
           >
             <div className="pp-field">
               <label className="pp-label" htmlFor="security-current-password">
-                Obecne hasło
+                {tr('Obecne hasło')}
               </label>
               <div className="pp-input-wrap">
                 <input
@@ -149,7 +149,7 @@ const SecuritySettings: React.FC = () => {
                   type="button"
                   className="security-settings__password-toggle"
                   aria-label={
-                    showPasswords.current ? 'Ukryj hasło' : 'Pokaż hasło'
+                    showPasswords.current ? tr('Ukryj hasło') : tr('Pokaż hasło')
                   }
                   onClick={() => handleTogglePassword('current')}
                 >
@@ -164,7 +164,7 @@ const SecuritySettings: React.FC = () => {
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="security-new-password">
-                Nowe hasło
+                {tr('Nowe hasło')}
               </label>
               <div className="pp-input-wrap">
                 <input
@@ -179,7 +179,7 @@ const SecuritySettings: React.FC = () => {
                 <button
                   type="button"
                   className="security-settings__password-toggle"
-                  aria-label={showPasswords.new ? 'Ukryj hasło' : 'Pokaż hasło'}
+                  aria-label={showPasswords.new ? tr('Ukryj hasło') : tr('Pokaż hasło')}
                   onClick={() => handleTogglePassword('new')}
                 >
                   {showPasswords.new ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -209,7 +209,7 @@ const SecuritySettings: React.FC = () => {
 
             <div className="pp-field">
               <label className="pp-label" htmlFor="security-confirm-password">
-                Potwierdź nowe hasło
+                {tr('Potwierdź nowe hasło')}
               </label>
               <div className="pp-input-wrap">
                 <input
@@ -225,7 +225,7 @@ const SecuritySettings: React.FC = () => {
                   type="button"
                   className="security-settings__password-toggle"
                   aria-label={
-                    showPasswords.confirm ? 'Ukryj hasło' : 'Pokaż hasło'
+                    showPasswords.confirm ? tr('Ukryj hasło') : tr('Pokaż hasło')
                   }
                   onClick={() => handleTogglePassword('confirm')}
                 >
@@ -238,7 +238,7 @@ const SecuritySettings: React.FC = () => {
               </div>
 
               {confirmPassword && newPassword !== confirmPassword && (
-                <span className="pp-field-error">Hasła nie są identyczne</span>
+                <span className="pp-field-error">{tr('Hasła nie są identyczne')}</span>
               )}
             </div>
 
@@ -259,11 +259,11 @@ const SecuritySettings: React.FC = () => {
               }
             >
               {isLoading ? (
-                'Zapisywanie…'
+                tr('Zapisywanie…')
               ) : (
                 <>
                   <Key size={16} />
-                  Zmień hasło
+                  {tr('Zmień hasło')}
                 </>
               )}
             </button>
@@ -274,15 +274,15 @@ const SecuritySettings: React.FC = () => {
       <section className="settings-card security-settings__danger">
         <SectionHeading
           icon={Trash2}
-          title="Usunięcie konta"
-          description="Tej operacji nie można cofnąć."
+          title={tr('Usunięcie konta')}
+          description={tr('Tej operacji nie można cofnąć.')}
         />
-        <p>Razem z kontem usuniesz</p>
+        <p>{tr('Razem z kontem usuniesz')}</p>
         <ul>
-          <li>wszystkie wydarzenia i ich dane,</li>
-          <li>listy gości i odpowiedzi RSVP,</li>
-          <li>historię aktywności,</li>
-          <li>ustawienia i preferencje.</li>
+          <li>{tr('wszystkie wydarzenia i ich dane,')}</li>
+          <li>{tr('listy gości i odpowiedzi RSVP,')}</li>
+          <li>{tr('historię aktywności,')}</li>
+          <li>{tr('ustawienia i preferencje.')}</li>
         </ul>
         <button
           type="button"
@@ -291,14 +291,14 @@ const SecuritySettings: React.FC = () => {
           disabled={isLoading}
         >
           <Trash2 size={16} aria-hidden="true" />
-          Usuń konto
+          {tr('Usuń konto')}
         </button>
       </section>
 
       <Modal
         open={showDeleteModal}
         onClose={closeDeleteModal}
-        title="Potwierdź usunięcie konta"
+        title={tr('Potwierdź usunięcie konta')}
         size="sm"
         icon={<AlertTriangle size={24} />}
         iconVariant="danger"
@@ -311,7 +311,7 @@ const SecuritySettings: React.FC = () => {
               onClick={closeDeleteModal}
               disabled={isLoading}
             >
-              Anuluj
+              {tr('Anuluj')}
             </button>
             <button
               type="button"
@@ -320,10 +320,10 @@ const SecuritySettings: React.FC = () => {
               disabled={
                 isLoading ||
                 (!googleOnly && !deletePassword) ||
-                deleteConfirmText !== DELETE_CONFIRM_PHRASE
+                deleteConfirmText !== confirmPhrase
               }
             >
-              {isLoading ? 'Usuwanie...' : 'Usuń konto'}
+              {isLoading ? tr('Usuwanie...') : tr('Usuń konto')}
             </button>
           </>
         }
@@ -331,21 +331,20 @@ const SecuritySettings: React.FC = () => {
         <div className="security-settings__final-warning">
           <AlertTriangle size={24} />
           <p>
-            <strong>Ostatnie ostrzeżenie!</strong>
+            <strong>{tr('Ostatnie ostrzeżenie!')}</strong>
             <br />
-            Po usunięciu konta rozpocznie się usuwanie danych. Historia
-            rozliczeń pozostanie bez powiązania z kontem.
+            {tr('Po usunięciu konta rozpocznie się usuwanie danych. Historia rozliczeń pozostanie bez powiązania z kontem.')}
           </p>
         </div>
 
         {error && <Feedback type="error">{error}</Feedback>}
 
         {googleOnly ? (
-          <p>Potwierdzisz usunięcie konta w oknie Google.</p>
+          <p>{tr('Potwierdzisz usunięcie konta w oknie Google.')}</p>
         ) : (
           <div className="pp-field">
             <label className="pp-label" htmlFor="delete-password">
-              Wprowadź swoje hasło
+              {tr('Wprowadź swoje hasło')}
             </label>
             <div className="pp-input-wrap">
               <input
@@ -355,14 +354,14 @@ const SecuritySettings: React.FC = () => {
                 value={deletePassword}
                 onChange={e => setDeletePassword(e.target.value)}
                 className="pp-input pp-input--icon-right"
-                placeholder="Twoje hasło"
+                placeholder={tr('Twoje hasło')}
                 disabled={isLoading}
               />
               <button
                 type="button"
                 className="security-settings__password-toggle"
                 aria-label={
-                  showPasswords.delete ? 'Ukryj hasło' : 'Pokaż hasło'
+                  showPasswords.delete ? tr('Ukryj hasło') : tr('Pokaż hasło')
                 }
                 onClick={() => handleTogglePassword('delete')}
               >
@@ -378,7 +377,7 @@ const SecuritySettings: React.FC = () => {
 
         <div className="pp-field">
           <label className="pp-label" htmlFor="delete-confirmation">
-            Wpisz <strong>{DELETE_CONFIRM_PHRASE}</strong>, aby potwierdzić
+            {tr('Wpisz')} <strong>{confirmPhrase}</strong>{tr(', aby potwierdzić')}
           </label>
           <input
             type="text"
@@ -386,7 +385,7 @@ const SecuritySettings: React.FC = () => {
             value={deleteConfirmText}
             onChange={e => setDeleteConfirmText(e.target.value)}
             className="pp-input"
-            placeholder={DELETE_CONFIRM_PHRASE}
+            placeholder={confirmPhrase}
             disabled={isLoading}
             autoComplete="off"
           />

@@ -670,7 +670,24 @@ async function handleProcessRSVPResponse(
     // The timeline must follow the committed reply, regardless of email settings.
     if (response.status !== 'pending') {
       const guestName = guest.name;
-      tx.create(db.collection('activities').doc(), {
+      const activity = db.collection('activities').doc();
+      if (previousStatus !== response.status)
+        tx.create(db.collection('notifications').doc(), {
+          userId: event.userId,
+          eventId: eventRef.id,
+          activityId: activity.id,
+          type: 'activity',
+          priority: 'medium',
+          title: 'Nowa odpowiedź gościa',
+          message: `${guestName}: ${STATUS_LABELS[response.status]} (${event.title || 'Wydarzenie'})`,
+          actionUrl: `/dashboard/events/${eventRef.id}`,
+          actionLabel: 'Zobacz wydarzenie',
+          read: false,
+          timestamp: now,
+          createdAt: now,
+          expiresAt: null,
+        });
+      tx.create(activity, {
         userId: event.userId,
         eventId: eventRef.id,
         eventGuestId: eventGuestRef.id,
@@ -737,7 +754,6 @@ export const readInvitation = functions.https.onCall(async input => {
       const data = guest.data();
       if (
         !event.exists ||
-        event.get('status') === 'cancelled' ||
         !data ||
         data.eventId !== eventId ||
         (await hiddenCompanion(tx, guest, event.get('guestCount')))
@@ -752,14 +768,29 @@ export const readInvitation = functions.https.onCall(async input => {
       };
       const now = Date.now();
       const completed = event.get('status') === 'completed';
-      if (completed || deadline <= now)
+      const cancelled = event.get('status') === 'cancelled';
+      const details = event.data()!;
+      if (cancelled || completed || deadline <= now) {
+        const eventPassed = completed || date.getTime() <= now;
         return {
           meta,
           guest: null,
           event: null,
-          eventPassed: completed || date.getTime() <= now,
+          eventPassed,
+          cancelled,
+          // Until the event starts the guest still needs to know what was called
+          // off or where to go. Afterwards an old link reveals nothing.
+          closed: eventPassed ? null : {
+            timeZone: eventZone(details.timeZone),
+            title: details.title || '',
+            date: date.getTime(),
+            location: details.location || '',
+            organizerEmail: details.organizerEmail || '',
+            organizerPhone: details.organizerPhone || '',
+            status: data.status || 'pending',
+          },
         };
-      const details = event.data()!;
+      }
       const preview = {
         timeZone: eventZone(details.timeZone),
         title: details.title || '',

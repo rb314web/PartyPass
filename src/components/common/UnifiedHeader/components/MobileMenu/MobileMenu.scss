@@ -1,0 +1,291 @@
+.nav-sheet {
+  --sheet-bg: var(--l-bg, var(--bg-primary, #fff));
+  --sheet-ink: var(--l-ink, var(--text-primary, #0f172a));
+  --sheet-muted: var(--l-muted, var(--text-secondary, #64748b));
+  --sheet-line: var(--l-line, rgba(15, 23, 42, 0.1));
+  --sheet-accent: var(--l-accent, #1d4ed8);
+  --sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 27rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--sheet-ink);
+  background: var(--sheet-bg);
+  box-shadow: 0 0 60px rgba(8, 10, 24, 0.35);
+  transition: transform 0.5s var(--sheet-ease);
+
+  &::backdrop {
+    background: rgba(8, 10, 24, 0.55);
+    transition: opacity 0.4s ease;
+  }
+
+  // Leaving starts gently: the entry curve would snap the panel away.
+  &[data-closing] {
+    pointer-events: none;
+    transform: translateX(105%);
+    transition: transform 0.42s cubic-bezier(0.45, 0, 0.15, 1);
+
+    &::backdrop {
+      opacity: 0;
+    }
+  }
+
+  &[open] {
+    // Content follows the panel: links one by one, then the footer.
+    li {
+      animation: nav-sheet-link 0.55s var(--sheet-ease) both;
+      animation-delay: calc(90ms + var(--i) * 40ms);
+
+      &::before {
+        animation: nav-sheet-line 0.6s var(--sheet-ease) both;
+        animation-delay: calc(140ms + var(--i) * 40ms);
+      }
+    }
+
+    .nav-sheet__close svg {
+      animation: nav-sheet-icon 0.5s var(--sheet-ease) 0.12s both;
+    }
+
+    .nav-sheet__foot {
+      animation: nav-sheet-foot 0.55s var(--sheet-ease) 0.26s both;
+    }
+  }
+
+  // On phones the panel covers the page, so blur would only cost frames.
+  @media (min-width: 480px) {
+    &::backdrop {
+      backdrop-filter: blur(6px);
+    }
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-gutter: auto;
+    overscroll-behavior: contain;
+    padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  }
+
+  &__top {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+
+  &__logo,
+  &__close {
+    border: 0;
+    padding: 0;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+  }
+
+  &__logo {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font: inherit;
+
+    .logo__text {
+      display: flex;
+      align-items: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .logo__text--accent {
+      color: var(--sheet-accent);
+    }
+  }
+
+  &__close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+  }
+
+  &__nav {
+    display: flex;
+    flex: 1 0 auto;
+    padding: 0.5rem 0;
+
+    ul {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      position: relative;
+      min-height: 3rem;
+
+      & + li::before {
+        position: absolute;
+        inset: 0 0 auto;
+        height: 1px;
+        background: var(--sheet-line);
+        content: '';
+        transform-origin: left;
+      }
+    }
+
+    a {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      color: inherit;
+      font-size: 1.0625rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition:
+        color 0.2s ease,
+        transform 0.35s var(--sheet-ease);
+
+      &[aria-current] {
+        color: var(--sheet-accent);
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--sheet-accent);
+          transform: translateX(6px);
+        }
+      }
+
+      &:active {
+        color: var(--sheet-accent);
+        transform: translateX(6px);
+      }
+    }
+  }
+
+  &__foot {
+    display: grid;
+    flex-shrink: 0;
+    gap: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sheet-line);
+  }
+
+  &__settings {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__user {
+    display: grid;
+    margin: 0;
+    overflow-wrap: anywhere;
+
+    span {
+      color: var(--sheet-muted);
+      font-size: 0.875rem;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  &__action {
+    flex: 1 1 auto;
+    min-height: 52px;
+    padding: 0 1.1rem;
+    border: 1px solid var(--sheet-line);
+    border-radius: 12px;
+    color: inherit;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.25s var(--sheet-ease);
+
+    &:active {
+      transform: scale(0.97);
+    }
+
+    &--primary {
+      border-color: transparent;
+      color: #fff;
+      background: linear-gradient(
+        135deg,
+        var(--l-btn-from, #2563eb),
+        var(--l-btn-to, #1d4ed8)
+      );
+    }
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--sheet-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::backdrop,
+    & *,
+    & *::before {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@starting-style {
+  .nav-sheet[open] {
+    transform: translateX(105%);
+  }
+
+  .nav-sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@keyframes nav-sheet-link {
+  from {
+    opacity: 0;
+    transform: translateX(2.5rem);
+  }
+}
+
+@keyframes nav-sheet-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes nav-sheet-icon {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.5);
+  }
+}
+
+@keyframes nav-sheet-foot {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}

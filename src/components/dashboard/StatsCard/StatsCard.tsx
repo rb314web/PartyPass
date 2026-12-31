@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/tr';
 // components/dashboard/StatsCard/StatsCard.tsx
 import React from 'react';
 import { LucideProps } from 'lucide-react';
@@ -189,7 +190,7 @@ const StatsCard: React.FC<StatsCardProps> = ({
   };
 
   const progressValue = visualData?.type === 'progress' ? (visualData.value ?? 0) : 0;
-  const statusText = trend === 'up' ? 'Wzrost' : 'Spadek';
+  const statusText = trend === 'up' ? tr('Wzrost') : tr('Spadek');
 
   return (
     <div className={`stats-card stats-card--${color}`}>

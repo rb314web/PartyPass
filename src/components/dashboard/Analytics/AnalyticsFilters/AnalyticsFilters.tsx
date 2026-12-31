@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 // components/dashboard/Analytics/AnalyticsFilters/AnalyticsFilters.tsx
 import React, { useState } from 'react';
 import { Filter, X, Search, ChevronDown, RotateCcw } from 'lucide-react';
@@ -38,19 +40,19 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
     onFiltersChange({ ...filters, ...patch });
   const { dateRange, guestCountRange, searchQuery } = filters;
   const statuses: Record<string, string> = {
-    active: 'Aktywne',
-    completed: 'Zakończone',
-    cancelled: 'Anulowane',
-    draft: 'Szkice',
+    active: tr('Aktywne'),
+    completed: tr('Zakończone'),
+    cancelled: tr('Odwołane'),
+    draft: tr('Szkice'),
   };
   const groups = [
-    { field: 'status', label: 'Status', items: Object.keys(statuses) },
+    { field: 'status', label: tr('Status'), items: Object.keys(statuses) },
     {
       field: 'eventTypes',
-      label: 'Rodzaj wydarzenia',
+      label: tr('Rodzaj wydarzenia'),
       items: availableEventTypes,
     },
-    { field: 'locations', label: 'Lokalizacja', items: availableLocations },
+    { field: 'locations', label: tr('Lokalizacja'), items: availableLocations },
   ] as const;
   const resetRange = { min: 0, max: null };
   const resetDates = { start: null, end: null };
@@ -72,8 +74,8 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
   if (dateRange.start || dateRange.end)
     chips.push({
       label: [
-        dateRange.start && 'Od ' + dateRange.start.toLocaleDateString('pl-PL'),
-        dateRange.end && 'Do ' + dateRange.end.toLocaleDateString('pl-PL'),
+        dateRange.start && tr('Od ') + dateRange.start.toLocaleDateString(getIntlLocale()),
+        dateRange.end && tr('Do ') + dateRange.end.toLocaleDateString(getIntlLocale()),
       ]
         .filter(Boolean)
         .join(' · '),
@@ -82,7 +84,7 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
   if (guestCountRange.min || guestCountRange.max !== null)
     chips.push({
       label:
-        'Goście · ' +
+        tr('Goście · ') +
         guestCountRange.min +
         ' – ' +
         (guestCountRange.max ?? '∞'),
@@ -99,7 +101,7 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
     });
   return (
     <section
-      aria-label="Filtry raportu"
+      aria-label={tr('Filtry raportu')}
       className={'analytics-filters ' + className}
     >
       <div className="analytics-filters__bar">
@@ -107,15 +109,15 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
           <Search size={21} aria-hidden />
           <input
             type="search"
-            aria-label="Szukaj w analityce"
-            placeholder="Wydarzenie lub miejsce"
+            aria-label={tr('Szukaj w analityce')}
+            placeholder={tr('Wydarzenie lub miejsce')}
             value={searchQuery}
             onChange={e => update({ searchQuery: e.target.value })}
           />
           {searchQuery && (
             <button
               type="button"
-              aria-label="Wyczyść wyszukiwanie"
+              aria-label={tr('Wyczyść wyszukiwanie')}
               onClick={() => update({ searchQuery: '' })}
             >
               <X size={18} />
@@ -129,13 +131,13 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
           onClick={() => setIsExpanded(!isExpanded)}
         >
           <Filter size={17} />
-          Filtry{chips.length > 0 && ' (' + chips.length + ')'}
+          {tr('Filtry{{value}}', { value: chips.length > 0 && ' (' + chips.length + ')' })}
           <ChevronDown size={16} />
         </button>
         <button
           type="button"
-          aria-label="Resetuj filtry"
-          title="Resetuj filtry"
+          aria-label={tr('Resetuj filtry')}
+          title={tr('Resetuj filtry')}
           disabled={!chips.length && !searchQuery}
           onClick={reset}
         >
@@ -148,11 +150,11 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
         className="analytics-filters__options"
       >
         <fieldset>
-          <legend>Data wydarzenia</legend>
+          <legend>{tr('Data wydarzenia')}</legend>
           <div className="analytics-filters__pair">
             {(['start', 'end'] as const).map(key => (
               <label key={key}>
-                {key === 'start' ? 'Od' : 'Do'}
+                {key === 'start' ? tr('Od') : tr('Do')}
                 <input
                   type="date"
                   value={dateRange[key]?.toLocaleDateString('sv-SE') ?? ''}
@@ -172,15 +174,15 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
           </div>
         </fieldset>
         <fieldset>
-          <legend>Liczba gości</legend>
+          <legend>{tr('Liczba gości')}</legend>
           <div className="analytics-filters__pair">
             {(['min', 'max'] as const).map(key => (
               <label key={key}>
-                {key === 'min' ? 'Minimum' : 'Maksimum'}
+                {key === 'min' ? tr('Minimum') : tr('Maksimum')}
                 <input
                   type="number"
                   min="0"
-                  placeholder={key === 'min' ? '0' : 'Bez limitu'}
+                  placeholder={key === 'min' ? '0' : tr('Bez limitu')}
                   value={
                     key === 'min' && !guestCountRange.min
                       ? ''
@@ -207,7 +209,7 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
           <fieldset key={field}>
             <legend>{label}</legend>
             <div className="analytics-filters__list">
-              {!items.length && 'Brak danych'}
+              {!items.length && tr('Brak danych')}
               {items.map(item => (
                 <label key={item}>
                   <input
@@ -228,7 +230,7 @@ const AnalyticsFilters: React.FC<AnalyticsFiltersProps> = ({
             <button
               type="button"
               key={label}
-              aria-label={'Usuń filtr ' + label}
+              aria-label={tr('Usuń filtr ') + label}
               onClick={remove}
             >
               {label}

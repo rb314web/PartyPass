@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React, { useId, useMemo, useState } from 'react';
 import './TrendsChart.scss';
 
@@ -12,8 +13,8 @@ interface TrendsChartProps {
 }
 
 const SERIES = [
-  { key: 'events' as const, label: 'Wydarzenia', color: '#7b9ae8' },
-  { key: 'guests' as const, label: 'Goście', color: '#6db89a' },
+  { key: 'events' as const, get label() { return tr('Wydarzenia'); }, color: '#7b9ae8' },
+  { key: 'guests' as const, get label() { return tr('Goście'); }, color: '#6db89a' },
 ];
 
 const CHART = {
@@ -89,7 +90,7 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data }) => {
   if (data.length === 0) {
     return (
       <div className="trends-chart trends-chart--empty">
-        <p>Brak danych do wyświetlenia</p>
+        <p>{tr('Brak danych do wyświetlenia')}</p>
       </div>
     );
   }
@@ -115,7 +116,7 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data }) => {
           viewBox={`0 0 ${CHART.width} ${CHART.height}`}
           className="trends-chart__svg"
           role="img"
-          aria-label="Trendy wydarzeń i gości w wybranym okresie"
+          aria-label={tr('Trendy wydarzeń i gości w wybranym okresie')}
         >
           <defs>
             <linearGradient
@@ -241,8 +242,8 @@ const TrendsChart: React.FC<TrendsChartProps> = ({ data }) => {
             }}
           >
             <strong>{groups[activeIndex].month}</strong>
-            <span>Wydarzenia: {groups[activeIndex].events}</span>
-            <span>Goście: {groups[activeIndex].guests}</span>
+            <span>{tr('Wydarzenia: {{events}}', { events: groups[activeIndex].events })}</span>
+            <span>{tr('Goście: {{guests}}', { guests: groups[activeIndex].guests })}</span>
           </div>
         )}
       </div>

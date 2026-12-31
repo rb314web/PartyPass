@@ -9,8 +9,8 @@ it('lets the organizer choose both times independently and warns when RSVP close
       <ReminderOptions
         days={days}
         onChange={setDays}
-        start="2099-08-10T18:00"
-        deadline="2099-08-08T19:00"
+        start={new Date('2099-08-10T18:00Z')}
+        deadline={new Date('2099-08-08T19:00Z')}
       />
     );
   }

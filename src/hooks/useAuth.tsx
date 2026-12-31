@@ -1,3 +1,4 @@
+import { tr } from '../i18n/tr';
 // hooks/useAuth.tsx
 import React, {
   createContext,
@@ -19,6 +20,8 @@ interface AuthContextType {
   register: (userData: RegisterData) => Promise<void>;
   logout: () => void;
   loading: boolean;
+  /** Pierwszy odczyt sesji. Operacje na koncie nie mogą odmontować formularza. */
+  initializing: boolean;
   error: string | null;
   clearError: () => void;
   updateProfile: (data: UpdateProfileData) => Promise<void>;
@@ -49,6 +52,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [initializing, setInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +78,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     const unsubscribe = AuthService.onAuthStateChanged(user => {
       setUser(user);
       setLoading(false);
+      setInitializing(false);
     });
 
     return unsubscribe;
@@ -131,7 +136,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
 
   const updateProfile = async (data: UpdateProfileData): Promise<void> => {
     if (!user) {
-      throw new Error('Użytkownik nie jest zalogowany');
+      throw new Error(tr('Użytkownik nie jest zalogowany'));
     }
 
     setError(null);
@@ -224,6 +229,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         register,
         logout,
         loading,
+        initializing,
         error,
         clearError,
         updateProfile,

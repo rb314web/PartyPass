@@ -8,7 +8,6 @@ beforeAll(async () => {
   await i18n.changeLanguage('pl');
 });
 
-
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -24,19 +23,15 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
-// Mock window.ResizeObserver
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+class ObserverStub {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+  takeRecords = vi.fn(() => []);
+}
 
-// Mock IntersectionObserver
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+vi.stubGlobal('ResizeObserver', ObserverStub);
+vi.stubGlobal('IntersectionObserver', ObserverStub);
 
 // Mock window.navigator.onLine
 Object.defineProperty(window.navigator, 'onLine', {
@@ -63,7 +58,7 @@ Object.defineProperty(window.navigator, 'serviceWorker', {
 Object.defineProperty(window.navigator, 'geolocation', {
   writable: true,
   value: {
-    getCurrentPosition: vi.fn().mockImplementation((success) =>
+    getCurrentPosition: vi.fn().mockImplementation(success =>
       success({
         coords: {
           latitude: 52.2297,
@@ -76,17 +71,3 @@ Object.defineProperty(window.navigator, 'geolocation', {
     clearWatch: vi.fn(),
   },
 });
-
-// Mock TextEncoder and TextDecoder for Firebase
-global.TextEncoder = vi.fn().mockImplementation(() => ({
-  encode: vi.fn(),
-}));
-global.TextDecoder = vi.fn().mockImplementation(() => ({
-  decode: vi.fn(),
-}));
-
-// Mock ReadableStream for Firebase
-global.ReadableStream = vi.fn().mockImplementation(() => ({
-  getReader: vi.fn(),
-  locked: false,
-}));

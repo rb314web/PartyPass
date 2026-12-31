@@ -1,3 +1,4 @@
+import { getIntlLocale } from '../utils/locale';
 import { wallTime } from '../utils/eventWallTime';
 import React, { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ type Formats = Pick<UserAppearanceSettings, 'dateFormat' | 'timeFormat'>;
 
 export function createDateFormats(settings?: Formats) {
   function date(value: Date, timeZone?: string) {
-    if (!settings) return value.toLocaleDateString('pl-PL', {timeZone});
+    if (!settings) return value.toLocaleDateString(getIntlLocale(), {timeZone});
     const [year, month, day] = timeZone
       ? wallTime(value, timeZone).slice(0,10).split('-')
       : [String(value.getFullYear()), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')];
@@ -18,7 +19,7 @@ export function createDateFormats(settings?: Formats) {
   }
   function time(value: Date, timeZone?: string) {
     const short = settings?.timeFormat === '12h';
-    return value.toLocaleTimeString(short ? 'en-US' : 'pl-PL', {
+    return value.toLocaleTimeString(short ? 'en-US' : getIntlLocale(), {
       timeZone, hour: short ? 'numeric' : '2-digit', minute: '2-digit', hour12: short,
     });
   }

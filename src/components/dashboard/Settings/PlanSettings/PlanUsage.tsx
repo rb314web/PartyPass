@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import { useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
@@ -40,7 +41,7 @@ function UsageRow({
         {label}
       </div>
       <span>
-        <strong>{used}</strong> {unlimited ? '· Bez limitu' : `/ ${limit}`}
+        <strong>{used}</strong> {unlimited ? tr('· Bez limitu') : `/ ${limit}`}
       </span>
       {!unlimited && (
         <div
@@ -50,7 +51,7 @@ function UsageRow({
           aria-valuemin={0}
           aria-valuemax={limit}
           aria-valuenow={Math.min(used, limit)}
-          aria-valuetext={`${used} z ${limit}`}
+          aria-valuetext={tr('{{part}} z {{total}}', { part: used, total: limit })}
           data-level={level}
         >
           <div style={{ width: `${percent}%` }} />
@@ -82,18 +83,18 @@ export function PlanUsage({
 
   return (
     <section className="settings-card plan-settings__usage">
-      <SectionHeading icon={Gauge} title="Wykorzystanie limitów" />
+      <SectionHeading icon={Gauge} title={tr('Wykorzystanie limitów')} />
       {events.data && (
         <>
           <UsageRow
             icon={CalendarDays}
-            label="Wydarzenia"
+            label={tr('Wydarzenia')}
             used={events.data.totalEvents}
             limit={limits.events}
           />
           <UsageRow
             icon={UsersRound}
-            label="Miejsca we wszystkich wydarzeniach"
+            label={tr('Miejsca we wszystkich wydarzeniach')}
             used={events.data.totalGuests}
             limit={limits.guests}
           />
@@ -102,17 +103,17 @@ export function PlanUsage({
       {contacts.data !== undefined && (
         <UsageRow
           icon={ContactRound}
-          label="Kontakty"
+          label={tr('Kontakty')}
           used={contacts.data}
           limit={limits.contacts}
         />
       )}
       {(events.isPending || contacts.isPending) && (
-        <span role="status">Ładowanie statystyk…</span>
+        <span role="status">{tr('Ładowanie statystyk…')}</span>
       )}
       {(events.isError || contacts.isError) && (
         <div className="plan-settings__retry" role="alert">
-          Nie udało się pobrać wszystkich statystyk.
+          {tr('Nie udało się pobrać wszystkich statystyk.')}
           <button
             type="button"
             className="pp-btn pp-btn--outline"
@@ -121,7 +122,7 @@ export function PlanUsage({
               if (contacts.isError) void contacts.refetch();
             }}
           >
-            Spróbuj ponownie
+            {tr('Spróbuj ponownie')}
           </button>
         </div>
       )}

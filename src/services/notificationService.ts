@@ -199,12 +199,14 @@ class NotificationService {
   }
 
   // Delete expired notifications
-  async deleteExpired(): Promise<void> {
+  async deleteExpired(userId: string): Promise<void> {
     try {
       const now = new Date();
       const q = query(
         collection(db, this.collection),
-        where('expiresAt', '<=', Timestamp.fromDate(now))
+        where('userId', '==', userId),
+        where('expiresAt', '<=', Timestamp.fromDate(now)),
+        limit(200)
       );
 
       const snapshot = await getDocs(q);
@@ -290,7 +292,7 @@ class NotificationService {
       case 'event_deleted':
         return 'Usunięte wydarzenie';
       case 'event_cancelled':
-        return 'Anulowane wydarzenie';
+        return 'Odwołane wydarzenie';
       case 'contact_added':
         return 'Nowy kontakt';
       case 'contact_updated':

@@ -1,3 +1,5 @@
+import { tr } from '../../../i18n/tr';
+import { getIntlLocale } from '../../../utils/locale';
 // components/dashboard/UpcomingEvents/UpcomingEvents.tsx
 import React from 'react';
 import { eventZone, daysUntilEvent } from '../../../utils/eventWallTime';
@@ -34,11 +36,11 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
   const getDaysUntil = (event: Event) => {
     const timeZone = eventZone(event.timeZone);
     const diffDays = daysUntilEvent(event.date, timeZone);
-    if (diffDays < 0) return 'Minęło';
-    if (diffDays === 0) return 'Dzisiaj';
-    if (diffDays === 1) return 'Jutro';
-    if (diffDays < 7) return `Za ${diffDays} dni`;
-    return event.date.toLocaleDateString('pl-PL',{timeZone,day:'2-digit',month:'long'});
+    if (diffDays < 0) return tr('Minęło');
+    if (diffDays === 0) return tr('Dzisiaj');
+    if (diffDays === 1) return tr('Jutro');
+    if (diffDays < 7) return tr('Za {{days}} dni', { days: diffDays });
+    return event.date.toLocaleDateString(getIntlLocale(),{timeZone,day:'2-digit',month:'long'});
   };
 
   if (isLoading) {
@@ -47,7 +49,7 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
         <LoadingSpinner 
           variant="full"
           icon={<Calendar />}
-          title="Ładowanie nadchodzących wydarzeń..."
+          title={tr('Ładowanie nadchodzących wydarzeń...')}
         />
       </div>
     );
@@ -58,12 +60,12 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
       {events.length === 0 ? (
         <div className="upcoming-events__empty">
           <Calendar size={48} />
-          <p>Brak nadchodzących wydarzeń</p>
+          <p>{tr('Brak nadchodzących wydarzeń')}</p>
           <button
             className="upcoming-events__create-btn"
             onClick={handleCreateEvent}
           >
-            Stwórz pierwsze wydarzenie
+            {tr('Stwórz pierwsze wydarzenie')}
           </button>
         </div>
       ) : (
@@ -86,7 +88,7 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
                 <div className="upcoming-events__details">
                   <div className="upcoming-events__detail">
                     <Clock size={16} />
-                    <span>{event.date.toLocaleString('pl-PL',{timeZone:eventZone(event.timeZone),dateStyle:'short',timeStyle:'short'})}</span>
+                    <span>{event.date.toLocaleString(getIntlLocale(),{timeZone:eventZone(event.timeZone),dateStyle:'short',timeStyle:'short'})}</span>
                   </div>
                   <div className="upcoming-events__detail">
                     <MapPin size={16} />
@@ -95,7 +97,7 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
                   <div className="upcoming-events__detail">
                     <Users size={16} />
                     <span>
-                      {stats.accepted}/{stats.total} potwierdzeń
+                      {tr('{{accepted}}/{{total}} potwierdzeń', { accepted: stats.accepted, total: stats.total })}
                     </span>
                   </div>
                 </div>
@@ -111,8 +113,7 @@ const UpcomingEvents: React.FC<UpcomingEventsProps> = ({ events, isLoading = fal
                       />
                     </div>
                     <span className="upcoming-events__progress-text">
-                      {Math.round((stats.accepted / stats.total) * 100)}%
-                      potwierdzeń
+                      {tr('{{value}}% potwierdzeń', { value: Math.round((stats.accepted / stats.total) * 100) })}
                     </span>
                   </div>
                 )}

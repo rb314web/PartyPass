@@ -1,3 +1,5 @@
+import { tr } from '../../../i18n/tr';
+import { getIntlLocale } from '../../../utils/locale';
 // components/dashboard/DashboardHome/ActivityOverview.tsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -40,7 +42,7 @@ const ActivityOverview: React.FC<ActivityOverviewProps> = ({
   const navigate = useNavigate();
 
   const formatResponseTime = (timestamp: string | Date) => {
-    return new Date(timestamp).toLocaleDateString('pl-PL', {
+    return new Date(timestamp).toLocaleDateString(getIntlLocale(), {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',
@@ -56,7 +58,7 @@ const ActivityOverview: React.FC<ActivityOverviewProps> = ({
           <div className="activity-overview__icon-circle activity-overview__icon-circle--purple">
             <MessageSquare size={18} strokeWidth={2} />
           </div>
-          <h3 className="activity-overview__title">Ostatnie akcje</h3>
+          <h3 className="activity-overview__title">{tr('Ostatnie akcje')}</h3>
         </div>
 
         <div className="activity-overview__content">
@@ -86,7 +88,7 @@ const ActivityOverview: React.FC<ActivityOverviewProps> = ({
                   <div className="activity-overview__info">
                     <span className="activity-overview__name">{response.name}</span>
                     <span className="activity-overview__meta">
-                      {response.type === 'guest_accepted' ? 'Potwierdził' : 'Odrzucił'}
+                      {response.type === 'guest_accepted' ? tr('Potwierdził') : tr('Odrzucił')}
                     </span>
                   </div>
                   <span className="activity-overview__time">
@@ -98,7 +100,7 @@ const ActivityOverview: React.FC<ActivityOverviewProps> = ({
           ) : (
             <div className="activity-overview__empty">
               <MessageSquare size={32} opacity={0.2} />
-              <p>Brak ostatnich akcji</p>
+              <p>{tr('Brak ostatnich akcji')}</p>
             </div>
           )}
         </div>
@@ -107,7 +109,7 @@ const ActivityOverview: React.FC<ActivityOverviewProps> = ({
           className="activity-overview__link"
           onClick={() => navigate('/dashboard/activities')}
         >
-          <span>Zobacz więcej</span>
+          <span>{tr('Zobacz więcej')}</span>
           <ArrowRight size={14} />
         </button>
       </div>

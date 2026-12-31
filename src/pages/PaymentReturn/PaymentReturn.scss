@@ -1,7 +1,7 @@
 // pages/PaymentReturn/PaymentReturn.scss
 .payment-return {
   min-height: 100vh;
-  background: var(--gray-50);
+  background: var(--dashboard-canvas);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,31 +13,31 @@
   }
 
   &__card {
-    background: white;
+    background: var(--bg-primary);
     border-radius: var(--radius-xl);
     padding: var(--space-3xl);
     text-align: center;
     box-shadow: var(--shadow-lg);
-    border: 1px solid var(--gray-200);
+    border: 1px solid var(--border-primary);
   }
 
   &__icon {
     margin-bottom: var(--space-xl);
 
     &--success {
-      color: var(--green-600);
+      color: var(--color-success);
     }
 
     &--error {
-      color: var(--red-600);
+      color: var(--color-error);
     }
 
     &--warning {
-      color: var(--yellow-600);
+      color: var(--color-warning);
     }
 
     &--processing {
-      color: var(--blue-600);
+      color: var(--icon-badge-color);
       animation: spin 1s linear infinite;
     }
   }
@@ -46,18 +46,18 @@
     font-size: var(--text-2xl);
     font-weight: var(--font-bold);
     margin: 0 0 var(--space-lg) 0;
-    color: var(--gray-900);
+    color: var(--text-primary);
   }
 
   &__message {
     font-size: var(--text-lg);
-    color: var(--gray-600);
+    color: var(--text-secondary);
     margin: 0 0 var(--space-xl) 0;
     line-height: 1.6;
   }
 
   &__details {
-    background: var(--gray-50);
+    background: var(--bg-secondary);
     border-radius: var(--radius-lg);
     padding: var(--space-xl);
     margin: var(--space-xl) 0;
@@ -67,7 +67,7 @@
       margin: 0 0 var(--space-lg) 0;
       font-size: var(--text-lg);
       font-weight: var(--font-semibold);
-      color: var(--gray-900);
+      color: var(--text-primary);
       text-align: center;
     }
   }
@@ -77,19 +77,19 @@
     justify-content: space-between;
     align-items: center;
     padding: var(--space-md) 0;
-    border-bottom: 1px solid var(--gray-200);
+    border-bottom: 1px solid var(--border-primary);
 
     &:last-child {
       border-bottom: none;
     }
 
     span:first-child {
-      color: var(--gray-600);
+      color: var(--text-secondary);
       font-weight: 500;
     }
 
     span:last-child {
-      color: var(--gray-900);
+      color: var(--text-primary);
       font-weight: 600;
     }
   }
@@ -121,46 +121,28 @@
       cursor: not-allowed;
     }
 
-    &--success {
-      background: var(--green-600);
-      color: white;
-
-      &:hover:not(:disabled) {
-        background: var(--green-700);
-        transform: translateY(-1px);
-      }
-    }
-
+    &--success,
     &--failed,
-    &--cancelled {
-      background: var(--red-600);
-      color: white;
-
-      &:hover:not(:disabled) {
-        background: var(--red-700);
-        transform: translateY(-1px);
-      }
-    }
-
+    &--cancelled,
     &--review,
     &--waiting,
     &--processing {
-      background: var(--blue-600);
-      color: white;
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-text);
 
       &:hover:not(:disabled) {
-        background: var(--blue-700);
+        background: var(--btn-primary-hover);
         transform: translateY(-1px);
       }
     }
 
     &--secondary {
-      background: var(--gray-200);
-      color: var(--gray-700);
-      border: 1px solid var(--gray-300);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-secondary);
 
       &:hover:not(:disabled) {
-        background: var(--gray-300);
+        background: var(--bg-tertiary);
         transform: translateY(-1px);
       }
     }

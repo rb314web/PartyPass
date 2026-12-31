@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import './WeekdayHeatmap.scss';
 
@@ -12,7 +13,7 @@ const WeekdayHeatmap: React.FC<WeekdayHeatmapProps> = ({ data }) => {
   if (total === 0) {
     return (
       <div className="weekday-heatmap weekday-heatmap--empty">
-        <p>Brak wydarzeń w wybranym okresie</p>
+        <p>{tr('Brak wydarzeń w wybranym okresie')}</p>
       </div>
     );
   }

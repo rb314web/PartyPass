@@ -9,7 +9,7 @@ const DEFAULT_EVENT_DURATION_MS = 3 * 60 * 60 * 1000;
 export function getRsvpResponseDeadline(
   event: Pick<Event, 'rsvpDeadline' | 'date'>
 ): { date: Date; hasCustomDeadline: boolean } {
-  if (event.rsvpDeadline) {
+  if (event.rsvpDeadline && event.rsvpDeadline < event.date) {
     return {
       date: new Date(event.rsvpDeadline),
       hasCustomDeadline: true,
@@ -21,16 +21,8 @@ export function getRsvpResponseDeadline(
   };
 }
 
-export function resolveRsvpDeadlineFromDates(
-  rsvpDeadline: Date | undefined | null,
-  eventDate: Date
-): Date {
-  if (rsvpDeadline) return new Date(rsvpDeadline);
-  return new Date(eventDate);
-}
-
 export function isRsvpDeadlinePassed(deadline: Date, now = Date.now()): boolean {
-  return deadline.getTime() < now;
+  return deadline.getTime() <= now;
 }
 
 export function formatRsvpDeadlineLabel(deadline: Date, timeZone = 'Europe/Warsaw'): string {

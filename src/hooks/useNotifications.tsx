@@ -56,15 +56,14 @@ export const useNotifications = (limit = 20): UseNotificationsReturn => {
 
   // Clean up expired notifications periodically
   useEffect(() => {
-    const cleanupInterval = setInterval(
-      () => {
-        notificationService.deleteExpired();
-      },
-      60 * 60 * 1000
-    ); // Every hour
+    if (!user?.id) return;
+    const userId = user.id;
+    const cleanup = () => void notificationService.deleteExpired(userId);
+    cleanup();
+    const cleanupInterval = setInterval(cleanup, 60 * 60 * 1000); // Every hour
 
     return () => clearInterval(cleanupInterval);
-  }, []);
+  }, [user?.id]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 

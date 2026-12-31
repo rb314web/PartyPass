@@ -1,3 +1,4 @@
+import { tr } from '../../../../i18n/tr';
 import React from 'react';
 import { Bell, Mail, Send } from 'lucide-react';
 import { Event } from '../../../../types';
@@ -25,22 +26,22 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
       <Modal
         open
         onClose={onClose}
-        title="Zaproszenia"
+        title={tr('Zaproszenia')}
         icon={<Send size={20} />}
         size="lg"
         closeDisabled={!!vm.previewToken || vm.phase === 'sending'}
-        ariaLabel="Zaproszenia"
+        ariaLabel={tr('Zaproszenia')}
       >
         <div className="inv-modal inv-modal--embedded">
           <p className="inv-modal__meta">
-            {event.title} · {vm.invitations.length} gości ·{' '}
-            {vm.filterCounts.pending} bez odpowiedzi
+            {tr('{{title}} · {{length}} gości ·', { title: event.title, length: vm.invitations.length })}{' '}
+            {tr('{{pending}} bez odpowiedzi', { pending: vm.filterCounts.pending })}
           </p>
 
           <div
             className="inv-modal__segments"
             role="tablist"
-            aria-label="Typ wiadomości"
+            aria-label={tr('Typ wiadomości')}
           >
             <button
               type="button"
@@ -51,7 +52,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
               onClick={() => vm.setKind('invitation')}
             >
               <Mail size={16} />
-              Zaproszenie
+              {tr('Zaproszenie')}
             </button>
             <button
               type="button"
@@ -62,19 +63,20 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
               onClick={() => vm.setKind('reminder')}
             >
               <Bell size={16} />
-              Przypomnienie
+              {tr('Przypomnienie')}
             </button>
           </div>
 
-          {vm.resume && vm.method === 'email' && <p role="status">Przywrócono odbiorców przerwanej wysyłki. Sprawdź ponownie temat i treść przed wznowieniem.</p>}
-          {vm.historyError && <p role="alert">Nie udało się odczytać historii. Sprawdź poprzednie wysyłki przed ponowieniem.</p>}
+          {vm.resume && vm.method === 'email' && <p role="status">{tr('Przywrócono odbiorców przerwanej wysyłki. Sprawdź ponownie temat i treść przed wznowieniem.')}</p>}
+          {vm.copyNotice && !vm.previewGuest && <p role="status">{vm.copyNotice}</p>}
+          {vm.historyError && <p role="alert">{tr('Nie udało się odczytać historii. Sprawdź poprzednie wysyłki przed ponowieniem.')}</p>}
           {vm.loading ? (
             <div className="inv-modal__loading">
               <LoadingSpinner
                 variant="full"
                 icon={<Mail />}
-                title="Przygotowanie zaproszeń"
-                subtitle="Generuję linki RSVP…"
+                title={tr('Przygotowanie zaproszeń')}
+                subtitle={tr('Generuję linki RSVP…')}
               />
             </div>
           ) : vm.loadError ? (
@@ -85,7 +87,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
                 className="pp-btn pp-btn--outline"
                 onClick={vm.reload}
               >
-                Spróbuj ponownie
+                {tr('Spróbuj ponownie')}
               </button>
             </div>
           ) : (
@@ -140,6 +142,7 @@ const InvitationManager: React.FC<InvitationManagerProps> = ({
           guest={vm.previewGuest}
           onClose={() => vm.setPreviewToken(null)}
           onCopy={vm.copyLink}
+          copyNotice={vm.copyNotice}
           onDownload={vm.downloadQr}
         />
       )}

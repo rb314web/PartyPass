@@ -1,3 +1,4 @@
+import { tr } from '../../../../../i18n/tr';
 // components/dashboard/Events/CreateEvent/LocationPicker/LocationPicker.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { Marker, useMapEvents, useMap } from 'react-leaflet';
@@ -57,7 +58,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   value,
   onChange,
   error,
-  placeholder = 'Wpisz adres lub wybierz na mapie',
+  placeholder = tr('Wpisz adres lub wybierz na mapie'),
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationData[]>([]);
@@ -189,7 +190,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
           <input
             type="text"
             value={value}
-            aria-label="Lokalizacja"
+            aria-label={tr('Lokalizacja')}
             onChange={handleSearchChange}
             placeholder={placeholder}
             className={`location-picker__search-field ${error ? 'location-picker__search-field--error' : ''}`}
@@ -218,16 +219,16 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
       <div className="location-picker__hints">
         <div className="location-picker__hint">
-          💡 <strong>Podpowiedzi:</strong>
+          💡 <strong>{tr('Podpowiedzi:')}</strong>
         </div>
         <div className="location-picker__hint-item">
-          🔍 Wpisz nazwę miejsca, ulicę lub adres
+          {tr('🔍 Wpisz nazwę miejsca, ulicę lub adres')}
         </div>
         <div className="location-picker__hint-item">
-          🗺️ Kliknij na mapie, aby wybrać dokładną lokalizację
+          {tr('🗺️ Kliknij na mapie, aby wybrać dokładną lokalizację')}
         </div>
         <div className="location-picker__hint-item">
-          📍 Wybierz z listy podpowiedzi lub przeciągnij marker
+          {tr('📍 Wybierz z listy podpowiedzi lub przeciągnij marker')}
         </div>
       </div>
 

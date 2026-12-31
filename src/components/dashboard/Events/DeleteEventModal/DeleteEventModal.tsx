@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 import React from 'react';
 import { AlertTriangle, Calendar } from 'lucide-react';
 import { Event } from '../../../../types';
@@ -25,7 +27,7 @@ const DeleteEventModal: React.FC<DeleteEventModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title="Usuń wydarzenie"
+      title={tr('Usuń wydarzenie')}
       size="sm"
       icon={<AlertTriangle size={24} />}
       iconVariant="danger"
@@ -38,7 +40,7 @@ const DeleteEventModal: React.FC<DeleteEventModalProps> = ({
             onClick={onClose}
             disabled={isDeleting}
           >
-            Anuluj
+            {tr('Anuluj')}
           </button>
           <button
             type="button"
@@ -46,7 +48,7 @@ const DeleteEventModal: React.FC<DeleteEventModalProps> = ({
             onClick={onConfirm}
             disabled={isDeleting}
           >
-            {isDeleting ? 'Usuwanie...' : 'Usuń wydarzenie'}
+            {isDeleting ? tr('Usuwanie...') : tr('Usuń wydarzenie')}
           </button>
         </>
       }
@@ -58,7 +60,7 @@ const DeleteEventModal: React.FC<DeleteEventModalProps> = ({
         <div className="delete-event-modal__details">
           <div className="delete-event-modal__title">{event.title}</div>
           <div className="delete-event-modal__date">
-            {new Date(event.date).toLocaleDateString('pl-PL', {
+            {new Date(event.date).toLocaleDateString(getIntlLocale(), {
               day: 'numeric',
               month: 'long',
               year: 'numeric',
@@ -67,8 +69,8 @@ const DeleteEventModal: React.FC<DeleteEventModalProps> = ({
         </div>
       </div>
       <p className="delete-event-modal__message">
-        Czy na pewno chcesz usunąć to wydarzenie?
-        <strong> Ta operacja jest nieodwracalna.</strong>
+        {tr('Czy na pewno chcesz usunąć to wydarzenie?')}
+        <strong> {tr('Ta operacja jest nieodwracalna.')}</strong>
       </p>
     </Modal>
   );

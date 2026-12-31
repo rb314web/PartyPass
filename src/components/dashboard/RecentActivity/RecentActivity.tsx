@@ -1,7 +1,9 @@
+import { tr } from '../../../i18n/tr';
+import { trMessage } from '../../../i18n/tr';
+import { getDateFnsLocale } from '../../../utils/locale';
 // components/dashboard/RecentActivity/RecentActivity.tsx
 import React from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle,
@@ -82,10 +84,9 @@ const RecentActivity: React.FC<RecentActivityProps> = ({ activities, isLoading =
       {activities.length === 0 ? (
         <div className="recent-activity__empty">
           <Calendar size={48} />
-          <p>Brak nowych aktywności</p>
+          <p>{tr('Brak nowych aktywności')}</p>
           <span className="recent-activity__empty-hint">
-            Aktywności pojawią się tutaj gdy goście będą odpowiadać na
-            zaproszenia lub gdy utworzysz nowe wydarzenia
+            {tr('Aktywności pojawią się tutaj gdy goście będą odpowiadać na zaproszenia lub gdy utworzysz nowe wydarzenia')}
           </span>
         </div>
       ) : (
@@ -108,11 +109,11 @@ const RecentActivity: React.FC<RecentActivityProps> = ({ activities, isLoading =
                 {getActivityIcon(activity.type)}
               </div>
               <div className="recent-activity__content">
-                <p className="recent-activity__message">{activity.message}</p>
+                <p className="recent-activity__message">{trMessage(activity.message)}</p>
                 <span className="recent-activity__time">
                   {formatDistanceToNow(activity.timestamp, {
                     addSuffix: true,
-                    locale: pl,
+                    locale: getDateFnsLocale(),
                   })}
                 </span>
               </div>

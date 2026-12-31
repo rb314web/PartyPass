@@ -1,9 +1,10 @@
+import { tr } from '../../../i18n/tr';
+import { getDateFnsLocale } from '../../../utils/locale';
 import { Feedback } from '../../common/Toast/Toast';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format, startOfMonth, addMonths, isSameMonth } from 'date-fns';
-import { pl } from 'date-fns/locale';
 import {
   Activity as Pulse, Bell, ArrowLeft, Search, X, CalendarDays, ChevronDown, SlidersHorizontal, CalendarSearch,
   RotateCw, Inbox, ChevronRight
@@ -97,17 +98,17 @@ function ActivityCenter({userId}:{userId:string}) {
   const hasFilters=day!==null || selection!=='all' || !!eventId || !!query.trim();
   const unread=notices.notifications.slice(0,noticeLimit).filter(n=>!n.read).length;
   const todayMonth=isSameMonth(month,new Date());
-  const monthLabel=format(month,'LLLL yyyy',{locale:pl});
+  const monthLabel=format(month,'LLLL yyyy',{locale: getDateFnsLocale()});
   const cached=current?.cached;
   return (
     <div className="activities dashboard-view dashboard-view--ready">
-      <PageHeader title={inbox?'Powiadomienia':'Aktywności'} icon={inbox?Bell:Pulse}
-        subtitle={inbox?'Wiadomości, przypomnienia i alerty':
+      <PageHeader title={inbox?tr('Powiadomienia'):tr('Aktywności')} icon={inbox?Bell:Pulse}
+        subtitle={inbox?tr('Wiadomości, przypomnienia i alerty'):
           <span className="activities__status" data-live={!!current&&!cached&&!failed}>
-            {failed?'Błąd połączenia':loading?'Pobieranie historii…':cached?'Dane z pamięci urządzenia':'Aktualizowane na bieżąco'}
+            {failed?tr('Błąd połączenia'):loading?tr('Pobieranie historii…'):cached?tr('Dane z pamięci urządzenia'):tr('Aktualizowane na bieżąco')}
           </span>}
         actions={<button type="button" className="activities__inbox-button" onClick={()=>setInbox(!inbox)}>
-          {inbox?<><ArrowLeft size={17}/>Wróć do aktywności</>:<><Bell size={18}/><span>Powiadomienia</span>{unread>0&&<b>{unread}</b>}</>}
+          {inbox?<><ArrowLeft size={17}/>{tr('Wróć do aktywności')}</>:<><Bell size={18}/><span>{tr('Powiadomienia')}</span>{unread>0&&<b>{unread}</b>}</>}
         </button>}
       />
       {inbox ? <ActivitiesNotificationsPanel notices={notices} limit={noticeLimit} more={()=>setNoticeLimit(n=>n+20)}/> :
@@ -115,59 +116,59 @@ function ActivityCenter({userId}:{userId:string}) {
         <aside className="activities__rail" data-expanded={showSummary}>
           <button type="button" className="activities__toggle" aria-expanded={showSummary} onClick={()=>setShowSummary(!showSummary)}>
             <CalendarDays size={18}/><strong>{monthLabel}</strong>
-            <span>{showSummary?'Zwiń':'Kalendarz i RSVP'}</span><ChevronDown size={16}/>
+            <span>{showSummary?tr('Zwiń'):tr('Kalendarz i RSVP')}</span><ChevronDown size={16}/>
           </button>
           <ActivitySummary month={month} changeMonth={changeMonth} day={day} selectDay={selectDay} selection={selection} selectType={selectType} stats={stats} loading={loading || (failed && !current)}/>
         </aside>
-        <section className="activities__feed" aria-label="Historia aktywności">
+        <section className="activities__feed" aria-label={tr('Historia aktywności')}>
           <div className="activities__controls">
             <label className="activities__field activities__search">
               <Search size={17} aria-hidden/>
-              <input aria-label="Szukaj aktywności" placeholder="Szukaj osoby lub wydarzenia" value={query} onChange={event=>{setQuery(event.target.value); setVisible(PAGE_SIZE);}}/>
-              {query && <button type="button" aria-label="Wyczyść wyszukiwanie" onClick={()=>setQuery('')}><X size={15}/></button>}
+              <input aria-label={tr('Szukaj aktywności')} placeholder={tr('Szukaj osoby lub wydarzenia')} value={query} onChange={event=>{setQuery(event.target.value); setVisible(PAGE_SIZE);}}/>
+              {query && <button type="button" aria-label={tr('Wyczyść wyszukiwanie')} onClick={()=>setQuery('')}><X size={15}/></button>}
             </label>
             <label className="activities__field">
               <CalendarDays size={16} aria-hidden/>
-              <select aria-label="Wydarzenie" value={eventId} onChange={e=>{setEventId(e.target.value);setVisible(PAGE_SIZE);}}>
-                <option value="">Wszystkie wydarzenia</option>
+              <select aria-label={tr('Wydarzenie')} value={eventId} onChange={e=>{setEventId(e.target.value);setVisible(PAGE_SIZE);}}>
+                <option value="">{tr('Wszystkie wydarzenia')}</option>
                 {eventOptions.map(([id,title])=><option key={id} value={id}>{title}</option>)}
-                {eventId&&!eventOptions.some(([id])=>id===eventId)&&<option value={eventId}>Wybrane wydarzenie</option>}
+                {eventId&&!eventOptions.some(([id])=>id===eventId)&&<option value={eventId}>{tr('Wybrane wydarzenie')}</option>}
               </select><ChevronDown size={15} aria-hidden/>
             </label>
             <label className={'activities__field activities__type'+(exact?' is-active':'')}>
               <SlidersHorizontal size={16} aria-hidden/>
-              <select aria-label="Rodzaj aktywności" value={exact?selection:'all'} onChange={e=>selectType(e.target.value as Selection)}>
-                <option value="all">Rodzaj</option>
+              <select aria-label={tr('Rodzaj aktywności')} value={exact?selection:'all'} onChange={e=>selectType(e.target.value as Selection)}>
+                <option value="all">{tr('Rodzaj')}</option>
                 {Object.entries(labels).map(([type,label])=><option key={type} value={type}>{label}</option>)}
               </select><ChevronDown size={15} aria-hidden/>
             </label>
           </div>
-          <div className="activities__tabs" role="group" aria-label="Kategorie aktywności">
+          <div className="activities__tabs" role="group" aria-label={tr('Kategorie aktywności')}>
             {(Object.keys(categories) as Category[]).map(key=>
               <button type="button" key={key} aria-pressed={categoryOf(selection)===key} onClick={()=>selectType(key)}>
                 {categories[key]} <span>{stats.categoryCounts[key]}</span>
               </button>)}
           </div>
           {(hasFilters||!todayMonth)&&<div className="activities__applied">
-            {day!==null&&<button type="button" aria-label="Usuń filtr dnia" onClick={()=>selectDay(null)}>
-              {format(new Date(month.getFullYear(),month.getMonth(),day),'d MMMM',{locale:pl})}<X size={14}/></button>}
-            {exact&&<button type="button" aria-label="Usuń filtr rodzaju" onClick={()=>selectType('all')}>{labels[selection as Activity['type']]}<X size={14}/></button>}
-            <span role="status">Wyniki · {stats.matching.length}</span>
-            {hasFilters&&<button type="button" className="activities__reset" onClick={reset}>Wyczyść filtry</button>}
-            {!todayMonth&&<button type="button" className="activities__reset" onClick={()=>changeMonth(new Date())}>Bieżący miesiąc</button>}
+            {day!==null&&<button type="button" aria-label={tr('Usuń filtr dnia')} onClick={()=>selectDay(null)}>
+              {format(new Date(month.getFullYear(),month.getMonth(),day),'d MMMM',{locale: getDateFnsLocale()})}<X size={14}/></button>}
+            {exact&&<button type="button" aria-label={tr('Usuń filtr rodzaju')} onClick={()=>selectType('all')}>{labels[selection as Activity['type']]}<X size={14}/></button>}
+            <span role="status">{tr('Wyniki · {{length}}', { length: stats.matching.length })}</span>
+            {hasFilters&&<button type="button" className="activities__reset" onClick={reset}>{tr('Wyczyść filtry')}</button>}
+            {!todayMonth&&<button type="button" className="activities__reset" onClick={()=>changeMonth(new Date())}>{tr('Bieżący miesiąc')}</button>}
           </div>}
-          {failed&&<Feedback type="error">Nie udało się odświeżyć historii.
-            <button className="pp-btn pp-btn--outline" type="button" onClick={retry}><RotateCw size={15}/>Spróbuj ponownie</button></Feedback>}
+          {failed&&<Feedback type="error">{tr('Nie udało się odświeżyć historii.')}
+            <button className="pp-btn pp-btn--outline" type="button" onClick={retry}><RotateCw size={15}/>{tr('Spróbuj ponownie')}</button></Feedback>}
           {loading ? <DelayedSkeleton variant="list"/> :
           stats.matching.length ? <>
             <ActivityTimeline entries={stats.matching.slice(0,visible)}/>
-            {stats.matching.length>visible&&<button className="activities__more" type="button" onClick={()=>setVisible(n=>n+PAGE_SIZE)}>Pokaż więcej <ChevronDown size={16}/></button>}
+            {stats.matching.length>visible&&<button className="activities__more" type="button" onClick={()=>setVisible(n=>n+PAGE_SIZE)}>{tr('Pokaż więcej')} <ChevronDown size={16}/></button>}
           </>: !failed && <div className="activities__empty">
             {hasFilters?<CalendarSearch/>:<Inbox/>}
-            <h2>{hasFilters?'Brak pasujących wpisów':'Brak wpisów w tym miesiącu'}</h2>
-            <p>{hasFilters?'Zmień zapytanie lub usuń wybrane filtry.':'Tutaj zobaczysz odpowiedzi gości i zmiany w wydarzeniach.'}</p>
-            {hasFilters?<button type="button" onClick={reset}>Pokaż cały miesiąc</button>:
-              <Link to="/dashboard/events">Przejdź do wydarzeń<ChevronRight size={16}/></Link>}
+            <h2>{hasFilters?tr('Brak pasujących wpisów'):tr('Brak wpisów w tym miesiącu')}</h2>
+            <p>{hasFilters?tr('Zmień zapytanie lub usuń wybrane filtry.'):tr('Tutaj zobaczysz odpowiedzi gości i zmiany w wydarzeniach.')}</p>
+            {hasFilters?<button type="button" onClick={reset}>{tr('Pokaż cały miesiąc')}</button>:
+              <Link to="/dashboard/events">{tr('Przejdź do wydarzeń')}<ChevronRight size={16}/></Link>}
           </div>}
         </section>
       </div>}

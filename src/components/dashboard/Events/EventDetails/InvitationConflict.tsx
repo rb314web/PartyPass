@@ -1,3 +1,5 @@
+import { tr } from '../../../../i18n/tr';
+import { getIntlLocale } from '../../../../utils/locale';
 import React, { useState } from 'react';
 import { EventGuest } from '../../../../types';
 import { eventCommand } from '../../../../services/firebase/eventCommand';
@@ -31,7 +33,7 @@ export default function InvitationConflict({
   const save = async () => {
     if (busy || selected.length !== seats || invalidPair) return;
     if (!candidates[0].invitationConflict?.revision) {
-      setError('Odśwież listę przed zatwierdzeniem wyboru.');
+      setError(tr('Odśwież listę przed zatwierdzeniem wyboru.'));
       return;
     }
     setBusy(true);
@@ -49,11 +51,11 @@ export default function InvitationConflict({
         setOpen(false);
         setSelected([]);
         await refresh();
-        onStale('Zaproszenia zmieniły się. Sprawdź listę i wybierz ponownie.');
+        onStale(tr('Zaproszenia zmieniły się. Sprawdź listę i wybierz ponownie.'));
         return;
       }
       setError(
-        e instanceof Error ? e.message : 'Nie udało się zapisać wyboru.'
+        e instanceof Error ? e.message : tr('Nie udało się zapisać wyboru.')
       );
       setSelected([]);
       await refresh();
@@ -64,8 +66,7 @@ export default function InvitationConflict({
   return (
     <>
       <p role="status">
-        Część wpisów może powtarzać osoby towarzyszące. Ich linki RSVP czekają
-        na weryfikację.{' '}
+        {tr('Część wpisów może powtarzać osoby towarzyszące. Ich linki RSVP czekają na weryfikację.')}{' '}
         <button
           type="button"
           className="pp-btn pp-btn--outline"
@@ -75,14 +76,14 @@ export default function InvitationConflict({
             setSelected([]);
           }}
         >
-          Sprawdź zaproszenia
+          {tr('Sprawdź zaproszenia')}
         </button>
       </p>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
         closeDisabled={busy}
-        title="Które wpisy są osobnymi zaproszeniami?"
+        title={tr('Które wpisy są osobnymi zaproszeniami?')}
         footer={
           <>
             <button
@@ -91,7 +92,7 @@ export default function InvitationConflict({
               disabled={busy}
               onClick={() => setOpen(false)}
             >
-              Anuluj
+              {tr('Anuluj')}
             </button>
             <button
               type="button"
@@ -99,13 +100,13 @@ export default function InvitationConflict({
               disabled={busy || selected.length !== seats || invalidPair}
               onClick={save}
             >
-              Zatwierdź wybór
+              {tr('Zatwierdź wybór')}
             </button>
           </>
         }
       >
         <p>
-          Zaznacz osobne zaproszenia. Wybrano {selected.length} z {seats}.
+          {tr('Zaznacz osobne zaproszenia. Wybrano {{length}} z {{seats}}.', { length: selected.length, seats })}
         </p>
         {candidates.map(g => {
           const main = guests.find(
@@ -128,27 +129,24 @@ export default function InvitationConflict({
                   }
                 />{' '}
                 {g.firstName} {g.lastName} ·{' '}
-                {g.invitedAt.toLocaleString('pl-PL')}
+                {g.invitedAt.toLocaleString(getIntlLocale())}
                 <br />
-                <small>Identyfikator wpisu {g.id}</small>
+                <small>{tr('Identyfikator wpisu {{id}}', { id: g.id })}</small>
                 <br />
-                Możliwe powtórzenie w zaproszeniu „
-                {main ? getPartyDisplayLabel(main) : 'Para'}”
+                {tr('Możliwe powtórzenie w zaproszeniu „{{value}}”', { value: main ? getPartyDisplayLabel(main) : tr('Para') })}
               </label>
             </p>
           );
         })}
         <p>
           <strong>
-            Pozostałe wpisy zostaną ukryte, a ich osobne linki RSVP
-            unieważnione.
+            {tr('Pozostałe wpisy zostaną ukryte, a ich osobne linki RSVP unieważnione.')}
           </strong>{' '}
-          Liczba miejsc nie zmieni się.
+          {tr('Liczba miejsc nie zmieni się.')}
         </p>
         {invalidPair && (
           <p role="alert">
-            Do jednej pary można przypisać tylko jeden powtórzony wpis. Zmień
-            wybór.
+            {tr('Do jednej pary można przypisać tylko jeden powtórzony wpis. Zmień wybór.')}
           </p>
         )}
         {error && <p role="alert">{error}</p>}
