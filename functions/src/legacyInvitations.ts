@@ -48,6 +48,8 @@ export interface LegacyRow extends Party, Name {
   email?: string;
   phone?: string;
   phoneNumber?: string;
+  partyVersion?: number;
+  replyVersion?: number;
   checkedInCount?: number;
   respondedAt?: unknown;
   rsvpToken?: string;
@@ -114,13 +116,20 @@ export function legacyLinks<T extends LegacyRow>(rows: T[]) {
       possible.set(main, group);
     }
   }
+  // A repeated name within one pair can represent both a real guest
+  // and a redundant copy of the partner. Never choose by document order.
+  const repeated = new Map<T, T>();
   for (const [main, group] of possible) {
+    if (group.length > 1 && group.every(row => !ambiguous.has(row))) {
+      for (const row of group) repeated.set(row, main);
+    }
     if (group.length === 1 && !ambiguous.has(group[0]))
       linked.set(group[0], main);
     else group.forEach(row => ambiguous.add(row));
   }
   return {
     linked,
+    repeated,
     ambiguous,
     possible,
     conflicts: new Map<T, T>(),
@@ -147,10 +156,30 @@ export function checkSeparateLinks<T extends LegacyRow>(
   const unassigned = Number.isInteger(guestCount)
     ? guestCount - visibleSeats
     : 0;
-  if (Number.isInteger(guestCount) && unassigned <= 0) return;
   const separate = new Set(
     [...links.linked.keys()].filter(row => row.id && invited.has(row.id))
   );
+  // A repeated group can contain at most one duplicate of its partner.
+  // Include separately linked contenders from other pairs in the decision:
+  // counting every repeated row first could silently disable a valid link.
+  const repeatedPairs = new Set(links.repeated.values()).size;
+  if (
+    Number.isInteger(guestCount) &&
+    repeatedPairs > 0 &&
+    unassigned >= -repeatedPairs &&
+    unassigned < separate.size
+  ) {
+    for (const [row, main] of links.repeated) links.conflicts.set(row, main);
+    for (const [row, main] of links.linked) {
+      if (!separate.has(row)) continue;
+      links.conflicts.set(row, main);
+      links.linked.delete(row);
+      links.ambiguous.add(row);
+    }
+    links.conflictSeats = links.repeated.size + unassigned;
+    return;
+  }
+  if (Number.isInteger(guestCount) && unassigned <= 0) return;
   // More equally plausible candidates than seats requires an explicit choice.
   // Never pick a winner by document order or by which link is opened first.
   const preferTokens = unassigned <= separate.size;
@@ -171,4 +200,58 @@ export function checkSeparateLinks<T extends LegacyRow>(
     links.linked.delete(row);
     links.ambiguous.add(row);
   }
+}
+
+interface LinkDocument {
+  id: string;
+  get(field: string): unknown;
+}
+
+// Both Firestore SDKs produce the same revision even if the query order differs.
+// Only a digest leaves this function. Token values must not enter the UI state.
+export async function conflictRevision<T extends LegacyRow>(
+  conflicts: Map<T, T>,
+  seats: number,
+  tokens: readonly LinkDocument[]
+): Promise<string> {
+  const ids = new Set<string>();
+  const entries = [...conflicts]
+    .map(([guest, main]) => {
+      if (guest.id) ids.add(guest.id);
+      return JSON.stringify([
+        guest.id,
+        name(guest),
+        time(guest),
+        guest.partyVersion ?? 0,
+        guest.replyVersion ?? 0,
+        main.id,
+        main.contactId,
+        time(main),
+        main.partyVersion ?? 0,
+        name(main.partyMembers?.[0] ?? main),
+        name(main.partyMembers?.[1] ?? main.plusOneDetails ?? {}),
+      ]);
+    })
+    .sort();
+  const links: string[] = [];
+  for (const token of tokens) {
+    const id = token.get('eventGuestId') || token.get('guestId');
+    if (typeof id !== 'string' || !ids.has(id)) continue;
+    links.push(
+      JSON.stringify([
+        id,
+        token.id,
+        token.get('token'),
+        invitationDate(token.get('createdAt'))?.getTime(),
+        invitationDate(token.get('expiresAt'))?.getTime(),
+      ])
+    );
+  }
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([seats, entries, links.sort()])
+  );
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
 }

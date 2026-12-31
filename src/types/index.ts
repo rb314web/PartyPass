@@ -99,7 +99,7 @@ export interface EventGuest {
   legacyCompanionOf?: string;
   missingInvitationDate?: boolean;
   ambiguousCompanion?: boolean;
-  invitationConflict?: { mainId: string; seats: number };
+  invitationConflict?: { mainId: string; seats: number; revision?: string };
   replyVersion?: number;
   phoneConflict?: boolean;
   partyVersion?: number;

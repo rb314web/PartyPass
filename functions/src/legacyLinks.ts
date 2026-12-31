@@ -2,6 +2,7 @@ import { HttpsError } from 'firebase-functions/v1/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import {
   checkSeparateLinks,
+  conflictRevision,
   type LegacyRow,
   invitationSeats,
   isLegacyCandidate,
@@ -202,6 +203,9 @@ export async function resolveGuestConflict(
   if (
     !conflictSeats ||
     keep.size !== conflictSeats ||
+    input.keep.length !== keep.size ||
+    input.revision !==
+      (await conflictRevision(conflicts, conflictSeats, tokens.docs)) ||
     JSON.stringify(expected) !== JSON.stringify(input.matches) ||
     [...keep].some(id => !expected.some(([candidate]) => candidate === id))
   ) {
@@ -209,6 +213,16 @@ export async function resolveGuestConflict(
       'aborted',
       'Lista lub liczba miejsc zmieniła się. Odśwież wydarzenie.'
     );
+  }
+  const hiddenParents = new Set<string>();
+  for (const [guest, main] of conflicts) {
+    if (keep.has(guest.id)) continue;
+    if (hiddenParents.has(main.id))
+      throw new HttpsError(
+        'invalid-argument',
+        'Do jednej pary można przypisać tylko jeden powtórzony wpis.'
+      );
+    hiddenParents.add(main.id);
   }
   const revoke = new Set<string>();
   for (const [guest, main] of conflicts) {

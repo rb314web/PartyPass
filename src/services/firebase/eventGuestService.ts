@@ -37,12 +37,16 @@ import {
 } from '../../../functions/src/invitationDiet';
 import {
   checkSeparateLinks,
+  conflictRevision,
   isLegacyCandidate,
   type LegacyRow,
   invitationDate,
   legacyLinks,
 } from '../../../functions/src/legacyInvitations';
-import { invitationMembers } from '../../../functions/src/primaryMember';
+import {
+  companionDetails,
+  invitationMembers,
+} from '../../../functions/src/primaryMember';
 import { normalizePhone, standalonePhone } from '../../../functions/src/phone';
 
 type GuestSelection = Pick<
@@ -50,28 +54,44 @@ type GuestSelection = Pick<
   'id' | 'eventId' | 'partyVersion' | 'replyVersion'
 >;
 
-async function resolveGuestLinks<T extends LegacyRow>(rows: T[]) {
+type LiveInvitationData = { guestCount: number; tokens: QuerySnapshot };
+
+async function resolveGuestLinks<T extends LegacyRow>(
+  rows: T[],
+  live?: LiveInvitationData
+) {
   const links = legacyLinks(rows);
+  let revision: string | undefined;
   const eventId = rows[0]?.eventId;
-  if (eventId && links.linked.size) {
-    const [event, tokens] = await Promise.all([
-      getDoc(doc(db, COLLECTIONS.EVENTS, eventId)),
-      getDocs(
-        query(collection(db, 'rsvpTokens'), where('eventId', '==', eventId))
-      ),
-    ]);
+  if (eventId && (links.linked.size || links.repeated.size)) {
+    const [guestCount, tokens] = live
+      ? ([live.guestCount, live.tokens] as const)
+      : await Promise.all([
+          getDoc(doc(db, COLLECTIONS.EVENTS, eventId)).then(
+            event => event.data()?.guestCount
+          ),
+          getDocs(
+            query(collection(db, 'rsvpTokens'), where('eventId', '==', eventId))
+          ),
+        ]);
     checkSeparateLinks(
       rows,
       links,
-      event.data()?.guestCount,
+      guestCount,
       new Set(
         tokens.docs.map(
           token => token.get('eventGuestId') || token.get('guestId')
         )
       )
     );
+    if (links.conflicts.size)
+      revision = await conflictRevision(
+        links.conflicts,
+        links.conflictSeats,
+        tokens.docs
+      );
   }
-  return links;
+  return { ...links, revision };
 }
 
 async function loadContacts(
@@ -180,6 +200,15 @@ export class EventGuestService {
     const invited = invitationDate(eventGuestData.invitedAt);
     const created = invitationDate(eventGuestData.createdAt);
     const invitedAt = invited ?? created ?? new Date(0);
+    const pair = getInvitedSeatCount(eventGuestData) === 2;
+    const members =
+      pair || eventGuestData.partyMembers
+        ? invitationMembers(
+            eventGuestData,
+            contactsMap.get(eventGuestData.contactId as string) ??
+              eventGuestData
+          )
+        : undefined;
     const baseFields = {
       id: eventGuestDoc.id,
       partyVersion: Number(eventGuestData.partyVersion ?? 0),
@@ -193,31 +222,19 @@ export class EventGuestService {
       respondedAt: (
         eventGuestData.respondedAt as Timestamp | undefined
       )?.toDate(),
-      invitationKind:
-        eventGuestData.invitedSeatCount === 1
-          ? ('individual' as const)
-          : (eventGuestData.invitationKind as EventGuest['invitationKind']),
+      invitationKind: !pair
+        ? ('individual' as const)
+        : (eventGuestData.invitationKind as EventGuest['invitationKind']),
       invitedSeatCount: eventGuestData.invitedSeatCount as number | undefined,
-      partyMembers:
-        getInvitedSeatCount(eventGuestData) === 2 || eventGuestData.partyMembers
-          ? invitationMembers(
-              eventGuestData,
-              contactsMap.get(eventGuestData.contactId as string) ??
-                eventGuestData
-            )
-          : (eventGuestData.partyMembers as EventGuest['partyMembers']),
+      partyMembers: members,
       attendingMemberIds: eventGuestData.attendingMemberIds as
         | string[]
         | undefined,
       attendingCount: eventGuestData.attendingCount as number | undefined,
-      plusOneType:
-        eventGuestData.invitedSeatCount === 1
-          ? ('none' as const)
-          : (eventGuestData.plusOneType as EventGuest['plusOneType']),
-      plusOneDetails:
-        eventGuestData.invitedSeatCount === 1
-          ? undefined
-          : (eventGuestData.plusOneDetails as EventGuest['plusOneDetails']),
+      plusOneType: !pair
+        ? ('none' as const)
+        : (eventGuestData.plusOneType as EventGuest['plusOneType']),
+      plusOneDetails: members?.[1] ? companionDetails(members[1]) : undefined,
       rsvpToken: eventGuestData.rsvpToken as string | undefined,
       eventSpecificNotes: eventGuestData.eventSpecificNotes as
         | string
@@ -344,7 +361,8 @@ export class EventGuestService {
 
   static async fromGuestSnapshot(
     snapshot: QuerySnapshot,
-    contactsMap = new Map<string, Record<string, unknown>>()
+    contactsMap = new Map<string, Record<string, unknown>>(),
+    live?: LiveInvitationData
   ) {
     await loadContacts(snapshot, contactsMap);
 
@@ -353,8 +371,8 @@ export class EventGuestService {
     const rows = snapshot.docs.map(
       doc => ({ ...doc.data(), id: doc.id }) as LegacyRow
     );
-    const { linked, ambiguous, conflicts, conflictSeats } =
-      await resolveGuestLinks(rows);
+    const { linked, ambiguous, conflicts, conflictSeats, revision } =
+      await resolveGuestLinks(rows, live);
     for (const [i, row] of rows.entries()) {
       if (row.legacyCompanionOf || linked.has(row)) continue;
       const mapped = this.mapGuestDocument(snapshot.docs[i], contactsMap);
@@ -362,7 +380,11 @@ export class EventGuestService {
         if (ambiguous.has(row)) mapped.ambiguousCompanion = true;
         const mainId = conflicts.get(row)?.id;
         if (mainId)
-          mapped.invitationConflict = { mainId, seats: conflictSeats };
+          mapped.invitationConflict = {
+            mainId,
+            seats: conflictSeats,
+            revision,
+          };
         rawGuests.push(mapped);
       }
     }

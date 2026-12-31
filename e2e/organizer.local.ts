@@ -362,6 +362,17 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
     const entry = page.locator('.guest-entry');
     await entry.locator('input[type=file]').setInputFiles(qr);
     await expect(entry).toContainText('Znaleziono zaproszenie');
+    const invitationRows = await db.collection('guests').where('eventId', '==', event.id).get();
+    const invitation = invitationRows.docs.find(row => row.get('contactId'))!;
+    await invitation.ref.update({ partyVersion: (invitation.get('partyVersion') ?? 0) + 1 });
+    await expect(entry).toContainText('Zeskanuj aktualny kod ponownie');
+    await expect(entry.getByText('Wróć do pełnej listy')).toHaveCount(0);
+    await entry.locator('input[type=file]').setInputFiles(qr);
+    await expect(entry).toContainText('Znaleziono zaproszenie');
+    await invitation.ref.update({ checkedInCount: 1 });
+    await expect(entry.getByRole('status')).toContainText('Wejście już odnotowane');
+    await invitation.ref.update({ checkedInCount: 0 });
+    await expect(entry.getByRole('status')).toContainText('Znaleziono zaproszenie');
     await entry.getByRole('button', { name: '1 osoba' }).click();
     await expect(entry.locator('header b')).toHaveText('1 / 2');
     await page.evaluate(async src => {
@@ -397,6 +408,10 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
     await page.getByRole('button', { name: 'Wejście i QR' }).click();
     await expect(entry.locator('header b')).toHaveText('2 / 2');
     await entry.getByRole('button', { name: 'Cofnij' }).click();
+    await expect(entry.getByRole('status')).toContainText('na miejscu: 0');
+    await invitation.ref.update({ checkedInCount: 1 });
+    await expect(entry.getByRole('status')).toContainText('na miejscu: 1');
+    await invitation.ref.update({ checkedInCount: 0 });
     await expect(entry.getByRole('status')).toContainText('na miejscu: 0');
     await page.keyboard.press('Escape');
     expect((await event.get()).get('acceptedCount')).toBe(2);
@@ -612,6 +627,16 @@ test('wejście aktualizuje listę po dodaniu gościa na drugim stanowisku', asyn
   await second.delete();
   await expect(entry.locator('header b')).toHaveText('0 / 1');
   await expect(entry).not.toContainText('Anna Test');
+  await event.update({status: 'cancelled'});
+  await expect(entry.getByRole('alert')).toContainText('Wydarzenie anulowane');
+  await expect(entry.locator('.guest-entry__row')).toHaveCount(0);
+  await event.update({status: 'active'});
+  await expect(entry).toContainText('Jan Test');
+  await event.update({status: 'cancelled', title: 'Odwołane spotkanie'});
+  await expect(entry).toContainText('Odwołane spotkanie');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Wejście i QR' })).toBeDisabled();
+  await expect(page.locator('[data-state="cancelled"]')).toContainText('Anulowane');
 });
 
 test('potwierdzenie telefonu i ręczne zmiany statusu pary w panelu organizatora', async ({
@@ -655,6 +680,13 @@ test('potwierdzenie telefonu i ręczne zmiany statusu pary w panelu organizatora
     ],
   });
   await page.goto('/dashboard/events/' + event.id);
+  await page.getByRole('button', { name: 'Wejście i QR' }).click();
+  await expect(page.locator('.guest-entry__row')).toContainText('Potwierdził · Jan Test · Na miejscu');
+  await page.keyboard.press('Escape');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Pobierz listę' }).click();
+  const csv = await readFile(await (await download).path(), 'utf8');
+  expect(csv).toContain(';"2";"Jan Test";"1";"Jan Test";"0"');
   const confirm = page.getByRole('button', { name: 'Potwierdź telefon' });
   await confirm.click();
   await page.getByLabel('Numer telefonu', { exact: true }).fill('501222399');
@@ -932,4 +964,237 @@ test('wymiana adresata aktualizuje otwarte stanowisko wejścia', async ({ page }
   } finally {
     await editor.close();
   }
+});
+
+test('dwa wpisy tej samej pary wymagają wskazania osobnego zaproszenia', async ({
+  page,
+}) => {
+  const { uid } = await login(page);
+  const event = db.collection('events').doc();
+  const contact = db.collection('contacts').doc();
+  const main = db.collection('guests').doc();
+  const extra = db.collection('guests').doc();
+  const keep = db.collection('guests').doc();
+  const now = new Date();
+  const batch = db.batch();
+  batch.set(event, {
+    userId: uid, title: 'Lista par', location: 'Poznań', description: 'Test',
+    date: new Date(Date.now() + 86400000), createdAt: now, updatedAt: now,
+    status: 'active', maxGuests: 4, guestCount: 4, pendingCount: 4,
+  });
+  batch.set(contact, {
+    userId: uid, firstName: 'Ala', lastName: 'Test', createdAt: now,
+    email: 'ala@example.test',
+  });
+  const guest = {
+    eventId: event.id, userId: uid, createdAt: now,
+    invitedAt: now, status: 'pending',
+  };
+  const partner = { firstName: 'Jan', lastName: 'Test' };
+  batch.set(main, {
+    ...guest, contactId: contact.id, invitedSeatCount: 2,
+    plusOneType: 'withDetails', plusOneDetails: partner,
+  });
+  for (const row of [extra, keep]) {
+    batch.set(row, { ...guest, ...partner });
+    batch.set(db.collection('rsvpTokens').doc(), {
+      eventId: event.id, eventGuestId: row.id, token: row.id,
+      createdAt: now, expiresAt: new Date(Date.now() + 86400000),
+    });
+  }
+  await batch.commit();
+  await page.goto('/dashboard/events/' + event.id);
+  const review = page.getByRole('button', { name: 'Sprawdź zaproszenia' });
+  const exportList = page.getByRole('button', { name: 'Pobierz listę' });
+  await expect(exportList).toBeEnabled();
+  await expect(review).toHaveCount(0);
+  // A correction in another tab makes the previously independent entries ambiguous.
+  await event.update({ guestCount: 3, pendingCount: 3 });
+  await exportList.click();
+  await expect(review).toBeVisible();
+  const entry = page.locator('.guest-entry');
+  const openEntry = page.getByRole('button', { name: 'Wejście i QR' });
+  await openEntry.click();
+  await expect(entry.locator('header')).toContainText('0 / 3');
+  await expect(entry.getByRole('alert')).toContainText('Nierozstrzygnięte miejsca: 1');
+  await expect(entry.locator('.guest-entry__row')).toHaveCount(1);
+  await event.update({ guestCount: 4, pendingCount: 4 });
+  await expect(entry.locator('.guest-entry__row')).toHaveCount(3);
+  await expect(entry.locator('header')).toContainText('0 / 4');
+  await event.update({ guestCount: 3, pendingCount: 3 });
+  await expect(entry.locator('.guest-entry__row')).toHaveCount(1);
+  await expect(entry.getByRole('alert')).toContainText('Nierozstrzygnięte miejsca: 1');
+  await page.keyboard.press('Escape');
+  await review.click();
+  const confirm = page.getByRole('button', { name: 'Zatwierdź wybór' });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole('checkbox', { name: new RegExp(keep.id) }).check();
+  // Another tab issued a new RSVP link after the organizer opened the modal.
+  const newer = db.collection('rsvpTokens').doc();
+  await newer.set({
+    eventId: event.id, guestId: extra.id, token: newer.id,
+    createdAt: new Date(), expiresAt: new Date(Date.now() + 86400000),
+  });
+  await confirm.click();
+  await expect(page.getByText('Zaproszenia zmieniły się. Sprawdź listę i wybierz ponownie.')).toBeVisible();
+  expect((await newer.get()).exists).toBe(true);
+  expect((await extra.get()).get('legacyCompanionOf')).toBeUndefined();
+  await review.click();
+  await expect(confirm).toBeDisabled();
+  await page.getByRole('checkbox', { name: new RegExp(keep.id) }).check();
+  await confirm.click();
+  await expect(review).toHaveCount(0);
+  await openEntry.click();
+  await expect(entry.locator('.guest-entry__row')).toHaveCount(2);
+  await expect(entry.locator('header')).toContainText('0 / 3');
+  await expect(entry.getByRole('alert')).toHaveCount(0);
+  expect((await extra.get()).get('legacyCompanionOf')).toBe(main.id);
+  expect((await keep.get()).get('invitedSeatCount')).toBe(1);
+  expect((await event.get()).get('guestCount')).toBe(3);
+  const tokens = await db.collection('rsvpTokens').where('eventId', '==', event.id).get();
+  expect(tokens.docs.map(row => row.get('eventGuestId'))).toEqual([keep.id]);
+});
+
+test('wydanie i wycofanie linku zmienia listę wejść bez edycji gości', async ({ page }) => {
+  const { uid } = await login(page);
+  const event = db.collection('events').doc();
+  const now = new Date();
+  const batch = db.batch();
+  batch.set(event, {
+    userId: uid, title: 'Linki par', location: 'Poznań', description: 'Test',
+    date: new Date(Date.now() + 86400000), createdAt: now, updatedAt: now,
+    status: 'active', maxGuests: 6, guestCount: 5, pendingCount: 5,
+  });
+  const guest = { eventId: event.id, userId: uid, invitedAt: now, createdAt: now, status: 'pending' };
+  const candidates = ['Jan', 'Adam'].map(firstName => {
+    const contact = db.collection('contacts').doc();
+    const partner = { firstName, lastName: 'Test' };
+    batch.set(contact, { userId: uid, firstName: 'Ala', lastName: firstName, createdAt: now });
+    batch.set(db.collection('guests').doc(), {
+      ...guest, contactId: contact.id, invitedSeatCount: 2,
+      plusOneType: 'withDetails', plusOneDetails: partner,
+    });
+    const row = db.collection('guests').doc();
+    batch.set(row, { ...guest, ...partner });
+    return row;
+  });
+  await batch.commit();
+  await page.goto('/dashboard/events/' + event.id);
+  await page.getByRole('button', { name: 'Wejście i QR' }).click();
+  const entry = page.locator('.guest-entry');
+  const rows = entry.locator('.guest-entry__row');
+  await expect(rows).toHaveCount(2);
+  await expect(entry.getByRole('alert')).toContainText('Nierozstrzygnięte miejsca: 1');
+  const link = db.collection('rsvpTokens').doc();
+  await link.set({
+    eventId: event.id, eventGuestId: candidates[0].id, token: link.id,
+    createdAt: now, expiresAt: new Date(Date.now() + 86400000),
+  });
+  await expect(rows).toHaveCount(3);
+  await expect(entry.getByRole('alert')).toHaveCount(0);
+  await link.delete();
+  await expect(rows).toHaveCount(2);
+  await expect(entry.getByRole('alert')).toContainText('Nierozstrzygnięte miejsca: 1');
+  await expect(entry.locator('header b')).toHaveText('0 / 5');
+});
+
+test('automatyczne zakończenie wydarzenia w dwóch kartach tworzy jedną aktywność', async ({ page }) => {
+  const { uid } = await login(page);
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Minione spotkanie', location: 'Toruń', description: 'Test',
+    date: new Date(Date.now() - 60000), createdAt: new Date(), updatedAt: new Date(),
+    status: 'active', maxGuests: 10, guestCount: 0,
+  });
+  const second = await page.context().newPage();
+  try {
+    await localOnly(second);
+    await Promise.all([page, second].map(async tab => {
+      await tab.goto('/dashboard/events/' + event.id);
+      await expect(tab.locator('[data-state="completed"]')).toContainText('Zakończone');
+    }));
+    expect((await event.get()).get('status')).toBe('completed');
+    const history = await db.collection('activities').where('eventId', '==', event.id).get();
+    const updates = history.docs.filter(row => row.get('type') === 'event_updated');
+    expect(updates).toHaveLength(1);
+    const notes = await db.collection('notifications').where('eventId', '==', event.id).get();
+    expect(notes.docs.map(row => row.get('activityId'))).toEqual([updates[0].id]);
+  } finally {
+    await second.close();
+  }
+});
+
+test('otwarta karta kończy wydarzenie po terminie bez przeładowania', async ({ page }) => {
+  const { uid } = await login(page);
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Spotkanie dziś', location: 'Toruń', description: 'Test',
+    date: new Date(Date.now() + 10000), createdAt: new Date(), updatedAt: new Date(),
+    status: 'active', maxGuests: 10, guestCount: 0,
+  });
+  const firstCheck = page.waitForResponse(response =>
+    response.url().endsWith('/eventCommand') && response.request().method() === 'POST'
+  );
+  await page.goto('/dashboard/events/' + event.id);
+  const response = await firstCheck;
+  expect((await response.json()).result.retryAfterMs).toBeGreaterThan(0);
+  await expect(page.locator('[data-state="active"]')).toContainText('Aktywne');
+  await expect(page.locator('[data-state="completed"]')).toContainText('Zakończone', { timeout: 25000 });
+  expect((await event.get()).get('status')).toBe('completed');
+});
+
+test('zmiana terminu zakończonego wydarzenia wymaga świadomego wznowienia', async ({ page }) => {
+  const { uid } = await login(page);
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Powrót', location: 'Toruń', description: 'Spotkanie',
+    date: new Date(Date.now() - 86400000), createdAt: new Date(), updatedAt: new Date(),
+    rsvpDeadline: new Date(Date.now() - 172800000), timeZone: 'Europe/Warsaw',
+    status: 'completed', maxGuests: 10, guestCount: 0,
+  });
+  const edit = '/dashboard/events/edit/' + event.id;
+  const reopen = page.getByRole('checkbox', { name: /Wznów wydarzenie/ });
+  const save = page.getByRole('button', { name: 'Zapisz zmiany' });
+  await page.goto(edit);
+  const future = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  await page.locator('#date').fill(future);
+  await expect(reopen).not.toBeChecked();
+  await save.click();
+  await expect(page.locator('[data-state="completed"]')).toBeVisible();
+  expect((await event.get()).get('status')).toBe('completed');
+  await page.goto(edit);
+  await reopen.check();
+  await expect(page.getByRole('alert')).toContainText('Termin RSVP już minął');
+  await page.locator('#rsvpDeadlineDate').fill('');
+  await page.locator('#rsvpDeadlineTime').fill('');
+  await event.update({ guestCount: 1, pendingCount: 1 });
+  await save.click();
+  await expect(page.locator('[data-state="active"]')).toBeVisible();
+  expect((await event.get()).data()).toMatchObject({
+    status: 'active', guestCount: 1, pendingCount: 1, rsvpDeadline: null,
+  });
+});
+
+test('starszy formularz nie nadpisuje nowego terminu ani anulowania', async ({ page }) => {
+  const { uid } = await login(page);
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Pierwszy termin', location: 'Toruń', description: 'Spotkanie',
+    date: new Date(Date.now() + 86400000), createdAt: new Date(), updatedAt: new Date(),
+    status: 'active', maxGuests: 10, guestCount: 0,
+  });
+  await page.goto('/dashboard/events/edit/' + event.id);
+  const title = page.locator('#title');
+  await title.fill('Moja zmiana');
+  const next = new Date(Date.now() + 7 * 86400000);
+  await event.update({ date: next });
+  await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(page.getByText(/Wydarzenie zmieniło się w trakcie edycji/)).toBeVisible();
+  await expect(title).toHaveValue('Moja zmiana');
+  expect((await event.get()).get('date').toMillis()).toBe(next.getTime());
+  await page.reload();
+  await title.fill('Druga zmiana');
+  await event.update({ status: 'cancelled' });
+  await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(page.getByText(/Wydarzenie zmieniło się w trakcie edycji/)).toBeVisible();
+  expect((await event.get()).data()).toMatchObject({ title: 'Pierwszy termin', status: 'cancelled' });
+  await page.reload();
+  await expect(title).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Wznów wydarzenie/ })).toHaveCount(0);
 });

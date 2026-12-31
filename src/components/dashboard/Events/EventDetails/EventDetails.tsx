@@ -1,3 +1,4 @@
+import { watchCompletion } from './watchCompletion';
 import InvitationConflict from './InvitationConflict';
 import { eventZone } from '../../../../utils/eventWallTime';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
@@ -29,11 +30,17 @@ import {
   QrCode, ScanLine
 } from 'lucide-react';
 import { format } from 'date-fns';
+import type { FirebaseEvent } from '../../../../types/firebase';
 import { EventService } from '../../../../services/firebase/eventService';
 import { EventGuestService } from '../../../../services/firebase/eventGuestService';
 import { Event, Contact, EventGuest, GuestStatus } from '../../../../types';
 import {
   getPartyDisplayLabel,
+  formatRsvpParticipants,
+  formatMemberName,
+  resolvePartyMembers,
+  getInvitedSeatCount,
+  getAttendingCountFromGuest,
   isMultiSeatInvitation,
   aggregateRsvpCountsFromGuests,
   getExpectedAttendanceFromGuests,
@@ -139,6 +146,15 @@ const EventDetailsView: React.FC = () => {
     [eventGuests]
   );
 
+  const syncEntryEvent = React.useCallback((data: FirebaseEvent | null) => {
+    if (!id || !data || data.userId !== user?.id) {
+      setEvent(null);
+      setEventGuests([]);
+      return;
+    }
+    setEvent(EventService.convertFirebaseEventToEvent(id, data));
+  }, [id, user?.id]);
+
   const syncGuestsAndCounts = React.useCallback(
     async (eventData: Event) => {
       const guests = await EventGuestService.getEventGuests(eventData.id);
@@ -220,44 +236,13 @@ const EventDetailsView: React.FC = () => {
     return () => clearInterval(interval);
   }, [event]);
 
-  // Automatyczna zmiana statusu na "completed" po upływie daty wydarzenia
+  const activeId = event?.status === 'active' ? event.id : undefined;
+  const eventTime = event?.date.getTime();
+  const ownerId = user?.id;
   useEffect(() => {
-    if (!event || !user) return;
-
-    const eventDate =
-      event.date instanceof Date ? event.date : new Date(event.date);
-    const hasPassed = eventDate.getTime() < Date.now();
-    const shouldAutoComplete =
-      hasPassed &&
-      event.status !== 'completed' &&
-      event.status !== 'cancelled';
-
-    if (!shouldAutoComplete) return;
-
-    let isMounted = true;
-
-    const autoCompleteStatus = async () => {
-      try {
-        const updatedEvent = await EventService.updateEvent(event.id, {
-          status: 'completed',
-        });
-        if (isMounted) {
-          setEvent(updatedEvent);
-        }
-      } catch (error) {
-        console.error(
-          'Błąd podczas automatycznego oznaczania wydarzenia jako zakończone:',
-          error
-        );
-      }
-    };
-
-    autoCompleteStatus();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [event, user]);
+    if (!activeId || !ownerId) return;
+    return watchCompletion(activeId, ownerId, setEvent);
+  }, [activeId, ownerId, eventTime]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -485,7 +470,7 @@ const EventDetailsView: React.FC = () => {
         additionalInfo
       };
 
-      const updatedEventData = await EventService.updateEvent(event.id, updateData);
+      const updatedEventData = await EventService.updateEvent(event.id, updateData, event);
       setEvent(updatedEventData);
       setShowSettingsModal(false);
     } catch (error: any) {
@@ -505,6 +490,13 @@ const EventDetailsView: React.FC = () => {
       showToast('Nie udało się pobrać aktualnej listy gości.', 'error');
       return;
     }
+    const counts = aggregateRsvpCountsFromGuests(rows);
+    setEventGuests(rows);
+    setEvent(current => current && { ...current, ...counts });
+    if (!rows.length) {
+      showToast('Lista gości jest już pusta.');
+      return;
+    }
     if (rows.some(g => g.invitationConflict)) {
       showToast('Przed pobraniem listy sprawdź powtarzające się zaproszenia.');
       return;
@@ -515,10 +507,15 @@ const EventDetailsView: React.FC = () => {
       return '"' + prefix + text.replace(/"/g, '""') + '"';
     };
     const csvData = [
-      ['Imię', 'Nazwisko', 'Email', 'Status RSVP', 'Data zaproszenia', 'Na miejscu'],
+      ['Imię', 'Nazwisko', 'Email', 'Status RSVP', 'Data zaproszenia',
+        'Liczba miejsc', 'Osoba towarzysząca', 'Liczba osób według RSVP', 'Uczestnicy według RSVP', 'Na miejscu'],
       ...rows.map(guest => [
         guest.contact.firstName, guest.contact.lastName, guest.contact.email,
         getGuestStatusLabel(guest.status), guest.missingInvitationDate ? '' : format(guest.invitedAt, 'dd.MM.yyyy HH:mm'),
+        getInvitedSeatCount(guest),
+        resolvePartyMembers(guest).slice(1).map(formatMemberName).join(', '),
+        guest.status === 'pending' ? '' : guest.status === 'declined' ? 0 : getAttendingCountFromGuest(guest),
+        formatRsvpParticipants(guest),
         guest.checkedInCount ?? 0,
       ]),
     ].map(row => row.map(field).join(';')).join('\r\n');
@@ -675,7 +672,7 @@ const EventDetailsView: React.FC = () => {
           <div className="event-details__guests-list">
             {conflicts.length > 0 && (
               <InvitationConflict key={JSON.stringify(conflicts.map(g => [g.id,g.invitationConflict]))}
-                guests={eventGuests} refresh={handleGuestAdded} />
+                guests={eventGuests} refresh={handleGuestAdded} onStale={showToast} />
             )}
             <div className="occasion-search">
               <label><Search size={17} /><input type="search" aria-label="Szukaj gościa"
@@ -952,7 +949,7 @@ const EventDetailsView: React.FC = () => {
 
       {entryOpen && (
         <Suspense fallback={<p role="status">Ładowanie listy wejść…</p>}>
-          <GuestCheckIn key={event.id} event={event} guests={eventGuests} onGuests={setEventGuests} onClose={() => setEntryOpen(false)} />
+          <GuestCheckIn key={event.id} event={event} guests={eventGuests} onGuests={setEventGuests} onEvent={syncEntryEvent} onClose={() => setEntryOpen(false)} />
         </Suspense>
       )}
       {event && showInvitationManager && (

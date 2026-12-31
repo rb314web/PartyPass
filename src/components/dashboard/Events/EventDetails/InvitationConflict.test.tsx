@@ -30,7 +30,11 @@ it('counts the disputed seat once and requires an explicit selection', async () 
       lastName: 'Test',
       status: 'pending',
       invitedAt: new Date(),
-      invitationConflict: { mainId: 'main' + i, seats: 1 },
+      invitationConflict: {
+        mainId: 'main' + i,
+        seats: 1,
+        revision: 'snapshot',
+      },
     },
   ]) as EventGuest[];
   expect(aggregateRsvpCountsFromGuests(guests)).toMatchObject({
@@ -51,6 +55,31 @@ it('counts the disputed seat once and requires an explicit selection', async () 
       ['extra1', 'main1'],
     ],
     keep: ['extra1'],
+    revision: 'snapshot',
   });
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('distinguishes identical entries and prevents hiding two guests under one pair', async () => {
+  const user = userEvent.setup();
+  const guests = ['a', 'a', 'b', 'b'].map((mainId, i) => ({
+    id: 'row-' + i,
+    eventId: 'event',
+    firstName: 'Jan',
+    lastName: 'Test',
+    invitedAt: new Date(1000),
+    status: 'pending',
+    invitationConflict: { mainId, seats: 2 },
+  })) as EventGuest[];
+  render(<InvitationConflict guests={guests} refresh={vi.fn()} />);
+  await user.click(screen.getByText('Sprawdź zaproszenia'));
+  const box = (n: number) =>
+    screen.getByRole('checkbox', { name: new RegExp('row-' + n) });
+  await user.click(box(0));
+  await user.click(box(1));
+  expect(screen.getByRole('alert')).toHaveTextContent('jednej pary');
+  expect(screen.getByText('Zatwierdź wybór')).toBeDisabled();
+  await user.click(box(1));
+  await user.click(box(2));
+  expect(screen.getByText('Zatwierdź wybór')).toBeEnabled();
 });

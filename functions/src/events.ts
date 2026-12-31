@@ -589,6 +589,123 @@ function updates(event: Data, delta: Record<string, number>) {
   );
 }
 
+async function completeIfPast(tx: Transaction, uid: string, id: string) {
+  const { ref, event } = await ownedEvent(tx, uid, id);
+  return completeEvent(tx, ref, event, uid);
+}
+
+function completeEvent(
+  tx: Transaction,
+  ref: FirebaseFirestore.DocumentReference,
+  event: Data,
+  uid: string
+) {
+  const id = ref.id;
+  if (event.status === 'cancelled' || event.status === 'completed')
+    return { id, changed: false };
+  if (!(event.date instanceof Timestamp))
+    return invalid('Nieprawidłowy termin wydarzenia.');
+  const now = Timestamp.now();
+  const remaining = event.date.toMillis() - now.toMillis();
+  if (remaining > 0)
+    return { id, changed: false, retryAfterMs: Math.ceil(remaining) };
+
+  const db = admin.firestore();
+  const activity = db.collection('activities').doc();
+  const message = `Zakończono wydarzenie "${event.title}"`;
+  tx.update(ref, { status: 'completed', updatedAt: now });
+  tx.create(activity, {
+    type: 'event_updated',
+    eventId: id,
+    userId: uid,
+    eventTitle: event.title,
+    message,
+    timestamp: now,
+  });
+  tx.create(db.collection('notifications').doc(), {
+    userId: uid,
+    eventId: id,
+    activityId: activity.id,
+    type: 'activity',
+    priority: 'medium',
+    title: 'Zakończone wydarzenie',
+    message,
+    actionUrl: `/dashboard/events/${id}`,
+    actionLabel: 'Zobacz wydarzenie',
+    read: false,
+    timestamp: now,
+    createdAt: now,
+    expiresAt: null,
+  });
+  return { id, changed: true };
+}
+
+// Recheck each candidate in the same transaction as the history and notification.
+// A page can change while the scheduler runs (reschedule, cancellation, deletion).
+export async function finishDueEvents() {
+  const db = admin.firestore();
+  const due = db
+    .collection('events')
+    .where('status', 'in', ['active', 'draft'])
+    .where('date', '<=', Timestamp.now())
+    .orderBy('date', 'desc')
+    .limit(50);
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  let completed = 0;
+  let failures = 0;
+  const stopAt = Date.now() + 240000;
+  do {
+    const page: FirebaseFirestore.QuerySnapshot = await (
+      cursor ? due.startAfter(cursor) : due
+    ).get();
+    if (page.empty) break;
+    for (let i = 0; i < page.docs.length; i += 5) {
+      const results = await Promise.all(
+        page.docs.slice(i, i + 5).map(async candidate => {
+          try {
+            return await db.runTransaction(async tx => {
+              const event = (await tx.get(candidate.ref)).data();
+              if (!event || !['active', 'draft'].includes(event.status))
+                return false;
+              const uid = event.userId;
+              if (
+                typeof uid !== 'string' ||
+                !uid ||
+                uid.includes('/') ||
+                !(event.date instanceof Timestamp) ||
+                typeof event.title !== 'string'
+              )
+                return false;
+              if (!(await tx.get(db.collection('users').doc(uid))).exists)
+                return false;
+              return completeEvent(tx, candidate.ref, event, uid).changed;
+            });
+          } catch {
+            failures++;
+            functions.logger.error('Nie udało się zakończyć wydarzenia', {
+              eventId: candidate.id,
+            });
+            return false;
+          }
+        })
+      );
+      completed += results.filter(Boolean).length;
+      if (Date.now() >= stopAt) break;
+    }
+    cursor = page.docs[page.docs.length - 1];
+    if (page.size < 50) break;
+  } while (completed < 500 && Date.now() < stopAt);
+  return { completed, failures };
+}
+
+export const completeScheduledEvents = functions
+  .runWith({ timeoutSeconds: 300, maxInstances: 1 })
+  .pubsub.schedule('every 5 minutes')
+  .onRun(async () => {
+    const result = await finishDueEvents();
+    functions.logger.info('Automatyczne zakończenie wydarzeń', result);
+  });
+
 export const eventCommand = functions.https.onCall(async (input, context) => {
   const uid = context.auth?.uid;
   if (!uid || (input?.userId && input.userId !== uid))
@@ -602,6 +719,8 @@ export const eventCommand = functions.https.onCall(async (input, context) => {
     if (!profile) throw new HttpsError('failed-precondition', 'Brak profilu.');
     let result;
     switch (input?.action) {
+      case 'completeIfPast':
+        return completeIfPast(tx, uid, input.eventId);
       case 'create':
       case 'duplicate':
         result = await createEvent(tx, uid, input, profile);

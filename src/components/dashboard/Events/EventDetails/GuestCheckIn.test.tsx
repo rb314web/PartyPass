@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Contact, Event, EventGuest } from '../../../../types';
 import GuestCheckIn from './GuestCheckIn';
 
 const mock = vi.hoisted(() => ({
   stop: vi.fn(),
+  event: vi.fn<(value: object) => void>(),
+  guests: vi.fn<(value: object) => void>(),
   update: vi.fn(),
   count: 2,
   version: 0,
@@ -38,9 +40,19 @@ vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   where: vi.fn(),
   query: vi.fn(),
-  doc: vi.fn(),
+  doc: () => 'event',
   onSnapshot: (_query: unknown, next: (value: object) => void) => {
-    next({});
+    if (_query === 'event') mock.event.mockImplementation(next);
+    else mock.guests.mockImplementation(next);
+    next(
+      _query === 'event'
+        ? {
+            exists: () => true,
+            data: () => ({ status: 'active' }),
+            get: () => undefined,
+          }
+        : { docs: [] }
+    );
     return mock.stop;
   },
   runTransaction: (_db: unknown, run: (tx: object) => Promise<boolean>) =>
@@ -87,7 +99,7 @@ it('shows live RSVP and rejects an outdated entry count without overwriting it',
   expect(await screen.findByText(/Lista się zmieniła/)).toBeVisible();
   expect(mock.update).not.toHaveBeenCalled();
   view.unmount();
-  expect(mock.stop).toHaveBeenCalledTimes(1);
+  expect(mock.stop).toHaveBeenCalledTimes(2);
 });
 
 it('rejects a stale party at the same arrival count', async () => {
@@ -101,4 +113,37 @@ it('rejects a stale party at the same arrival count', async () => {
   view.unmount();
   mock.count = 2;
   mock.version = 0;
+});
+
+it('blocks check-in after event removal even if a guest snapshot arrives later', async () => {
+  render(<Entry />);
+  expect(await screen.findByText('anna@example.test')).toBeVisible();
+  await act(async () => {
+    mock.event({ exists: () => false });
+    mock.guests({ docs: [] });
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Nie można odświeżyć listy'
+  );
+  expect(screen.queryByRole('button', { name: '2 osoby' })).toBeNull();
+});
+
+it('keeps check-in suspended across guest updates until the event resumes', async () => {
+  render(<Entry />);
+  expect(await screen.findByText('anna@example.test')).toBeVisible();
+  const event = (status: string) => ({
+    data: () => ({ status }),
+    exists: () => true,
+    get: (field: string) => (field === 'status' ? status : 2),
+  });
+  await act(async () => {
+    mock.event(event('cancelled'));
+    mock.guests({ docs: [] });
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('Wydarzenie anulowane');
+  expect(screen.queryByRole('button', { name: 'Skanuj QR' })).toBeNull();
+  act(() => mock.event(event('active')));
+  expect(
+    await screen.findByRole('button', { name: 'Skanuj QR' })
+  ).toBeEnabled();
 });

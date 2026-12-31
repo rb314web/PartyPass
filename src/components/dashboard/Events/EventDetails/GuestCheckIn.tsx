@@ -7,10 +7,13 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import jsQR from 'jsqr';
+import type { FirebaseEvent } from '../../../../types/firebase';
 import type { EventGuest, Contact, Event } from '../../../../types';
 import {
   getInvitedSeatCount,
   getPartyDisplayLabel,
+  aggregateRsvpCountsFromGuests,
+  formatRsvpParticipants,
 } from '../../../../utils/partyInvitationUtils';
 import Modal from '../../../common/Modal/Modal';
 import { getGuestStatusLabel } from './eventStatusHelpers';
@@ -18,7 +21,7 @@ import { identifyInvitation, saveArrival, watchArrivals } from './arrivalService
 import './GuestCheckIn.scss';
 
 type Guest = EventGuest & { contact: Contact };
-type Props = { event: Event; guests: Guest[]; onGuests: (guests: Guest[]) => void; onClose: () => void };
+type Props = { event: Event; guests: Guest[]; onGuests: (guests: Guest[]) => void; onEvent?: (data: FirebaseEvent | null) => void; onClose: () => void };
 const name = (g: Guest) =>
   getPartyDisplayLabel(g) ||
   [g.contact.firstName, g.contact.lastName].join(' ');
@@ -96,30 +99,61 @@ function CameraReader({
   return <video muted playsInline ref={ref} aria-label="Podgląd aparatu" />;
 }
 
-export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props) {
+export default function GuestCheckIn({ event, guests, onGuests, onEvent, onClose }: Props) {
   const [ready, setReady] = useState(false);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState<Guest | null>(null);
+  const [cancelled, setCancelled] = useState(event.status === 'cancelled');
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState('all');
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<string | Guest>('');
   const [failed, setFailed] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const latestGuests = useRef(guests);
   useEffect(
     () => watchArrivals(event.id, rows => {
+      latestGuests.current = rows;
       onGuests(rows);
-      setSelected(id => rows.some(row => row.id === id) ? id : '');
       setReady(true);
       setFailed(false);
-    }, () => setFailed(true)),
-    [event.id, onGuests]
+    }, () => setFailed(true), data => {
+      setCancelled(data?.status === 'cancelled');
+      onEvent?.(data);
+    }),
+    [event.id, onGuests, onEvent]
   );
   const roster = React.useMemo(() => guests.filter(g => !g.invitationConflict), [guests]);
+  const currentSelection = selected && roster.find(g =>
+    g.id === selected.id && (g.partyVersion ?? 0) === (selected.partyVersion ?? 0)
+  );
+  useEffect(() => {
+    if (cancelled || failed) {
+      setCamera(false);
+      setSelected(null);
+      setMessage('');
+    } else if (selected && !currentSelection) {
+      setSelected(null);
+      setMessage('Zaproszenie zmieniło się. Zeskanuj aktualny kod ponownie.');
+    }
+  }, [cancelled, failed, selected, currentSelection]);
+  const saved = typeof message === 'string' ? undefined : roster.find(g =>
+    g.id === message.id && (g.partyVersion ?? 0) === (message.partyVersion ?? 0)
+  );
+  const notice = typeof message !== 'string'
+    ? saved
+      ? `${name(saved)} · na miejscu: ${saved.checkedInCount ?? 0}`
+      : 'Lista się zmieniła. Sprawdź aktualne dane.'
+    : message || (currentSelection
+      ? (currentSelection.checkedInCount ?? 0) > 0
+        ? 'Wejście już odnotowane. Sprawdź liczbę osób.'
+        : 'Znaleziono zaproszenie. Potwierdź liczbę osób na miejscu.'
+      : '');
   const total = roster.reduce((n, g) => n + (g.checkedInCount ?? 0), 0);
-  const seats = roster.reduce((n, g) => n + getInvitedSeatCount(g), 0);
+  const seats = React.useMemo(() => aggregateRsvpCountsFromGuests(guests).guestCount, [guests]);
+  const disputed = seats - roster.reduce((n, g) => n + getInvitedSeatCount(g), 0);
   const visible = roster.filter(g => {
-    if (selected) return g.id === selected;
+    if (selected) return g === currentSelection;
     const n = g.checkedInCount ?? 0;
     if (filter === 'in' && !n) return false;
     if (filter === 'out' && n >= getInvitedSeatCount(g)) return false;
@@ -131,8 +165,9 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
 
   async function scan(source: string | File) {
     setCamera(false);
-    setSelected('');
+    setSelected(null);
     setBusy(true);
+    const initialGuests = latestGuests.current;
     setMessage('Sprawdzam kod…');
     try {
       let value: string | undefined;
@@ -150,16 +185,18 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
         return;
       }
       const id = await identifyInvitation(event.id, value);
-      if (!id || !roster.some(g => g.id === id)) {
+      const match = latestGuests.current.find(g => g.id === id && !g.invitationConflict);
+      if (!id || !match) {
         setMessage('Kod nie pasuje do listy gości tego wydarzenia.');
         return;
       }
-      setSelected(id);
-      setMessage(
-        (roster.find(g => g.id === id)?.checkedInCount ?? 0) > 0
-          ? 'Wejście już odnotowane. Sprawdź liczbę osób.'
-          : 'Znaleziono zaproszenie. Potwierdź liczbę osób na miejscu.'
-      );
+      const initial = initialGuests.find(g => g.id === id && !g.invitationConflict);
+      if (!initial || (initial.partyVersion ?? 0) !== (match.partyVersion ?? 0)) {
+        setMessage('Zaproszenie zmieniło się. Zeskanuj aktualny kod ponownie.');
+        return;
+      }
+      setSelected(match);
+      setMessage('');
     } catch (error) {
       setMessage(
         error instanceof TypeError
@@ -176,7 +213,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
       const ok = await saveArrival(event.id, g.id, old, n, g.partyVersion ?? 0);
       setMessage(
         ok
-          ? `${name(g)} · na miejscu: ${n}`
+          ? g
           : 'Lista się zmieniła. Sprawdź aktualne dane przed ponownym zapisem.'
       );
     } catch {
@@ -207,8 +244,16 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
           Kod RSVP wyszukuje zaproszenie. Oznaczenie obecności nie zmienia
           odpowiedzi gościa.
         </p>
+        {ready && disputed > 0 && (
+          <p role="alert">
+            Nierozstrzygnięte miejsca: {disputed}. Aby oznaczyć ich obecność,
+            zamknij okno i wybierz „Sprawdź zaproszenia”.
+          </p>
+        )}
         {failed ? (
           <p role="alert">Nie można odświeżyć listy. Otwórz ją ponownie.</p>
+        ) : cancelled ? (
+          <p role="alert">Wydarzenie anulowane. Rejestracja wejść jest wstrzymana.</p>
         ) : !ready ? (
           <p role="status">Ładowanie listy…</p>
         ) : (
@@ -220,7 +265,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
                 disabled={busy}
                 onClick={() => {
                   setCamera(!camera);
-                  setSelected('');
+                  setSelected(null);
                   setMessage('');
                 }}
               >
@@ -267,7 +312,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
               <button
                 className="pp-btn pp-btn--outline"
                 onClick={() => {
-                  setSelected('');
+                  setSelected(null);
                   setMessage('');
                   setFilter('all');
                   setTerm('');
@@ -298,11 +343,12 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
                 </select>
               </div>
             )}
-            <div role="status">{message}</div>
+            <div role="status">{notice}</div>
             {!visible.length && <p>Brak pasujących gości.</p>}
             {visible.map(g => {
               const n = g.checkedInCount ?? 0;
               const max = getInvitedSeatCount(g);
+              const participants = max > 1 && formatRsvpParticipants(g);
               return (
                 <div key={g.id} className="guest-entry__row">
                   <div>
@@ -311,7 +357,8 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
                     {g.missingInvitationDate && <small>Brak daty zaproszenia</small>}
                     {g.ambiguousCompanion && <small>Możliwy dodatkowy wpis. Sprawdź przed oznaczeniem wejścia.</small>}
                     <small>
-                      RSVP · {getGuestStatusLabel(g.status)} · Na miejscu {n}/
+                      RSVP · {getGuestStatusLabel(g.status)}
+                      {participants && ` · ${participants}`} · Na miejscu {n}/
                       {max}
                     </small>
                   </div>
@@ -325,8 +372,7 @@ export default function GuestCheckIn({ event, guests, onGuests, onClose }: Props
                         disabled={
                           busy ||
                           camera ||
-                          i === n ||
-                          event.status === 'cancelled'
+                          i === n
                         }
                         onClick={() => change(g, n, i)}
                       >

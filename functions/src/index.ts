@@ -109,6 +109,6 @@ export const sendContactFormEmail = functions.https.onCall(
 export { sendSmsInvitations, smsAvailability } from './sms';
 export { beginPayment, paymentNotification, expirePlans } from './billing';
 export { cleanupDeletedAccount } from './accountCleanup';
-export { eventCommand } from './events';
+export { eventCommand, completeScheduledEvents } from './events';
 
 export { sendScheduledReminders } from './reminders';

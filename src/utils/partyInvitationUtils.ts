@@ -402,6 +402,20 @@ export function isLegacyCompanionDocument(
   return legacyLinks(allGuests.includes(guest) ? allGuests : [...allGuests,guest]).linked.has(guest);
 }
 
+export function formatRsvpParticipants(guest: Partial<EventGuest>): string {
+  if (guest.status !== 'accepted' && guest.status !== 'maybe') return '';
+  const count = getAttendingCountFromGuest(guest);
+  if (!count) return '';
+  const members = resolvePartyMembers(guest);
+  const seats = getInvitedSeatCount(guest);
+  const selected = members.filter(member => guest.attendingMemberIds?.includes(member.id));
+  const attending = count === seats ? members : selected;
+  if (attending.length !== count) return `${count} z ${seats} osób · nie wskazano której`;
+  return attending.map(member => formatMemberName(member) ||
+    (member.role === 'primary' ? 'Główny gość' : 'Osoba towarzysząca')
+  ).join(', ');
+}
+
 export function formatAttendanceSummary(guest: Partial<EventGuest>): string | null {
   if (!isMultiSeatInvitation(guest)) return null;
   const invited = getInvitedSeatCount(guest);

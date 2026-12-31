@@ -407,11 +407,12 @@ async function handleProcessRSVPResponse(
     if (
       !event ||
       event.status === 'cancelled' ||
+      event.status === 'completed' ||
       !current ||
       current.token !== token ||
       current.eventId !== eventRef.id ||
       (current.eventGuestId || current.guestId) !== eventGuestRef.id ||
-      invitationDeadline(event, parseDate(current.expiresAt)) < Date.now()
+      invitationDeadline(event, parseDate(current.expiresAt)) <= Date.now()
     )
       throw new functions.https.HttpsError(
         'failed-precondition',
@@ -749,12 +750,14 @@ export const readInvitation = functions.https.onCall(async input => {
         ...invitation,
         expiresAt: deadline,
       };
-      if (deadline < Date.now())
+      const now = Date.now();
+      const completed = event.get('status') === 'completed';
+      if (completed || deadline <= now)
         return {
           meta,
           guest: null,
           event: null,
-          eventPassed: date.getTime() < Date.now(),
+          eventPassed: completed || date.getTime() <= now,
         };
       const details = event.data()!;
       const preview = {
@@ -794,15 +797,16 @@ export const readInvitation = functions.https.onCall(async input => {
         'attendingMemberIds',
         'attendingCount',
         'plusOneType',
-        'plusOneDetails',
       ])
         if (data[key] !== undefined) result[key] = data[key];
-      if (data.invitedSeatCount === 1) {
+      const members = invitationMembers(data, source);
+      if (members.length === 1) {
         result.invitationKind = 'individual';
         result.plusOneType = 'none';
-        delete result.plusOneDetails;
+      } else {
+        result.plusOneDetails = companionDetails(members[1]);
       }
-      result.partyMembers = invitationMembers(data, source).map(member => ({
+      result.partyMembers = members.map(member => ({
         id: member.id,
         role: member.role,
         firstName: member.firstName || '',

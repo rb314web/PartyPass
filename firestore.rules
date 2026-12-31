@@ -22,6 +22,7 @@ service cloud.firestore {
         && (data.maxGuests is number && data.maxGuests > 0)
         && (data.status in ['active', 'completed', 'cancelled']
             || (data.status == 'draft' && resource.data.status == 'draft'))
+        && (resource.data.status != 'completed' || data.status != 'active' || data.date > request.time)
         && data.updatedAt is timestamp;
     }
     

@@ -6,13 +6,19 @@ import type { Event, GuestInvitation } from '../../types';
 
 vi.mock('../../config/firebase', () => ({ auth: {} }));
 vi.mock('../../config/firestore', () => ({ db: {} }));
+vi.mock('./analyticsService', () => ({
+  AnalyticsService: { trackMetric: vi.fn() },
+}));
 vi.mock('firebase/firestore', () => ({
   getDocs: vi.fn(),
   collection: vi.fn(),
   query: vi.fn(),
   where: vi.fn(),
 }));
-vi.mock('./eventCommand', () => ({ eventCommand: vi.fn() }));
+vi.mock('./eventCommand', () => ({
+  eventCommand: vi.fn(),
+  refreshDashboard: vi.fn(),
+}));
 vi.mock('../notificationService', () => ({ notificationService: {} }));
 vi.mock('../searchService', () => ({ default: { clearCache: vi.fn() } }));
 vi.mock('./newRSVPService', () => ({
@@ -101,4 +107,20 @@ it('sends email only for the requested and successfully saved copy', async () =>
     id: 'copy',
     warning: expect.any(String),
   });
+});
+
+it('uses the server delay without sending the local clock or writing a second activity', async () => {
+  vi.mocked(eventCommand).mockResolvedValueOnce({
+    id: 'event',
+    retryAfterMs: 12000,
+  });
+  const notify = vi.spyOn(EventService, 'createActivityWithNotification');
+  await expect(EventService.completeIfPast('event', 'owner')).resolves.toBe(
+    12000
+  );
+  expect(eventCommand).toHaveBeenCalledWith('completeIfPast', {
+    eventId: 'event',
+    userId: 'owner',
+  });
+  expect(notify).not.toHaveBeenCalled();
 });

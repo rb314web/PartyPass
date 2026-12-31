@@ -62,6 +62,7 @@ const EditEvent: React.FC = () => {
   const zone = eventZone(event?.timeZone);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reopen, setReopen] = useState(false);
   const [formData, setFormData] = useState<EventFormData>({
     title: '',
     description: '',
@@ -219,6 +220,7 @@ const EditEvent: React.FC = () => {
         const eventData = await EventService.getEventById(id, user.id);
         if (eventData) {
           setEvent(eventData);
+          setReopen(false);
           const zone = eventZone(eventData.timeZone);
           const start = wallTime(new Date(eventData.date), zone);
           const deadline = eventData.rsvpDeadline
@@ -264,6 +266,7 @@ const EditEvent: React.FC = () => {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
+    if (name === 'date' || name === 'time') setReopen(false);
     setFormData(prev => ({
       ...prev,
       [name]: name === 'maxGuests' ? parseInt(value) || 0 : value,
@@ -365,7 +368,13 @@ const EditEvent: React.FC = () => {
           ? fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event?.rsvpDeadline ?? undefined)
           : null;
 
+      const reactivate = reopen && event.status === 'completed';
+      if (reactivate && eventDateTime.getTime() <= Date.now()) {
+        setErrors({ date: 'Aby wznowić wydarzenie, wybierz przyszły termin.' });
+        return;
+      }
       const updateData = {
+        ...(reactivate && { status: 'active' as const }),
         title: formData.title,
         description: formData.description,
         date: eventDateTime,
@@ -386,7 +395,7 @@ const EditEvent: React.FC = () => {
         image: formData.coverSource === 'photo' ? formData.image : undefined,
       };
 
-      await EventService.updateEvent(event.id, updateData);
+      await EventService.updateEvent(event.id, updateData, event);
       navigate(`/dashboard/events/${event.id}`);
     } catch (error: any) {
       setToast({
@@ -402,7 +411,7 @@ const EditEvent: React.FC = () => {
     // Sprawdź czy są niezapisane zmiany
     const hasChanges =
       initialFormData &&
-      (formData.title !== initialFormData.title ||
+      (reopen || formData.title !== initialFormData.title ||
         formData.description !== initialFormData.description ||
         formData.date !== initialFormData.date ||
         formData.time !== initialFormData.time ||
@@ -454,6 +463,9 @@ const EditEvent: React.FC = () => {
       </div>
     );
   }
+
+  const canReopen = event.status === 'completed' && formData.date && formData.time &&
+    fromWallTime(formData.date + 'T' + formData.time, zone, event.date).getTime() > Date.now();
 
   return (
     <div className="edit-event">
@@ -709,6 +721,19 @@ const EditEvent: React.FC = () => {
                 {' '}Pozwól na osobę towarzyszącą (+1)
               </label>
             </div>
+            {canReopen && (
+              <div className="pp-field edit-event__field">
+                <label>
+                  <input type="checkbox" checked={reopen} onChange={e => setReopen(e.target.checked)} />
+                  {' '}Wznów wydarzenie po zapisaniu zmian
+                </label>
+                <p>Bez zaznaczenia wydarzenie pozostanie zakończone. Wznowienie zachowa listę gości i odpowiedzi. Nadal ważne linki mogą znów przyjmować odpowiedzi.</p>
+                {reopen && formData.rsvpDeadlineDate && formData.rsvpDeadlineTime &&
+                  fromWallTime(formData.rsvpDeadlineDate + 'T' + formData.rsvpDeadlineTime, zone, event.rsvpDeadline).getTime() <= Date.now() && (
+                    <p role="alert">Termin RSVP już minął. Aby przyjmować odpowiedzi, zmień lub usuń termin RSVP.</p>
+                  )}
+              </div>
+            )}
             <ReminderOptions
               days={formData.reminderDays}
               onChange={reminderDays => setFormData(prev => ({ ...prev, reminderDays }))}

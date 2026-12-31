@@ -15,7 +15,8 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../../../../config/firestore';
-import { COLLECTIONS } from '../../../../types/firebase';
+import { COLLECTIONS, type FirebaseEvent } from '../../../../types/firebase';
+import { isLegacyCandidate } from '../../../../../functions/src/legacyInvitations';
 import { getInvitedSeatCount } from '../../../../utils/partyInvitationUtils';
 import { NewRSVPService } from '../../../../services/firebase/newRSVPService';
 
@@ -24,10 +25,16 @@ export function watchArrivals(
   receive: (
     guests: Awaited<ReturnType<typeof EventGuestService.getEventGuests>>
   ) => void,
-  failed: () => void
+  failed: () => void,
+  onEvent: (data: FirebaseEvent | null) => void
 ) {
   const contacts = new Map<string, Record<string, unknown>>();
   const versions = new Map<string, string>();
+  let latest: QuerySnapshot | undefined;
+  let tokens: QuerySnapshot | undefined;
+  let stopTokens: (() => void) | undefined;
+  let eventReady = false;
+  let guestCount: number;
   let pending: QuerySnapshot | undefined;
   let active = true;
   let loading = false;
@@ -47,9 +54,10 @@ export function watchArrivals(
         }
         const guests = await EventGuestService.fromGuestSnapshot(
           current,
-          contacts
+          contacts,
+          tokens && { guestCount, tokens }
         );
-        if (active && !pending) receive(guests);
+        if (active && !pending && current === latest) receive(guests);
       }
     } catch {
       if (active) failed();
@@ -58,20 +66,68 @@ export function watchArrivals(
       if (active && pending) void flush();
     }
   }
-  const stop = onSnapshot(
+  function refresh() {
+    if (!active || !eventReady || !latest || (stopTokens && !tokens)) return;
+    pending = latest;
+    void flush();
+  }
+  function fail() {
+    if (!active) return;
+    active = false;
+    failed();
+  }
+
+  const stopEvent = onSnapshot(
+    doc(db, COLLECTIONS.EVENTS, eventId),
+    event => {
+      if (!active) return;
+      if (!event.exists()) {
+        onEvent(null);
+        return fail();
+      }
+      onEvent(event.data() as FirebaseEvent);
+      const nextCount = event.get('guestCount');
+      if (eventReady && guestCount === nextCount) return;
+      guestCount = nextCount;
+      eventReady = true;
+      refresh();
+    },
+    fail
+  );
+
+  const stopGuests = onSnapshot(
     query(collection(db, COLLECTIONS.GUESTS), where('eventId', '==', eventId)),
     snapshot => {
-      pending = snapshot;
-      void flush();
+      if (!active) return;
+      latest = snapshot;
+      pending = undefined;
+      // Only legacy rows without an explicit invitation can depend on separate links.
+      const needsTokens = snapshot.docs.some(row =>
+        isLegacyCandidate(row.data())
+      );
+      if (needsTokens && !stopTokens) {
+        stopTokens = onSnapshot(
+          query(collection(db, 'rsvpTokens'), where('eventId', '==', eventId)),
+          snapshot => {
+            tokens = snapshot;
+            refresh();
+          },
+          fail
+        );
+      } else if (!needsTokens && stopTokens) {
+        stopTokens();
+        stopTokens = undefined;
+        tokens = undefined;
+      }
+      refresh();
     },
-    () => {
-      active = false;
-      failed();
-    }
+    fail
   );
   return () => {
     active = false;
-    stop();
+    stopGuests();
+    stopEvent();
+    stopTokens?.();
   };
 }
 

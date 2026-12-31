@@ -7,7 +7,7 @@ import {
   getDocs,
   getDocsFromServer,
   getCountFromServer,
-  updateDoc,
+  runTransaction,
   query,
   where,
   orderBy,
@@ -61,6 +61,31 @@ export interface UpdateEventData extends Partial<CreateEventData> {
   status?: EventStatus;
   dresscode?: string;
   additionalInfo?: string;
+}
+
+// Ignore live attendance and RSVP counters when comparing an open form with Firestore.
+function verifyEventEdit(original: Event, current: Event, patch: UpdateEventData) {
+  const keys = new Set<keyof Event>(['id', 'userId', 'status', 'timeZone']);
+  for (const key of Object.keys(patch)) {
+    if (key in current && patch[key as keyof UpdateEventData] !== undefined)
+      keys.add(key as keyof Event);
+  }
+  if (patch.image || patch.coverSource || patch.coverPattern) {
+    keys.add('imageUrl');
+    keys.add('coverSource');
+    keys.add('coverPattern');
+  }
+  if (patch.location !== undefined) {
+    keys.add('latitude');
+    keys.add('longitude');
+  }
+  for (const key of keys) {
+    if (JSON.stringify(original[key]) !== JSON.stringify(current[key])) {
+      throw Object.assign(new Error(
+        'Wydarzenie zmieniło się w trakcie edycji. Odśwież stronę i sprawdź aktualne dane.'
+      ), { code: 'failed-precondition' });
+    }
+  }
 }
 
 export interface EventFilters {
@@ -276,7 +301,8 @@ export class EventService {
   // Update event
   static async updateEvent(
     eventId: string,
-    updateData: UpdateEventData
+    updateData: UpdateEventData,
+    original?: Event
   ): Promise<Event> {
     try {
       const eventRef = doc(db, COLLECTIONS.EVENTS, eventId);
@@ -369,7 +395,16 @@ export class EventService {
       }
       const owner = existingSnap.data()?.userId;
       try {
-        await updateDoc(eventRef, { ...updateFields, ...coordinates });
+        await runTransaction(db, async tx => {
+          const snapshot = await tx.get(eventRef);
+          if (!snapshot.exists() || !existingSnap.exists()) {
+            throw Object.assign(new Error('Wydarzenie już nie istnieje.'), { code: 'not-found' });
+          }
+          const current = this.convertFirebaseEventToEvent(eventId, snapshot.data() as FirebaseEvent);
+          const baseline = original ?? this.convertFirebaseEventToEvent(eventId, existingSnap.data() as FirebaseEvent);
+          verifyEventEdit(baseline, current, updateData);
+          tx.update(eventRef, { ...updateFields, ...coordinates });
+        });
       } catch (error) {
         if (owner && updateFields.imageUrl && rejectedWrite(error))
           await releaseCover(owner, updateFields.imageUrl);
@@ -377,46 +412,64 @@ export class EventService {
       }
       if (owner && updateFields.imageUrl)
         await releaseCover(owner, existingSnap.data()?.imageUrl);
-      refreshDashboard();
-
-      // Track analytics for event update
-      try {
-        await AnalyticsService.trackMetric(
-          existingSnap.data()?.userId || '',
-          'event_updated',
-          1,
-          {
-            fieldsUpdated: Object.keys(updateData).filter(
-              key => key !== 'image'
-            ),
-            hasNewImage: !!updateData.image,
-            statusChanged: !!updateData.status,
-          },
-          eventId
-        );
-      } catch (analyticsError) {
-        console.warn('Failed to track event update analytics:', analyticsError);
-      }
-
-      const updatedDoc = await getDoc(eventRef);
-      const eventData = updatedDoc.data() as FirebaseEvent;
-      await EventService.createActivityWithNotification(
-        {
-          type: updateData.status === 'cancelled' ? 'event_cancelled' : 'event_updated',
-          eventTitle: eventData.title,
-          message: updateData.status === 'cancelled'
-            ? `Anulowano wydarzenie "${eventData.title}"`
-            : `Zaktualizowano wydarzenie "${eventData.title}"`,
-          eventId,
-        },
-        eventData.userId
-      );
-
-      const updatedEvent = this.convertFirebaseEventToEvent(eventId, eventData);
-      return updatedEvent;
+      return await this.finishEventUpdate(eventId, owner || '', updateData);
     } catch (error: any) {
       throw new Error(`Błąd podczas aktualizacji wydarzenia: ${error.message}`);
     }
+  }
+
+  static async completeIfPast(eventId: string, userId: string) {
+    const result = await eventCommand('completeIfPast', { eventId, userId });
+    if (result.changed) {
+      void AnalyticsService.trackMetric(userId, 'event_updated', 1, {
+        fieldsUpdated: ['status'], hasNewImage: false, statusChanged: true,
+      }, eventId).catch(error => console.warn('Event analytics failed:', error));
+    }
+    return result.retryAfterMs;
+  }
+
+  private static async finishEventUpdate(
+    eventId: string,
+    owner: string,
+    updateData: UpdateEventData
+  ): Promise<Event> {
+    refreshDashboard();
+
+    // Track analytics for event update
+    try {
+      await AnalyticsService.trackMetric(
+        owner,
+        'event_updated',
+        1,
+        {
+          fieldsUpdated: Object.keys(updateData).filter(
+            key => key !== 'image'
+          ),
+          hasNewImage: !!updateData.image,
+          statusChanged: !!updateData.status,
+        },
+        eventId
+      );
+    } catch (analyticsError) {
+      console.warn('Failed to track event update analytics:', analyticsError);
+    }
+
+    const updatedDoc = await getDoc(doc(db, COLLECTIONS.EVENTS, eventId));
+    const eventData = updatedDoc.data() as FirebaseEvent;
+    await EventService.createActivityWithNotification(
+      {
+        type: updateData.status === 'cancelled' ? 'event_cancelled' : 'event_updated',
+        eventTitle: eventData.title,
+        message: updateData.status === 'cancelled'
+          ? `Anulowano wydarzenie "${eventData.title}"`
+          : `Zaktualizowano wydarzenie "${eventData.title}"`,
+        eventId,
+      },
+      eventData.userId
+    );
+
+    const updatedEvent = this.convertFirebaseEventToEvent(eventId, eventData);
+    return updatedEvent;
   }
 
   // Delete event
@@ -792,7 +845,7 @@ export class EventService {
     );
   }
   // Convert Firebase event to app event
-  private static convertFirebaseEventToEvent(
+  static convertFirebaseEventToEvent(
     id: string,
     firebaseEvent: FirebaseEvent
   ): Event {

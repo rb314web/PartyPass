@@ -263,6 +263,12 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
   );
   assert.ok((await sdk.getDoc(sdk.doc(mine, 'events', eventId))).exists());
   const mineEvent = sdk.doc(mine, 'events', eventId);
+  await event.update({ status: 'completed' });
+  await assert.rejects(
+    sdk.updateDoc(mineEvent, { status: 'active', date: new Date(0) }),
+    { code: 'permission-denied' }
+  );
+  await sdk.updateDoc(mineEvent, { status: 'active', date: new Date(Date.now() + 3600000) });
   await sdk.updateDoc(mineEvent, {
     description: 'Po zmianie',
     updatedAt: new Date(),
@@ -359,6 +365,16 @@ test('contact lifecycle, transaction limits, RSVP privacy and access rules', asy
     { code: 'failed-precondition' }
   );
   await tokenDoc.update({ expiresAt: new Date(Date.now() + 3600000) });
+  await event.update({ status: 'completed' });
+  const completed = await readInvitation.run({ token }, {});
+  assert.equal(completed.eventPassed, true);
+  assert.equal(completed.event, null);
+  assert.equal(completed.guest, null);
+  await assert.rejects(
+    processRSVPResponse.run({ token, response: { status: 'declined' } }, {}),
+    { code: 'failed-precondition' }
+  );
+  assert.equal((await db.doc(path).get()).get('status'), 'accepted');
   await event.update({ status: 'cancelled' });
   assert.equal(await readInvitation.run({ token }, {}), null);
   await assert.rejects(
@@ -937,4 +953,35 @@ test('concurrent retries deliver one email per dispatch and guest', async t => {
   await Promise.all([send(),sendInvitations.run(other,{auth:{uid:owner}})]);
   assert.equal(post.mock.callCount(),2);
   assert.equal(post.mock.calls[1].arguments[1].template_params.event_location,'New room');
+});
+
+test('automatic completion uses server time and commits a single activity and notification', async () => {
+  const { eventCommand } = require(built + '/events');
+  const owner = randomUUID();
+  await db.doc('users/' + owner).set({ planType: 'starter' });
+  const ref = db.collection('events').doc();
+  const run = (user = owner) => eventCommand.run(
+    { action: 'completeIfPast', eventId: ref.id, now: Date.now() + 864000000 },
+    { auth: { uid: user } }
+  );
+  const related = name => db.collection(name).where('eventId', '==', ref.id).get();
+  await ref.set({ userId: owner, title: 'Test', date: new Date(Date.now() + 86400000), status: 'active' });
+  assert.ok((await run()).retryAfterMs > 0);
+  assert.equal((await ref.get()).get('status'), 'active');
+  await ref.update({ date: new Date(0), status: 'cancelled' });
+  assert.equal((await run()).changed, false);
+  assert.equal((await ref.get()).get('status'), 'cancelled');
+  await ref.update({ status: 'active' });
+  await assert.rejects(run(uid), { code: 'permission-denied' });
+  assert.equal((await related('activities')).size, 0);
+  const responses = await Promise.all([run(), run()]);
+  assert.equal(responses.filter(result => result.changed).length, 1);
+  assert.equal((await run()).changed, false);
+  assert.equal((await ref.get()).get('status'), 'completed');
+  const activities = await related('activities');
+  const notifications = await related('notifications');
+  assert.equal(activities.size, 1);
+  assert.equal(notifications.size, 1);
+  assert.equal(notifications.docs[0].get('activityId'), activities.docs[0].id);
+  assert.equal(notifications.docs[0].get('userId'), owner);
 });

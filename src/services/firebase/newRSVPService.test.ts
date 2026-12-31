@@ -89,3 +89,12 @@ it('never creates already expired tokens', async () => {
     'Termin RSVP'
   );
 });
+
+it('rejects a completed invitation even when its date is in the future', async () => {
+  vi.mocked(getDoc).mockResolvedValueOnce({
+    data: () => ({ status: 'completed', date: new Date(Date.now() + 86400000) }),
+  } as unknown as Awaited<ReturnType<typeof getDoc>>);
+  await expect(NewRSVPService.getRSVPLinkAndQR('guest', 'event')).rejects.toThrow(
+    'Wydarzenie nie jest dostępne.'
+  );
+});

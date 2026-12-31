@@ -68,7 +68,7 @@ export class NewRSVPService {
   private static async getInvitationDeadline(eventId: string): Promise<Date> {
     const event = (await getDoc(doc(db, COLLECTIONS.EVENTS, eventId))).data();
     const date = parseFirestoreDate(event?.date);
-    if (!date || event?.status === 'cancelled')
+    if (!date || event?.status === 'cancelled' || event?.status === 'completed')
       throw new Error('Wydarzenie nie jest dostępne.');
     const deadline = resolveRsvpDeadlineFromDates(
       parseFirestoreDate(event?.rsvpDeadline),

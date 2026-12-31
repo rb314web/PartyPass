@@ -7,9 +7,11 @@ import Modal from '../../../common/Modal/Modal';
 export default function InvitationConflict({
   guests,
   refresh,
+  onStale,
 }: {
   guests: EventGuest[];
   refresh: () => Promise<void>;
+  onStale?: (message: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -21,18 +23,35 @@ export default function InvitationConflict({
   const matches = candidates
     .map(g => [g.id, g.invitationConflict!.mainId])
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const hidden = candidates.filter(g => !selected.includes(g.id));
+  const invalidPair =
+    selected.length === seats &&
+    new Set(hidden.map(g => g.invitationConflict!.mainId)).size !==
+      hidden.length;
   const save = async () => {
-    if (busy || selected.length !== seats) return;
+    if (busy || selected.length !== seats || invalidPair) return;
+    if (!candidates[0].invitationConflict?.revision) {
+      setError('Odśwież listę przed zatwierdzeniem wyboru.');
+      return;
+    }
     setBusy(true);
     try {
       await eventCommand('resolveGuestConflict', {
         eventId: candidates[0].eventId,
         matches,
+        revision: candidates[0].invitationConflict?.revision,
         keep: selected,
       });
       setOpen(false);
       await refresh();
     } catch (e) {
+      if ((e as { code?: string })?.code === 'functions/aborted' && onStale) {
+        setOpen(false);
+        setSelected([]);
+        await refresh();
+        onStale('Zaproszenia zmieniły się. Sprawdź listę i wybierz ponownie.');
+        return;
+      }
       setError(
         e instanceof Error ? e.message : 'Nie udało się zapisać wyboru.'
       );
@@ -77,7 +96,7 @@ export default function InvitationConflict({
             <button
               type="button"
               className="pp-btn pp-btn--primary"
-              disabled={busy || selected.length !== seats}
+              disabled={busy || selected.length !== seats || invalidPair}
               onClick={save}
             >
               Zatwierdź wybór
@@ -111,6 +130,8 @@ export default function InvitationConflict({
                 {g.firstName} {g.lastName} ·{' '}
                 {g.invitedAt.toLocaleString('pl-PL')}
                 <br />
+                <small>Identyfikator wpisu {g.id}</small>
+                <br />
                 Możliwe powtórzenie w zaproszeniu „
                 {main ? getPartyDisplayLabel(main) : 'Para'}”
               </label>
@@ -124,6 +145,12 @@ export default function InvitationConflict({
           </strong>{' '}
           Liczba miejsc nie zmieni się.
         </p>
+        {invalidPair && (
+          <p role="alert">
+            Do jednej pary można przypisać tylko jeden powtórzony wpis. Zmień
+            wybór.
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
       </Modal>
     </>

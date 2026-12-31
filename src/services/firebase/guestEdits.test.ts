@@ -1,3 +1,5 @@
+import { webcrypto } from 'node:crypto';
+import { TextEncoder as NodeTextEncoder } from 'node:util';
 import type { QuerySnapshot } from 'firebase/firestore';
 import { EventGuestService } from './eventGuestService';
 import { GuestService } from './guestService';
@@ -266,6 +268,25 @@ it('hides linked companions and flags ambiguous matches without dropping them', 
   expect(await load([main, partner])).toHaveLength(1);
   const ambiguous = await load([main, partner, { ...partner }]);
   expect(ambiguous.filter(g => g.ambiguousCompanion)).toHaveLength(2);
+  // Use the encoder from the same realm as Node Web Crypto in jsdom.
+  vi.stubGlobal('TextEncoder', NodeTextEncoder);
+  vi.stubGlobal('crypto', webcrypto);
+  event.guestCount = 3;
+  const contested = await load([main, partner, { ...partner }]);
+  expect(
+    contested.filter(g => g.invitationConflict).map(g => g.invitationConflict)
+  ).toEqual([
+    { mainId: '0', seats: 1, revision: expect.any(String) },
+    { mainId: '0', seats: 1, revision: expect.any(String) },
+  ]);
+  event.guestCount = 4;
+  expect(
+    (await load([main, partner, { ...partner }])).some(
+      g => g.invitationConflict
+    )
+  ).toBe(false);
+  delete event.guestCount;
+  vi.unstubAllGlobals();
   for (const change of [
     { checkedInCount: 1 },
     { status: 'accepted' },
@@ -292,4 +313,19 @@ it('rejects stale manual replies and arrivals on a linked row even with matching
   expect(guest.checkedInCount).toBeUndefined();
   expect(guest.status).toBe('accepted');
   expect(event.acceptedCount).toBe(1);
+});
+
+it('derives partner details from the current members and suppresses orphaned legacy fields', async () => {
+  guest.plusOneDetails = {
+    firstName: 'Stary',
+    dietaryRestrictions: 'poprzednia',
+  };
+  expect((await listGuest()).plusOneDetails).toMatchObject({
+    firstName: 'Jan',
+    dietaryRestrictions: '',
+  });
+  delete guest.invitedSeatCount;
+  delete guest.partyMembers;
+  guest.plusOneType = 'none';
+  expect((await listGuest()).plusOneDetails).toBeUndefined();
 });

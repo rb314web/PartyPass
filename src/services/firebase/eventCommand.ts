@@ -9,6 +9,7 @@ export function refreshDashboard() {
 export async function eventCommand(
   action:
     | 'create'
+    | 'completeIfPast'
     | 'duplicate'
     | 'delete'
     | 'resolveGuestConflict'
@@ -17,11 +18,17 @@ export async function eventCommand(
     | 'addGuest',
   data: Record<string, unknown>
 ) {
-  const command = httpsCallable<unknown, { id: string; seats?: number; partyVersion?: number }>(
-    await getFirebaseFunctions(),
-    'eventCommand'
-  );
+  const command = httpsCallable<
+    unknown,
+    {
+      id: string;
+      seats?: number;
+      partyVersion?: number;
+      changed?: boolean;
+      retryAfterMs?: number;
+    }
+  >(await getFirebaseFunctions(), 'eventCommand');
   const result = await command({ ...data, action });
-  refreshDashboard();
+  if (action !== 'completeIfPast' || result.data.changed) refreshDashboard();
   return result.data;
 }

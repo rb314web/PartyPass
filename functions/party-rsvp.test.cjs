@@ -1459,6 +1459,25 @@ test('one additional seat with two possible matches belongs to the separately in
   assert.ok((await readInvitation.run({ token }, {})).guest);
 });
 
+async function currentRevision(x) {
+  const { resolveLinks, guestRows } = require('./lib/legacyLinks');
+  const { conflictRevision } = require('./lib/legacyInvitations');
+  const guests = await db
+    .collection('guests')
+    .where('eventId', '==', x.eventId)
+    .get();
+  const tokens = await db
+    .collection('rsvpTokens')
+    .where('eventId', '==', x.eventId)
+    .get();
+  const { conflicts, conflictSeats } = resolveLinks(
+    guestRows(guests),
+    tokens,
+    (await x.event()).guestCount
+  );
+  return conflictRevision(conflicts, conflictSeats, tokens.docs);
+}
+
 test('conflicting links require a current organizer decision and preserve seat counts', async t => {
   const x = await invite(t);
   const main = await secondContactInvitation(x, 'Adam');
@@ -1481,6 +1500,7 @@ test('conflicting links require a current organizer decision and preserve seat c
   await assert.rejects(removeGuestRow(x, main.id), {
     code: 'failed-precondition',
   });
+  const revision = await currentRevision(x);
   const matches = [
     [a.id, x.eventGuestId],
     [b.id, main.id],
@@ -1489,6 +1509,7 @@ test('conflicting links require a current organizer decision and preserve seat c
     eventCommand.run(
       {
         action: 'resolveGuestConflict',
+        revision,
         eventId: x.eventId,
         matches: pairs,
         keep,
@@ -1549,3 +1570,143 @@ test('explicit single seat suppresses stale partner details and member data', as
   assert.equal((await x.event()).acceptedCount, 1);
   assert.doesNotMatch(JSON.stringify(x.mails), /Jan Test|stara/);
 });
+
+test('two older rows matching the same partner require a decision for one separate seat', async t => {
+  const x = await invite(t);
+  const a = await oldPartnerRow(x),
+    b = await oldPartnerRow(x);
+  await setPendingSeats(x, 3);
+  const tokenA = await issue(x, a),
+    tokenB = await issue(x, b, 'guestId');
+  for (const token of [tokenA, tokenB]) {
+    assert.equal(await readInvitation.run({ token }, {}), null);
+    await assert.rejects(
+      processRSVPResponse.run({ token, response: { status: 'accepted' } }, {}),
+      { code: 'failed-precondition' }
+    );
+  }
+  await assert.rejects(copyGuestList(x), { code: 'failed-precondition' });
+  const revision = await currentRevision(x);
+  const matches = [a.id, b.id].sort().map(id => [id, x.eventGuestId]);
+  await eventCommand.run(
+    {
+      action: 'resolveGuestConflict',
+      revision,
+      eventId: x.eventId,
+      matches,
+      keep: [b.id],
+    },
+    x.ctx
+  );
+  assert.equal(await readInvitation.run({ token: tokenA }, {}), null);
+  assert.ok((await readInvitation.run({ token: tokenB }, {})).guest);
+  assert.equal((await copyGuestList(x)).length, 2);
+  assert.equal((await x.event()).guestCount, 3);
+});
+
+test('preview never includes stale details of a previous partner', async t => {
+  const x = await invite(t);
+  const members = (await x.guest.get()).get('partyMembers');
+  members[1].firstName = 'Adam';
+  members[1].dietaryRestrictions = '';
+  await x.guest.update({ partyMembers: members });
+  const guest = await x.read();
+  assert.equal(guest.plusOneDetails.firstName, 'Adam');
+  assert.equal(guest.plusOneDetails.dietaryRestrictions, '');
+});
+
+test('explicit none without a seat count suppresses orphaned partner details', async t => {
+  const x = await invite(t, false);
+  await x.guest.update({
+    invitedSeatCount: admin.firestore.FieldValue.delete(),
+    plusOneType: 'none',
+    plusOneDetails: { firstName: 'Stary', dietaryRestrictions: 'stara' },
+  });
+  const guest = await x.read();
+  assert.equal(guest.plusOneDetails, undefined);
+  assert.equal(guest.partyMembers.length, 1);
+});
+
+test('mixed conflicts cannot hide two redundant rows under a single pair', async t => {
+  const x = await invite(t);
+  const main = await secondContactInvitation(x, 'Adam');
+  const a = await oldPartnerRow(x),
+    b = await oldPartnerRow(x);
+  const c = await oldPartnerRow(x, {
+    firstName: 'Adam',
+    invitedAt: (await main.get()).get('invitedAt'),
+  });
+  const token = await issue(x, c);
+  await setPendingSeats(x, 5);
+  const revision = await currentRevision(x);
+  const matches = [
+    [a.id, x.eventGuestId],
+    [b.id, x.eventGuestId],
+    [c.id, main.id],
+  ].sort(([a], [b]) => (a < b ? -1 : 1));
+  const resolve = keep =>
+    eventCommand.run(
+      {
+        action: 'resolveGuestConflict',
+        revision,
+        eventId: x.eventId,
+        matches,
+        keep,
+      },
+      x.ctx
+    );
+  await assert.rejects(resolve([c.id]), { code: 'invalid-argument' });
+  await resolve([b.id]);
+  assert.equal((await a.get()).get('legacyCompanionOf'), x.eventGuestId);
+  assert.equal((await c.get()).get('legacyCompanionOf'), main.id);
+  assert.equal(await readInvitation.run({ token }, {}), null);
+  assert.equal((await x.event()).guestCount, 5);
+});
+
+for (const change of ['name', 'link', 'duplicate', 'rotated', 'missing'])
+  test('obsolete conflict decision rejected after ' + change, async t => {
+    const x = await invite(t);
+    const a = await oldPartnerRow(x),
+      b = await oldPartnerRow(x);
+    await setPendingSeats(x, 3);
+    await issue(x, a);
+    await issue(x, b);
+    const revision = await currentRevision(x);
+    const matches = [a.id, b.id].sort().map(id => [id, x.eventGuestId]);
+    if (change === 'name') await x.updateContact({ firstName: 'Ewa' }, true);
+    if (change === 'link') await issue(x, a, 'guestId');
+    if (change === 'rotated') {
+      const existing = await db
+        .collection('rsvpTokens')
+        .where('eventGuestId', '==', a.id)
+        .get();
+      await existing.docs[0].ref.update({ token: randomUUID() });
+    }
+    const keep = change === 'duplicate' ? [b.id, b.id] : [b.id];
+    await assert.rejects(
+      eventCommand.run(
+        {
+          action: 'resolveGuestConflict',
+          revision: change === 'missing' ? undefined : revision,
+          eventId: x.eventId,
+          matches,
+          keep,
+        },
+        x.ctx
+      ),
+      { code: 'aborted' }
+    );
+    assert.equal((await a.get()).get('legacyCompanionOf'), undefined);
+    const fresh = await currentRevision(x);
+    await eventCommand.run(
+      {
+        action: 'resolveGuestConflict',
+        revision: fresh,
+        eventId: x.eventId,
+        matches,
+        keep: [b.id],
+      },
+      x.ctx
+    );
+    assert.equal((await a.get()).get('legacyCompanionOf'), x.eventGuestId);
+  });
