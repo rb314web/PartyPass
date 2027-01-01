@@ -30,6 +30,7 @@ functions/.env.<projectId>. Dla lokalnego emulatora użyj functions/.env.local.
     EMAILJS_INVITATION_TEMPLATE_ID=...
     EMAILJS_RSVP_NOTIFICATION_TEMPLATE_ID=...
     APP_BASE_URL=https://partypass.pl
+    ADMIN_EMAILS=admin@example.com
 
 Dwa dedykowane szablony są opcjonalne i domyślnie używają EMAILJS_TEMPLATE_ID.
 W APP_BASE_URL ustaw adres odpowiedni dla środowiska. Nie umieszczaj kluczy

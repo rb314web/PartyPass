@@ -38,6 +38,7 @@ const Rodo = lazy(() => import('./pages/Legal/Rodo'));
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const PaymentReturn = lazy(() => import('./pages/PaymentReturn/PaymentReturn'));
 const RSVP = lazy(() => import('./pages/RSVP/RSVP'));
+const Admin = lazy(() => import('./pages/Admin/Admin'));
 const Debug = lazy(() => import('./pages/Debug/Debug'));
 
 function AppContent() {
@@ -111,6 +112,15 @@ function AppContent() {
                       element={
                         <AuthGuard requireAuth={true}>
                           <Dashboard />
+                        </AuthGuard>
+                      }
+                    />
+                    {/* Uprawnienia sprawdza serwer (adminCommand) */}
+                    <Route
+                      path="/admin"
+                      element={
+                        <AuthGuard requireAuth={true}>
+                          <Admin />
                         </AuthGuard>
                       }
                     />

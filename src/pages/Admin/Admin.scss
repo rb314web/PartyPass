@@ -1,0 +1,181 @@
+.admin {
+  min-height: 100vh;
+  padding: clamp(16px, 3vw, 40px);
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1280px;
+  margin: 0 auto;
+  color: var(--dashboard-ink);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+  }
+  h2 {
+    font-size: 1.125rem;
+  }
+
+  &__header,
+  &__card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  &__header p {
+    color: var(--dashboard-muted);
+    overflow-wrap: anywhere;
+  }
+  &__card-head form {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__card,
+  &__stats > div {
+    background: var(--dashboard-surface);
+    border: 1px solid var(--dashboard-line);
+    border-radius: var(--dashboard-radius-md);
+  }
+  &__card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 16px;
+    padding: clamp(16px, 2vw, 24px);
+
+    > .admin__card-head,
+    > .admin__scroll {
+      width: 100%;
+    }
+  }
+
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 0;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+    dt {
+      font-size: 13px;
+      color: var(--dashboard-muted);
+    }
+    dd {
+      margin: 6px 0 0;
+      font-size: 1.625rem;
+      font-weight: 700;
+    }
+  }
+
+  &__scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    min-width: 820px;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th,
+  td {
+    padding: 12px 10px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--dashboard-line);
+  }
+  th {
+    color: var(--dashboard-muted);
+    font-weight: 600;
+  }
+  td > strong,
+  td > span {
+    display: block;
+  }
+  td > span {
+    color: var(--dashboard-muted);
+    font-size: 13px;
+  }
+  td > em {
+    display: inline-block;
+    margin: 4px 6px 0 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-style: normal;
+    color: var(--dashboard-accent);
+    background: var(--dashboard-accent-soft);
+
+    &[data-tone='bad'] {
+      color: var(--dashboard-surface);
+      background: var(--dashboard-ink);
+    }
+  }
+  td > .pp-btn {
+    display: flex;
+    margin-top: 6px;
+  }
+
+  &__row-actions,
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  &__actions {
+    justify-content: flex-end;
+  }
+  &__state {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+  }
+
+  // Okna są renderowane poza .admin, dlatego poniższe klasy nie zależą od rodzica.
+  &__form {
+    display: grid;
+    gap: 16px;
+    color: var(--dashboard-ink);
+
+    p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    label:not(.admin__check) {
+      display: grid;
+      gap: 6px;
+      font-weight: 600;
+    }
+  }
+  &__check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &__form select,
+  &__form input[type='date'],
+  input[type='search'] {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    font: inherit;
+    font-weight: 400;
+    color: var(--dashboard-ink);
+    background: var(--dashboard-surface);
+    border: 1px solid var(--dashboard-line-strong);
+    border-radius: var(--dashboard-radius-sm);
+  }
+}

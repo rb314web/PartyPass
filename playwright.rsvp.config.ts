@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/rsvp.setup.ts',
   timeout: 60_000,
-  testMatch: ['**/rsvp.local.ts', '**/organizer.local.ts'],
+  testMatch: ['**/rsvp.local.ts', '**/organizer.local.ts', '**/admin.local.ts'],
   expect: { timeout: 15_000 },
   use: { baseURL, browserName: 'chromium', actionTimeout: 15_000 },
   webServer: {
