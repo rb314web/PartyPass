@@ -128,3 +128,35 @@ test('captcha is verified on the server when enabled', async t => {
   await run({ turnstileToken: 'ok' });
   assert.equal(sent.length, 1);
 });
+
+test('verification mail goes only to the account address and links to the app', async t => {
+  await db.doc('emailUsage/verification').delete();
+  const post = t.mock.method(axios, 'post', async () => ({ status: 201 }));
+  const account = { email: 'host@example.test', emailVerified: false };
+  t.mock.method(admin.auth(), 'getUser', async () => account);
+  t.mock.method(admin.auth(), 'generateEmailVerificationLink', async email =>
+    'https://demo.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=kod-' + email.split('@')[0] + '&apiKey=x');
+  const run = (data = {}, uid = 'organizer') =>
+    emailCommand.run({ action: 'verify', ...data }, uid ? { auth: { uid, token: {} } } : {});
+
+  await assert.rejects(run({}, null), { code: 'unauthenticated' });
+  assert.deepEqual(await run({ email: 'obcy@example.test' }), { sent: true });
+  const body = post.mock.calls[0].arguments[1];
+  assert.equal(body.to[0].email, 'host@example.test');
+  assert.equal(body.subject, 'Potwierdź adres e-mail w PartyPass');
+  assert.match(body.textContent, /https:\/\/demo\.example\.test\/auth\/action\?mode=verifyEmail&oobCode=kod-host&lang=pl/);
+  assert.doesNotMatch(body.htmlContent + body.textContent, /firebaseapp/);
+
+  await run({ language: 'en' });
+  const english = post.mock.calls[1].arguments[1];
+  assert.equal(english.subject, 'Confirm your email address in PartyPass');
+  assert.doesNotMatch(english.textContent + english.htmlContent, /[ąćęłńóśźż]/i);
+
+  await run();
+  await assert.rejects(run(), { code: 'resource-exhausted' });
+  await db.doc('emailUsage/verification').update({ total: 60 });
+  await assert.rejects(run({}, 'inny'), { code: 'resource-exhausted' });
+  account.emailVerified = true;
+  assert.deepEqual(await run(), { sent: false });
+  assert.equal(post.mock.callCount(), 3);
+});

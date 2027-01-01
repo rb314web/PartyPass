@@ -1,6 +1,18 @@
 .verify-email {
   padding: var(--dashboard-page-padding) var(--dashboard-page-padding) 0;
 
+  // Przycisk jest wyższy od tekstu, więc ikona stoi na środku wiersza.
+  // Na telefonie przycisk spada pod tekst i ikona zostaje przy pierwszej linii.
+  @media (min-width: 769px) {
+    .pp-feedback {
+      align-items: center;
+    }
+
+    .pp-feedback__icon {
+      margin-top: 0;
+    }
+  }
+
   &__row {
     display: flex;
     flex-wrap: wrap;

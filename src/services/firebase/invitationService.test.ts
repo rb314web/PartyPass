@@ -7,6 +7,9 @@ vi.mock('../../config/firebase', () => ({
   auth: {},
   getFirebaseFunctions: vi.fn(),
 }));
+vi.mock('../emailService', () => ({
+  default: { sendVerification: vi.fn(async () => Promise.reject(new Error('offline'))) },
+}));
 vi.mock('firebase/auth', () => ({ sendEmailVerification: vi.fn() }));
 vi.mock('../../config/firestore', () => ({ db: {} }));
 const sendCloud = vi.hoisted(() => vi.fn());

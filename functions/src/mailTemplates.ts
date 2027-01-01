@@ -19,13 +19,19 @@ function layout(content: {
   button?: { label: string; url: string };
   note?: string;
   footer: string;
+  english?: boolean;
 }) {
   const rows = (content.rows || []).filter(
     (row): row is [string, string] => !!row[1]?.trim()
   );
-  const privacy = getAppBaseUrl() + '/privacy';
+  const privacy =
+    getAppBaseUrl() + '/privacy' + (content.english ? '?lang=en' : '');
+  const privacyLabel = content.english ? 'Privacy policy' : 'Polityka prywatności';
+  const fallback = content.english
+    ? 'If the button does not work, open this address:'
+    : 'Jeśli przycisk nie działa, otwórz ten adres:';
   const html = `<!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(content.title)}</title></head>
+<html lang="${content.english ? 'en' : 'pl'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(content.title)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f4f4f7;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px">
@@ -47,12 +53,12 @@ ${
 ${
   content.button
     ? `<p style="margin:0 0 20px"><a href="${escapeHtml(content.button.url)}" style="display:inline-block;padding:13px 24px;background:#6d28d9;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold">${escapeHtml(content.button.label)}</a></p>
-<p style="margin:0 0 12px;font-size:13px;color:#6b7280">Jeśli przycisk nie działa, otwórz ten adres:<br><a href="${escapeHtml(content.button.url)}" style="color:#6d28d9;word-break:break-all">${escapeHtml(content.button.url)}</a></p>`
+<p style="margin:0 0 12px;font-size:13px;color:#6b7280">${fallback}<br><a href="${escapeHtml(content.button.url)}" style="color:#6d28d9;word-break:break-all">${escapeHtml(content.button.url)}</a></p>`
     : ''
 }
 ${content.note ? `<p style="margin:0;font-size:14px">${lines(content.note)}</p>` : ''}
 </td></tr></table>
-<p style="max-width:560px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#6b7280">${lines(content.footer)}<br><a href="${escapeHtml(privacy)}" style="color:#6b7280">Polityka prywatności</a></p>
+<p style="max-width:560px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#6b7280">${lines(content.footer)}<br><a href="${escapeHtml(privacy)}" style="color:#6b7280">${privacyLabel}</a></p>
 </td></tr></table></body></html>`;
   const text = [
     content.title,
@@ -61,7 +67,7 @@ ${content.note ? `<p style="margin:0;font-size:14px">${lines(content.note)}</p>`
     rows.map(([label, value]) => `${label}: ${value}`).join('\n'),
     content.button && `${content.button.label}: ${content.button.url}`,
     content.note,
-    '--\n' + content.footer + '\nPolityka prywatności: ' + privacy,
+    '--\n' + content.footer + '\n' + privacyLabel + ': ' + privacy,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -149,4 +155,31 @@ export function testMail() {
       'Wszystko działa. Na ten adres będą przychodzić powiadomienia o odpowiedziach gości.',
     footer: 'Wysłano na prośbę z ustawień Twojego konta PartyPass.',
   });
+}
+
+export function verificationMail(url: string, english: boolean) {
+  return english
+    ? {
+        subject: 'Confirm your email address in PartyPass',
+        ...layout({
+          english,
+          title: 'Confirm your email address',
+          message:
+            'Thanks for creating a PartyPass account. Confirm your address to send invitations to your guests.',
+          button: { label: 'Confirm address', url },
+          footer:
+            'You are receiving this message because this address was used to create a PartyPass account. If it was not you, ignore this email.',
+        }),
+      }
+    : {
+        subject: 'Potwierdź adres e-mail w PartyPass',
+        ...layout({
+          title: 'Potwierdź adres e-mail',
+          message:
+            'Dziękujemy za założenie konta w PartyPass. Potwierdź adres, aby wysyłać zaproszenia do gości.',
+          button: { label: 'Potwierdź adres', url },
+          footer:
+            'Dostajesz tę wiadomość, bo na ten adres założono konto w PartyPass. Jeśli to nie Ty, zignoruj tego e-maila.',
+        }),
+      };
 }

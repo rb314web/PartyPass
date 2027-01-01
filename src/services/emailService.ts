@@ -19,6 +19,11 @@ export class EmailService {
     return call({ action: 'contact', ...data });
   }
 
+  /** Wysyła link potwierdzający na adres zalogowanego konta. */
+  static sendVerification(language: string): Promise<void> {
+    return call({ action: 'verify', language });
+  }
+
   /** Wysyła na potwierdzony adres zalogowanego konta. */
   static sendTestEmail(): Promise<void> {
     return call({ action: 'test' });

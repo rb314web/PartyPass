@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { sendEmailVerification } from 'firebase/auth';
 import { auth } from '../../../config/firebase';
+import EmailService from '../../../services/emailService';
 import VerifyEmailBanner from './VerifyEmailBanner';
 
 vi.mock('../../../config/firebase', () => ({ auth: {} }));
+vi.mock('../../../services/emailService', () => ({ default: { sendVerification: vi.fn() } }));
 vi.mock('firebase/auth', () => ({ sendEmailVerification: vi.fn() }));
 
 const account = {
@@ -28,7 +30,16 @@ beforeEach(() => {
   Object.assign(auth, { currentUser: account, languageCode: null });
 });
 
-it('resends the link in the app language', async () => {
+it('sends the PartyPass message without asking Firebase for another one', async () => {
+  open();
+  await userEvent.click(screen.getByRole('button', { name: 'Wyślij link ponownie' }));
+  expect(EmailService.sendVerification).toHaveBeenCalledWith('pl');
+  expect(sendEmailVerification).not.toHaveBeenCalled();
+  expect(screen.getByText(/nowy link na owner@example.test/)).toBeVisible();
+});
+
+it('falls back to the Firebase message in the app language', async () => {
+  vi.mocked(EmailService.sendVerification).mockRejectedValueOnce(new Error('limit'));
   open();
   await userEvent.click(screen.getByRole('button', { name: 'Wyślij link ponownie' }));
   expect(sendEmailVerification).toHaveBeenCalledWith(account);
@@ -37,6 +48,7 @@ it('resends the link in the app language', async () => {
 });
 
 it('allows another attempt after a failure', async () => {
+  vi.mocked(EmailService.sendVerification).mockRejectedValueOnce(new Error('limit'));
   vi.mocked(sendEmailVerification).mockRejectedValueOnce(new Error('limit'));
   open();
   await userEvent.click(screen.getByRole('button', { name: 'Wyślij link ponownie' }));

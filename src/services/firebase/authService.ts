@@ -131,8 +131,8 @@ export class AuthService {
       await setDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid), userProfile);
 
       // Konto i profil już istnieją, więc brak tej wiadomości nie może wyglądać jak
-      // nieudana rejestracja. Link wysyłamy ponownie przy pierwszej wysyłce zaproszeń.
-      await sendVerificationEmail(firebaseUser).catch(error =>
+      // nieudana rejestracja ani jej opóźniać. Nowy link można wysłać z paska w panelu.
+      void sendVerificationEmail(firebaseUser).catch(error =>
         console.warn('Nie wysłano wiadomości weryfikacyjnej:', error?.code)
       );
 

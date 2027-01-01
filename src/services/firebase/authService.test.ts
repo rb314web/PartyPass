@@ -11,6 +11,9 @@ const store = vi.hoisted(() => ({
 }));
 vi.mock('../../config/firebase', () => ({ auth: { currentUser: null } }));
 vi.mock('../../config/firestore', () => ({ db: {} }));
+vi.mock('../emailService', () => ({
+  default: { sendVerification: vi.fn(async () => Promise.reject(new Error('offline'))) },
+}));
 vi.mock('firebase/auth', async original => ({
   ...(await original<typeof import('firebase/auth')>()),
   setPersistence: vi.fn(),

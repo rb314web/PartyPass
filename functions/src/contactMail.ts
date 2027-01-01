@@ -2,9 +2,10 @@ import axios from 'axios';
 import { createHash } from 'crypto';
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
-import { contactMail, testMail } from './mailTemplates';
+import { contactMail, testMail, verificationMail } from './mailTemplates';
 import {
   MAIL_SECRET,
+  getAppBaseUrl,
   isEmailRejection,
   mailConfigured,
   nextServiceUsage,
@@ -20,6 +21,9 @@ const PER_SENDER = 5;
 // pomocy dla zalogowanych, dlatego goście strony mają niższy limit łączny.
 const ANONYMOUS_TOTAL = 40;
 const TOTAL = 60;
+// Masowe rejestracje nie mogą zużyć puli zaproszeń. Po limicie panel prosi
+// o taką samą wiadomość Firebase.
+const VERIFICATIONS = { perSender: 3, total: 60 };
 const PRIORITY: Record<string, string> = {
   low: 'Niski',
   medium: 'Średni',
@@ -39,9 +43,14 @@ const field = (value: unknown, max: number) =>
   typeof value === 'string' ? value.trim().slice(0, max) : '';
 
 // Dokument trzyma tylko bieżący dzień, więc skróty adresów nie gromadzą się.
-async function reserve(sender: string, anonymous: boolean) {
+async function reserve(
+  sender: string,
+  anonymous: boolean,
+  pool: 'contact' | 'verification' = 'contact',
+  limits = { perSender: PER_SENDER, total: TOTAL }
+) {
   const db = admin.firestore();
-  const ref = db.collection('emailUsage').doc('contact');
+  const ref = db.collection('emailUsage').doc(pool);
   const key = createHash('sha256').update(sender.toLowerCase()).digest('hex');
   await db.runTransaction(
     async tx => {
@@ -54,8 +63,8 @@ async function reserve(sender: string, anonymous: boolean) {
       const senders = today.senders || {};
       const own = senders[key] || 0;
       if (
-        own >= PER_SENDER ||
-        total >= TOTAL ||
+        own >= limits.perSender ||
+        total >= limits.total ||
         (anonymous && guests >= ANONYMOUS_TOTAL)
       )
         fail(
@@ -105,7 +114,7 @@ export const emailCommand = functions
   })
   .https.onCall(async (data, context) => {
     const uid = context.auth?.uid;
-    if (data?.action !== 'contact' && data?.action !== 'test')
+    if (!['contact', 'test', 'verify'].includes(data?.action))
       fail('invalid-argument', 'Nieznana operacja.');
     if (!mailConfigured())
       fail(
@@ -114,6 +123,26 @@ export const emailCommand = functions
       );
 
     try {
+      if (data.action === 'verify') {
+        if (!uid) fail('unauthenticated', 'Zaloguj się.');
+        // Adres z konta, a nie z żądania.
+        const { email, emailVerified } = await admin.auth().getUser(uid);
+        if (!email) fail('failed-precondition', 'Konto nie ma adresu e-mail.');
+        if (emailVerified) return { sent: false };
+        await reserve(uid, false, 'verification', VERIFICATIONS);
+        const code = new URL(
+          await admin.auth().generateEmailVerificationLink(email)
+        ).searchParams.get('oobCode');
+        if (!code) fail('internal', 'Nie udało się utworzyć linku.');
+        const english = data.language === 'en';
+        const url = new URL(getAppBaseUrl() + '/auth/action');
+        url.searchParams.set('mode', 'verifyEmail');
+        url.searchParams.set('oobCode', code);
+        url.searchParams.set('lang', english ? 'en' : 'pl');
+        await sendMail({ to: email, ...verificationMail(url.href, english) });
+        return { sent: true };
+      }
+
       if (data.action === 'test') {
         if (!uid) fail('unauthenticated', 'Zaloguj się.');
         const email = context.auth?.token.email;
