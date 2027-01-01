@@ -337,8 +337,7 @@
             "Unlimited guests",
             "Unlimited contacts",
             "Advanced analytics",
-            "Dedicated manager",
-            "24/7 support"
+            "Priority support"
           ]
         }
       },
@@ -444,7 +443,7 @@
     "privacy": {
       "title": "Privacy Policy",
       "subtitle": "How we process your data in PartyPass",
-      "lastUpdated": "December 31, 2026",
+      "lastUpdated": "January 1, 2027",
       "sections": [
         {
           "title": "1. Data controller",
@@ -477,6 +476,7 @@
           "title": "5. Retention period",
           "paragraphs": [
             "Account data is kept for as long as you use the Service and until the account is deleted, unless a longer period is required by law.",
+            "The invitation delivery history, including the guest's name and address, is deleted together with the event, and at the latest with the account.",
             "After account deletion, data is permanently removed from active systems within a reasonable technical timeframe."
           ]
         },
@@ -492,7 +492,7 @@
     "terms": {
       "title": "Terms of Service",
       "subtitle": "Terms of use for the PartyPass platform",
-      "lastUpdated": "December 31, 2026",
+      "lastUpdated": "January 1, 2027",
       "sections": [
         {
           "title": "1. General provisions",
@@ -526,11 +526,25 @@
           "title": "5. Liability",
           "paragraphs": [
             "The Service is provided \"as is\". The operator strives to ensure continuity but does not guarantee uninterrupted access.",
-            "To the extent permitted by law, the operator's liability is limited to fees paid by the user in the last 12 months."
+            "To the extent permitted by law, the operator's liability is limited to fees paid by the user in the last 12 months. This limitation does not apply to consumers or sole traders with consumer rights."
           ]
         },
         {
-          "title": "6. Contact",
+          "title": "6. Right of withdrawal",
+          "paragraphs": [
+            "If you are a consumer, or a sole trader with consumer rights, you may withdraw from a paid plan contract within 14 days of concluding it without giving a reason. Simply send a statement to kontakt@partypass.pl before the deadline.",
+            "We refund the payment within 14 days of receiving the statement, using the same payment method unless you agree to another one. If we started providing the service before the withdrawal deadline at your express request, we may charge for the period until withdrawal to the extent permitted by law."
+          ]
+        },
+        {
+          "title": "7. Complaints",
+          "paragraphs": [
+            "You can send a complaint about the Service or a payment to kontakt@partypass.pl. Include your account email address, a description of the problem and the resolution you expect.",
+            "We respond within 14 days of receiving the complaint. These terms do not limit the rights consumers have under the law."
+          ]
+        },
+        {
+          "title": "8. Contact",
           "paragraphs": [
             "For matters related to these terms, contact: kontakt@partypass.pl."
           ]

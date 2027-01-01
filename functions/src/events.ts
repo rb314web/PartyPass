@@ -277,12 +277,18 @@ async function deleteEvent(tx: Transaction, uid: string, id: string) {
   const db = admin.firestore();
   const { ref, event } = await ownedEvent(tx, uid, id);
   const groups = await Promise.all(
-    ['guests', 'rsvpTokens', 'activities', 'notifications'].map(name => {
+    [
+      'guests',
+      'rsvpTokens',
+      'activities',
+      'notifications',
+      'invitationLogs',
+    ].map(name => {
       const related = db.collection(name).where('eventId', '==', id);
       return tx.get(
-        name === 'activities' || name === 'notifications'
-          ? related.where('userId', '==', uid)
-          : related
+        name === 'guests' || name === 'rsvpTokens'
+          ? related
+          : related.where('userId', '==', uid)
       );
     })
   );
@@ -294,9 +300,10 @@ async function deleteEvent(tx: Transaction, uid: string, id: string) {
     message: 'Usunięto wydarzenie „' + event.title + '”',
     timestamp: Timestamp.now(),
     metadata: {
-      eventTitle: event.title,
-      guestCount: event.guestCount,
-      eventDate: event.date,
+      // Starszy zapis bez tych pól też musi dać się usunąć.
+      eventTitle: event.title ?? '',
+      guestCount: event.guestCount ?? 0,
+      eventDate: event.date ?? null,
     },
   });
   tx.delete(ref);

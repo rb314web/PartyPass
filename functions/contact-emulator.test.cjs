@@ -1104,3 +1104,20 @@ test('replies leave enough transaction attempts for a busy event', async t => {
   assert.equal(event.acceptedCount, size);
   assert.equal(event.pendingCount, 0);
 });
+
+test('deleting an event removes its delivery history with guest addresses', async () => {
+  const { eventCommand } = require(built + '/events');
+  const ref = db.collection('events').doc();
+  await ref.set({ userId: uid, title: 'Test', status: 'active', guestCount: 0 });
+  const logs = db.collection('invitationLogs');
+  const entry = { guestName: 'Ala Test', recipient: 'ala@example.test', status: 'sent' };
+  const [removed, otherEvent, otherOwner] = await Promise.all([
+    logs.add({ ...entry, eventId: ref.id, userId: uid }),
+    logs.add({ ...entry, eventId: 'inne', userId: uid }),
+    logs.add({ ...entry, eventId: ref.id, userId: other }),
+  ]);
+  await eventCommand.run({ action: 'delete', eventId: ref.id }, { auth: { uid } });
+  assert.equal((await removed.get()).exists, false);
+  assert.ok((await otherEvent.get()).exists);
+  assert.ok((await otherOwner.get()).exists);
+});

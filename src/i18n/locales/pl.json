@@ -337,8 +337,7 @@
             "Nieograniczona liczba gości",
             "Nieograniczona liczba kontaktów",
             "Zaawansowana analityka",
-            "Dedykowany opiekun",
-            "Wsparcie 24/7"
+            "Priorytetowe wsparcie"
           ]
         }
       },
@@ -444,7 +443,7 @@
     "privacy": {
       "title": "Polityka prywatności",
       "subtitle": "Jak przetwarzamy Twoje dane w PartyPass",
-      "lastUpdated": "31 grudnia 2026",
+      "lastUpdated": "1 stycznia 2027",
       "sections": [
         {
           "title": "1. Administrator danych",
@@ -477,6 +476,7 @@
           "title": "5. Okres przechowywania",
           "paragraphs": [
             "Dane konta przechowujemy przez czas korzystania z Serwisu i do momentu usunięcia konta, chyba że dłuższy okres wynika z przepisów prawa.",
+            "Historia wysyłki zaproszeń, z nazwiskiem i adresem gościa, jest usuwana razem z wydarzeniem, a najpóźniej wraz z kontem.",
             "Po usunięciu konta dane są trwale usuwane z aktywnych systemów w rozsądnym terminie technicznym."
           ]
         },
@@ -492,7 +492,7 @@
     "terms": {
       "title": "Regulamin",
       "subtitle": "Warunki korzystania z platformy PartyPass",
-      "lastUpdated": "31 grudnia 2026",
+      "lastUpdated": "1 stycznia 2027",
       "sections": [
         {
           "title": "1. Postanowienia ogólne",
@@ -526,11 +526,25 @@
           "title": "5. Odpowiedzialność",
           "paragraphs": [
             "Serwis jest dostarczany w stanie „tak jak jest”. Operator dokłada starań, aby zapewnić ciągłość działania, lecz nie gwarantuje nieprzerwanego dostępu.",
-            "W zakresie dozwolonym przez prawo odpowiedzialność operatora ograniczona jest do wysokości opłat uiszczonych przez użytkownika w ostatnich 12 miesiącach."
+            "W zakresie dozwolonym przez prawo odpowiedzialność operatora ograniczona jest do wysokości opłat uiszczonych przez użytkownika w ostatnich 12 miesiącach. Ograniczenie to nie dotyczy konsumentów ani przedsiębiorców na prawach konsumenta."
           ]
         },
         {
-          "title": "6. Kontakt",
+          "title": "6. Odstąpienie od umowy",
+          "paragraphs": [
+            "Jeśli jesteś konsumentem lub przedsiębiorcą na prawach konsumenta, możesz odstąpić od umowy o płatny plan w ciągu 14 dni od jej zawarcia, bez podawania przyczyny. Wystarczy, że przed upływem tego terminu wyślesz oświadczenie na adres kontakt@partypass.pl.",
+            "Płatność zwracamy w ciągu 14 dni od otrzymania oświadczenia, tym samym sposobem, którego użyto przy zakupie, chyba że zgodzisz się na inny. Jeśli na Twoje wyraźne żądanie rozpoczęliśmy świadczenie usługi przed upływem terminu na odstąpienie, możemy rozliczyć okres do dnia odstąpienia w zakresie przewidzianym przez przepisy."
+          ]
+        },
+        {
+          "title": "7. Reklamacje",
+          "paragraphs": [
+            "Reklamację dotyczącą działania Serwisu lub płatności możesz wysłać na adres kontakt@partypass.pl. Podaj adres e-mail konta, opis problemu i oczekiwany sposób jego rozwiązania.",
+            "Odpowiadamy w ciągu 14 dni od otrzymania reklamacji. Regulamin nie ogranicza praw, które przysługują konsumentom na podstawie przepisów prawa."
+          ]
+        },
+        {
+          "title": "8. Kontakt",
           "paragraphs": [
             "W sprawach związanych z regulaminem skontaktuj się: kontakt@partypass.pl."
           ]
@@ -563,7 +577,7 @@
         {
           "title": "4. Podprocesorzy",
           "paragraphs": [
-            "Dane mogą być przetwarzane przez Google Firebase (hosting, baza danych, uwierzytelnianie) EmailJS (wysyłka wiadomości e-mail) oraz — gdy organizator korzysta z SMS — Twilio. Lista podprocesorów jest aktualizowana w polityce prywatności."
+            "Dane mogą być przetwarzane przez Google Firebase (hosting, baza danych, uwierzytelnianie), EmailJS (wysyłka wiadomości e-mail) oraz — gdy organizator korzysta z SMS — Twilio. Lista podprocesorów jest aktualizowana w polityce prywatności."
           ]
         },
         {

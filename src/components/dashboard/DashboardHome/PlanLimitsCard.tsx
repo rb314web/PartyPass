@@ -10,7 +10,7 @@ import './PlanLimitsCard.scss';
 const PLAN_FEATURES: Record<string, string[]> = {
   starter: ['Podstawowe zaproszenia', 'Email support', 'Podstawowe statystyki', 'RSVP system', 'Zarządzanie gośćmi'],
   pro: ['Spersonalizowane zaproszenia', 'Zaawansowane analityki', 'QR kody', 'Export danych', 'Priority support'],
-  enterprise: ['Nieograniczone wydarzenia', 'Nieograniczona liczba gości', 'Zaawansowane analityki', '24/7 support', 'Dedykowany manager'],
+  enterprise: ['Nieograniczone wydarzenia', 'Nieograniczona liczba gości', 'Zaawansowane analityki', 'Priority support'],
 };
 
 const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {
