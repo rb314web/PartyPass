@@ -8,3 +8,8 @@ export function coverPhotoError(file: File): string {
     return tr('Zdjęcie może mieć najwyżej 10 MB.');
   return '';
 }
+
+/** Zdjęcie jest przezroczyste do końca wczytywania, a potem płynnie się pojawia (EventCover.scss). */
+export const revealPhoto = (event: { currentTarget: HTMLImageElement }) => {
+  event.currentTarget.dataset.loaded = '';
+};

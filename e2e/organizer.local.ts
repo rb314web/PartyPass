@@ -250,6 +250,7 @@ test('kreator wydarzenia zapisuje własne zdjęcie jako okładkę', async ({ pag
   await input.setInputFiles('public/logo192.png');
   await expect(page.getByText('Wybierz plik graficzny.')).toHaveCount(0);
   await expect(page.locator('.cover-summary img')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('.cover-summary img')).toHaveCSS('opacity', '1');
   await expect(page.locator('.cover-picker input:checked')).toHaveCount(0);
   // Motyw i zdjęcie wykluczają się nawzajem.
   await page.locator('.cover-picker [data-pattern=lagoon]').click();
@@ -297,6 +298,7 @@ test('kreator wydarzenia zapisuje własne zdjęcie jako okładkę', async ({ pag
   await page.getByRole('button', { name: 'Stwórz wydarzenie' }).click();
   const card = page.locator('.event-card').filter({ hasText: 'Bal ze zdjęciem' });
   await expect(card.locator('.event-cover img')).toHaveAttribute('src', /telefon\.jpg/);
+  await expect(card.locator('.event-cover img')).toHaveCSS('opacity', '1');
 
   const event = (await db.collection('events').where('userId', '==', uid).get()).docs[0];
   const url = new URL(event.get('imageUrl'));

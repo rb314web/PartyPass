@@ -25,7 +25,7 @@ import {
 import { useAuth } from '../../../../hooks/useAuth';
 import { EventService } from '../../../../services/firebase/eventService';
 import { useEventDates } from '../shared/useEventDates';
-import { coverPhotoError } from '../shared/coverPhoto';
+import { coverPhotoError, revealPhoto } from '../shared/coverPhoto';
 import {
   getPlanLimits,
   canCreateEvent,
@@ -218,7 +218,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             data-pattern={coverPattern}
             aria-hidden="true"
           >
-            {photoPreview && <img src={photoPreview} alt="" />}
+            {photoPreview && <img key={photoPreview} src={photoPreview} alt="" onLoad={revealPhoto} />}
           </div>
           <div className="event-studio__eyebrow">{tr('Podgląd wydarzenia')}</div>
           <h3>{titleValue || tr('Twoje wydarzenie')}</h3>

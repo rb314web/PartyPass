@@ -144,6 +144,13 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+
+  // Ustawia revealPhoto po wczytaniu zdjęcia.
+  &[data-loaded] {
+    opacity: 1;
+  }
 }
 
 // Motywy okazjonalne mają osobną warstwę ilustracji, aby można było

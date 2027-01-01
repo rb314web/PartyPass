@@ -190,6 +190,22 @@
     border-radius: 14px;
     min-height: 135px;
     flex: 1;
+    overflow: hidden;
+
+    // Miejsce na zdjęcie jest zajęte od razu, więc treść pod nim nie skacze.
+    // Wyższe zdjęcia, np. plakaty, nadal widać w całości.
+    &:has(img:not([hidden])) {
+      display: grid;
+      &::before {
+        content: '';
+        padding-top: 66.67%;
+      }
+      &::before,
+      img {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+    }
   }
   .occasion-workspace {
     display: grid;
@@ -508,7 +524,6 @@ html.dark .event-details.occasion {
   }
   .occasion-date {
     background: linear-gradient(145deg, #393164, #211e40);
-    border: 1px solid #514782;
     color: #d3cbff;
     strong { color: var(--ink); }
     &::before, &::after { background: #101322; }

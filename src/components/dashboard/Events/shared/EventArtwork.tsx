@@ -1,6 +1,7 @@
 import React from 'react';
 import { resolveEventCover } from '../../../../constants/eventCovers';
 import type { Event } from '../../../../types';
+import { revealPhoto } from './coverPhoto';
 import './EventCover.scss';
 
 interface EventArtworkProps {
@@ -21,6 +22,7 @@ export default function EventArtwork({ event, className }: EventArtworkProps) {
           src={event.imageUrl}
           alt=""
           loading="lazy"
+          onLoad={revealPhoto}
           onError={e => {
             e.currentTarget.hidden = true;
           }}
