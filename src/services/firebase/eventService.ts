@@ -1,3 +1,4 @@
+import { shrinkImage } from '../../utils/shrinkImage';
 import { tr } from '../../i18n/tr';
 import { getIntlLocale } from '../../utils/locale';
 // services/firebase/eventService.ts
@@ -121,8 +122,9 @@ export interface EventChartData {
 }
 
 // Sprzątanie konta musi odnaleźć również starsze okładki po usunięciu wydarzenia.
-async function uploadEventImage(userId: string, image: File) {
-  const [{ ref, uploadBytes, getDownloadURL }, storage] = await Promise.all([
+async function uploadEventImage(userId: string, original: File) {
+  const [image, { ref, uploadBytes, getDownloadURL }, storage] = await Promise.all([
+    shrinkImage(original),
     import('firebase/storage'),
     getFirebaseStorage(),
   ]);

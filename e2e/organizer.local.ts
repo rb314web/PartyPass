@@ -257,7 +257,25 @@ test('kreator wydarzenia zapisuje własne zdjęcie jako okładkę', async ({ pag
   await input.setInputFiles('public/logo192.png');
   await page.getByRole('button', { name: 'Usuń zdjęcie' }).click();
   await expect(page.locator('.cover-picker input:checked')).toHaveValue('lagoon');
-  await input.setInputFiles('public/logo192.png');
+  // Zdjęcie jak z telefonu: 4000×3000 z metadanymi.
+  const photo = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 4000;
+      canvas.height = 3000;
+      const context = canvas.getContext('2d')!;
+      for (let i = 0; i < 4000; i++) {
+        context.fillStyle = `hsl(${i % 360} 80% 50%)`;
+        context.fillRect((i * 97) % 4000, (i * 61) % 3000, 150, 110);
+      }
+      return canvas.toDataURL('image/jpeg', 0.98).split(',')[1];
+    }),
+    'base64'
+  );
+  const exif = Buffer.from('Exif\0\0GPS-SEKRET');
+  const segment = Buffer.from([0xff, 0xe1, 0, exif.length + 2]);
+  const original = Buffer.concat([photo.subarray(0, 2), segment, exif, photo.subarray(2)]);
+  await input.setInputFiles({ name: 'telefon.jpeg', mimeType: 'image/jpeg', buffer: original });
   const preview = await page.locator('.cover-summary').boundingBox();
   expect(preview!.width / preview!.height).toBeGreaterThan(1.5);
   await page.screenshot({ path: test.info().outputPath('kreator.png'), fullPage: true });
@@ -275,16 +293,27 @@ test('kreator wydarzenia zapisuje własne zdjęcie jako okładkę', async ({ pag
     .locator('.create-event__navigation')
     .getByRole('button', { name: 'Podsumowanie' })
     .click();
-  await expect(page.locator('.event-studio__review').first()).toContainText('logo192.png');
+  await expect(page.locator('.event-studio__review').first()).toContainText('telefon.jpeg');
   await page.getByRole('button', { name: 'Stwórz wydarzenie' }).click();
   const card = page.locator('.event-card').filter({ hasText: 'Bal ze zdjęciem' });
-  await expect(card.locator('.event-cover img')).toHaveAttribute('src', /logo192\.png/);
+  await expect(card.locator('.event-cover img')).toHaveAttribute('src', /telefon\.jpg/);
 
   const event = (await db.collection('events').where('userId', '==', uid).get()).docs[0];
   const url = new URL(event.get('imageUrl'));
   const file = app.storage().bucket().file(decodeURIComponent(url.pathname.split('/o/')[1]));
   expect(file.name.startsWith('events/' + uid + '/')).toBe(true);
-  expect((await file.exists())[0]).toBe(true);
+  const [stored] = await file.download();
+  expect(original.includes('GPS-SEKRET')).toBe(true);
+  expect(stored.includes('GPS-SEKRET')).toBe(false);
+  expect(stored.length).toBeLessThan(original.length / 2);
+  test.info().annotations.push({ type: 'rozmiar', description: `${original.length} -> ${stored.length}` });
+  const size = await page.evaluate(async data => {
+    const image = new Image();
+    image.src = 'data:image/jpeg;base64,' + data;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, stored.toString('base64'));
+  expect(size).toEqual([1920, 1440]);
 });
 
 test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa miejsca bez konta', async ({
