@@ -467,7 +467,7 @@
         {
           "title": "4. Odbiorcy danych",
           "paragraphs": [
-            "Korzystamy z dostawców infrastruktury (np. Firebase/Google Cloud, EmailJS) działających jako podmioty przetwarzające na podstawie umów powierzenia.",
+            "Korzystamy z dostawców infrastruktury (np. Firebase/Google Cloud, Brevo) działających jako podmioty przetwarzające na podstawie umów powierzenia.",
             "W zależności od używanych funkcji dane otrzymują też: Twilio (wysyłka SMS), Autopay (płatności), Google Analytics (po zgodzie), Cloudflare Turnstile (ochrona formularza kontaktowego) oraz OpenStreetMap, Open-Meteo i OpenWeather (mapa, wyszukiwanie adresu i prognoza pogody).",
             "Dane nie są sprzedawane podmiotom trzecim w celach marketingowych."
           ]
@@ -577,7 +577,7 @@
         {
           "title": "4. Podprocesorzy",
           "paragraphs": [
-            "Dane mogą być przetwarzane przez Google Firebase (hosting, baza danych, uwierzytelnianie), EmailJS (wysyłka wiadomości e-mail) oraz — gdy organizator korzysta z SMS — Twilio. Lista podprocesorów jest aktualizowana w polityce prywatności."
+            "Dane mogą być przetwarzane przez Google Firebase (hosting, baza danych, uwierzytelnianie), Brevo (wysyłka wiadomości e-mail) oraz — gdy organizator korzysta z SMS — Twilio. Lista podprocesorów jest aktualizowana w polityce prywatności."
           ]
         },
         {

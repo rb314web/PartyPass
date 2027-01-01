@@ -1,12 +1,22 @@
 import { createHash } from 'crypto';
 import { dailyEmailLimit } from './effectivePlan';
-import { getAppBaseUrl, getEmailJsConfig } from './emailjsClient';
+import { invitationMail } from './mailTemplates';
+import {
+  MAIL_SECRET,
+  getAppBaseUrl,
+  isEmailRejection,
+  mailConfigured,
+  nextServiceUsage,
+  rejectionText,
+  sendMail,
+  SERVICE_LIMIT,
+  serviceQuota,
+} from './mailer';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { assertOpen, eventZone } from './delivery';
 import QRCode from 'qrcode';
-import axios from 'axios';
 
 const db = admin.firestore();
 
@@ -102,11 +112,6 @@ function changedEvent(
   );
 }
 
-export function isEmailRejection(error: unknown) {
-  const code = axios.isAxiosError(error) ? error.response?.status : undefined;
-  return !!code && code >= 400 && code < 500 && code !== 408;
-}
-
 export async function sendInvitationEmail(
   invitation: InvitationPayload,
   event: SendInvitationsRequest['event'],
@@ -114,50 +119,35 @@ export async function sendInvitationEmail(
   subject: string,
   message: string | undefined,
   timeZone: string,
-  includeQR: boolean,
-  emailjsConfig: {
-    serviceId: string;
-    templateId: string;
-    publicKey: string;
-  }
+  includeQR: boolean
 ): Promise<void> {
   const defaultMessage =
     kind === 'reminder'
       ? `Przypominamy o wydarzeniu "${event.title}". Prosimy o potwierdzenie obecności.`
       : `Zostałeś zaproszony na wydarzenie "${event.title}".`;
 
-  const templateParams = {
-    to_name: `${invitation.firstName} ${invitation.lastName}`,
-    to_email: invitation.email,
-    event_title: event.title,
-    event_date: formatEventDate(event.date, timeZone),
-    qr_code: includeQR
-      ? await QRCode.toDataURL(invitation.rsvpUrl, { width: 320 })
-      : '',
-    event_location: event.location,
-    event_description: event.description || '',
-    rsvp_url: invitation.rsvpUrl,
-    custom_message: message?.trim() || defaultMessage,
+  // Poczta blokuje obrazy osadzone w treści, więc kod QR jest załącznikiem.
+  const qr = includeQR
+    ? await QRCode.toBuffer(invitation.rsvpUrl, { width: 320 })
+    : null;
+  await sendMail({
+    to: invitation.email,
+    name: `${invitation.firstName} ${invitation.lastName}`.trim(),
     subject,
-    dresscode: event.dresscode || '',
-    additional_info: event.additionalInfo || '',
-    organizer_name: 'Organizator',
-  };
-
-  const response = await axios.post(
-    'https://api.emailjs.com/api/v1.0/email/send',
-    {
-      service_id: emailjsConfig.serviceId,
-      template_id: emailjsConfig.templateId,
-      user_id: emailjsConfig.publicKey,
-      template_params: templateParams,
-    },
-    { timeout: 10000, headers: { 'Content-Type': 'application/json' } }
-  );
-
-  if (response.status !== 200) {
-    throw new Error(`EmailJS zwrócił status ${response.status}`);
-  }
+    ...invitationMail({
+      name: invitation.firstName.trim(),
+      message: message?.trim().slice(0, 5000) || defaultMessage,
+      event,
+      date: formatEventDate(event.date, timeZone),
+      url: invitation.rsvpUrl,
+      qr: !!qr,
+    }),
+    ...(qr
+      ? {
+          attachment: [{ name: 'kod-qr.png', content: qr.toString('base64') }],
+        }
+      : {}),
+  });
 }
 
 async function logInvitation(params: {
@@ -197,7 +187,7 @@ async function markGuestInvited(eventGuestId: string): Promise<void> {
 }
 
 export const sendInvitations = functions
-  .runWith({ timeoutSeconds: 300 })
+  .runWith({ timeoutSeconds: 300, secrets: [MAIL_SECRET] })
   .https.onCall(async (data: SendInvitationsRequest, context) => {
     if (!context.auth) {
       throw new functions.https.HttpsError(
@@ -241,11 +231,10 @@ export const sendInvitations = functions
     const userId = context.auth.uid;
     await verifyEventOwnership(data.eventId, userId);
 
-    const config = getEmailJsConfig('invitation_template_id');
-    if (!config) {
+    if (!mailConfigured()) {
       throw new functions.https.HttpsError(
         'failed-precondition',
-        'EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*)'
+        'Wysyłka e-maili nie jest jeszcze skonfigurowana.'
       );
     }
 
@@ -257,7 +246,6 @@ export const sendInvitations = functions
       );
     }
 
-    const emailjsConfig = config;
     const subject =
       data.subject?.trim() ||
       (data.kind === 'reminder'
@@ -331,78 +319,91 @@ export const sendInvitations = functions
           .where('token', '==', token)
           .limit(1)
           .get();
-        const reservation = await db.runTransaction(async tx => {
-          const snapshot = await tx.get(dispatch);
-          if (snapshot.exists)
-            return { prior: String(snapshot.get('status') || 'pending') };
-          const current = (await tx.get(eventRef)).data();
-          if (!current || current.userId !== userId)
-            return { skip: 'Wydarzenie niedostępne.' };
-          assertOpen(current);
-          if (changedEvent(data.event, current))
-            return {
-              skip: 'Dane wydarzenia zmieniły się. Odśwież stronę i sprawdź treść.',
-            };
-          const guest = (await tx.get(guestRef)).data();
-          if (!guest || guest.eventId !== data.eventId)
-            return { skip: 'Gość nie należy do wydarzenia.' };
-          if (kind === 'reminder' && guest.status && guest.status !== 'pending')
-            return { skip: 'Gość już odpowiedział.' };
-          const previous = guest.manualEmail?.[kind];
-          if (previous?.status === 'pending')
-            return {
-              skip: 'Wysyłka trwa lub wynik jest nieznany. Sprawdź historię u dostawcy.',
-            };
-          if (
-            previous?.status === 'sent' &&
-            invitation.previousDispatchId !== previous.id
-          )
-            return { skip: 'Wiadomość została już wysłana. Odśwież listę.' };
-          const person = guest.contactId
-            ? (
-                await tx.get(db.collection('contacts').doc(guest.contactId))
-              ).data()
-            : guest;
-          if (
-            !person ||
-            (guest.contactId && person.userId !== userId) ||
-            !person.email?.trim() ||
-            person.email.trim() !== invitation.email.trim()
-          )
-            return {
-              skip: 'Adres e-mail zmienił się. Odśwież listę i potwierdź odbiorcę.',
-            };
-          const link = links.empty
-            ? null
-            : (await tx.get(links.docs[0].ref)).data();
-          if (
-            !link ||
-            link.token !== token ||
-            link.eventId !== data.eventId ||
-            (link.eventGuestId || link.guestId) !== invitation.eventGuestId ||
-            (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
-          )
-            return { skip: 'Link RSVP jest nieaktywny. Odśwież zaproszenia.' };
-          const day = new Date().toISOString().slice(0, 10);
-          const quota = db.collection('emailUsage').doc(day + '-' + userId);
-          const profile = (
-            await tx.get(db.collection('users').doc(userId))
-          ).data();
-          const used = (await tx.get(quota)).data()?.count || 0;
-          const limit = dailyEmailLimit(profile);
-          if (used >= limit)
-            return {
-              skip: `Osiągnięto dzienny limit ${limit} e-maili. Spróbuj ponownie jutro.`,
-            };
-          tx.set(quota, { userId, count: used + 1 });
-          tx.create(dispatch, {
-            userId,
-            status: 'pending',
-            createdAt: FieldValue.serverTimestamp(),
-          });
-          tx.update(guestRef, { [field]: marker('pending') });
-          return { current, person };
-        });
+        const reservation = await db.runTransaction(
+          async tx => {
+            const snapshot = await tx.get(dispatch);
+            if (snapshot.exists)
+              return { prior: String(snapshot.get('status') || 'pending') };
+            const current = (await tx.get(eventRef)).data();
+            if (!current || current.userId !== userId)
+              return { skip: 'Wydarzenie niedostępne.' };
+            assertOpen(current);
+            if (changedEvent(data.event, current))
+              return {
+                skip: 'Dane wydarzenia zmieniły się. Odśwież stronę i sprawdź treść.',
+              };
+            const guest = (await tx.get(guestRef)).data();
+            if (!guest || guest.eventId !== data.eventId)
+              return { skip: 'Gość nie należy do wydarzenia.' };
+            if (
+              kind === 'reminder' &&
+              guest.status &&
+              guest.status !== 'pending'
+            )
+              return { skip: 'Gość już odpowiedział.' };
+            const previous = guest.manualEmail?.[kind];
+            if (previous?.status === 'pending')
+              return {
+                skip: 'Wysyłka trwa lub wynik jest nieznany. Sprawdź historię u dostawcy.',
+              };
+            if (
+              previous?.status === 'sent' &&
+              invitation.previousDispatchId !== previous.id
+            )
+              return { skip: 'Wiadomość została już wysłana. Odśwież listę.' };
+            const person = guest.contactId
+              ? (
+                  await tx.get(db.collection('contacts').doc(guest.contactId))
+                ).data()
+              : guest;
+            if (
+              !person ||
+              (guest.contactId && person.userId !== userId) ||
+              !person.email?.trim() ||
+              person.email.trim() !== invitation.email.trim()
+            )
+              return {
+                skip: 'Adres e-mail zmienił się. Odśwież listę i potwierdź odbiorcę.',
+              };
+            const link = links.empty
+              ? null
+              : (await tx.get(links.docs[0].ref)).data();
+            if (
+              !link ||
+              link.token !== token ||
+              link.eventId !== data.eventId ||
+              (link.eventGuestId || link.guestId) !== invitation.eventGuestId ||
+              (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
+            )
+              return {
+                skip: 'Link RSVP jest nieaktywny. Odśwież zaproszenia.',
+              };
+            const day = new Date().toISOString().slice(0, 10);
+            const quota = db.collection('emailUsage').doc(day + '-' + userId);
+            const profile = (
+              await tx.get(db.collection('users').doc(userId))
+            ).data();
+            const used = (await tx.get(quota)).data()?.count || 0;
+            const limit = dailyEmailLimit(profile);
+            if (used >= limit)
+              return {
+                skip: `Osiągnięto dzienny limit ${limit} e-maili. Spróbuj ponownie jutro.`,
+              };
+            const service = nextServiceUsage(await tx.get(serviceQuota()));
+            if (!service) return { skip: SERVICE_LIMIT };
+            tx.set(serviceQuota(), service);
+            tx.set(quota, { userId, count: used + 1 });
+            tx.create(dispatch, {
+              userId,
+              status: 'pending',
+              createdAt: FieldValue.serverTimestamp(),
+            });
+            tx.update(guestRef, { [field]: marker('pending') });
+            return { current, person };
+            // Licznik serwisu jest wspólny dla wszystkich organizatorów.
+          },
+          { maxAttempts: 10 }
+        );
         if (reservation.skip) {
           skipped++;
           results.push({
@@ -458,8 +459,7 @@ export const sendInvitations = functions
           subject,
           data.message,
           eventZone(current.timeZone),
-          data.includeQR === true,
-          emailjsConfig
+          data.includeQR === true
         );
         await finalize('sent').catch(() =>
           functions.logger.warn('Nie zapisano potwierdzenia wysyłki e-mail')
@@ -471,14 +471,16 @@ export const sendInvitations = functions
         const unknown = reserved && !isEmailRejection(error);
         if (reserved && !unknown) {
           await finalize('failed').catch(() =>
-            functions.logger.warn('Nie zapisano odmowy EmailJS')
+            functions.logger.warn('Nie zapisano odmowy dostawcy poczty')
           );
         }
         const errorMessage = unknown
           ? 'Nieznany wynik. Sprawdź historię u dostawcy przed ponowną wysyłką.'
-          : error instanceof Error
-            ? error.message
-            : 'Nieznany błąd wysyłki';
+          : reserved
+            ? rejectionText(error)
+            : error instanceof Error
+              ? error.message
+              : 'Nieznany błąd wysyłki';
         results.push({
           eventGuestId: invitation.eventGuestId,
           status: 'failed',
@@ -487,7 +489,7 @@ export const sendInvitations = functions
         });
       }
 
-      // A metadata write cannot undo a message already accepted by EmailJS.
+      // A metadata write cannot undo a message already accepted by the provider.
       const outcome = results[results.length - 1];
       if (outcome.status === 'sent') {
         await markGuestInvited(invitation.eventGuestId).catch(() => {
@@ -504,10 +506,6 @@ export const sendInvitations = functions
         status: outcome.status,
         errorMessage: outcome.error,
       });
-
-      if (i < data.invitations.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, 1200));
-      }
     }
 
     return { sent, failed, skipped, results };

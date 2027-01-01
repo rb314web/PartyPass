@@ -8,9 +8,8 @@ if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || ''))
   throw Error('Local Firestore emulator required');
 Object.assign(process.env, {
   APP_BASE_URL: 'https://demo.example.test',
-  EMAILJS_SERVICE_ID: 'demo',
-  EMAILJS_TEMPLATE_ID: 'demo',
-  EMAILJS_PUBLIC_KEY: 'demo',
+  BREVO_API_KEY: 'demo',
+  EMAIL_DAILY_LIMIT: '100000',
 });
 const app = admin.initializeApp({ projectId: 'demo-partypass' });
 test.after(() => app.delete());
@@ -19,6 +18,21 @@ const { eventCommand } = require('./lib/events');
 const { contactCommand } = require('./lib/contacts');
 const { readInvitation, processRSVPResponse } = require('./lib/rsvp');
 
+// Odczytuje pola powiadomienia z treści tekstowej wysłanej do Brevo.
+function notice(body) {
+  const row = label =>
+    body.textContent.match(new RegExp('^' + label + ': (.*)$', 'm'))?.[1] ?? '';
+  return {
+    to_email: body.to[0].email,
+    guest_name: body.subject.match(/^RSVP: (.*) — /)[1],
+    message: body.textContent.split('\n\n')[2],
+    plusOne: row('Z kim'),
+    dietary_restrictions: row('Dieta'),
+    notes: row('Uwagi'),
+    accepted_count: Number(row('Potwierdzeni').split(' ')[0]),
+  };
+}
+
 async function invite(t, couple = true) {
   const mails = [];
   t.mock.method(axios, 'post', async (_, body) => {
@@ -26,8 +40,8 @@ async function invite(t, couple = true) {
       mails.push({ to: new URLSearchParams(body).get('To') });
       return { data: { sid: 'SMdemo', status: 'queued' } };
     }
-    mails.push(body.template_params);
-    return { status: 200 };
+    mails.push(notice(body));
+    return { status: 201 };
   });
   const uid = randomUUID();
   const ctx = { auth: { uid } };

@@ -6,9 +6,7 @@ const axios = require('axios');
 test('email results reflect provider responses even if history writes fail', async t => {
   Object.assign(process.env, {
     APP_BASE_URL: 'https://demo.example.test',
-    EMAILJS_SERVICE_ID: 'demo',
-    EMAILJS_TEMPLATE_ID: 'demo',
-    EMAILJS_PUBLIC_KEY: 'demo',
+    BREVO_API_KEY: 'demo', EMAIL_DAILY_LIMIT: '100000',
   });
   const app = admin.initializeApp({ projectId: 'demo-test' });
   t.after(() => app.delete());
@@ -63,7 +61,7 @@ test('email results reflect provider responses even if history writes fail', asy
       throw new Error('unavailable');
     },
   }));
-  const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+  const post = t.mock.method(axios, 'post', async () => ({ status: 201 }));
   const send = (includeQR = false, id) =>
     sendInvitations.run(
       {
@@ -91,10 +89,14 @@ test('email results reflect provider responses even if history writes fail', asy
     );
 
   const accepted = await send(true);
-  const params = post.mock.calls[0].arguments[1].template_params;
-  assert.match(params.qr_code, /^data:image\/png/);
-  assert.match(params.event_date, /18:15/);
-  assert.equal(params.rsvp_url, 'https://demo.example.test/rsvp/a');
+  const [url, mail, options] = post.mock.calls[0].arguments;
+  assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(options.headers['api-key'], 'demo');
+  assert.deepEqual(mail.to, [{ email: 'jan@example.test' }]);
+  const qr = Buffer.from(mail.attachment[0].content, 'base64');
+  assert.equal(qr.subarray(1, 4).toString(), 'PNG');
+  assert.match(mail.textContent, /18:15/);
+  assert.match(mail.htmlContent, /href="https:\/\/demo\.example\.test\/rsvp\/a"/);
   assert.deepEqual(accepted.results, [{ eventGuestId: 'a', status: 'sent' }]);
   assert.equal(accepted.sent, 1);
   assert.equal(accepted.failed, 0);
@@ -108,11 +110,15 @@ test('email results reflect provider responses even if history writes fail', asy
   assert.equal(post.mock.callCount(), 1);
   const rejected = await send();
   assert.deepEqual(rejected.results, [
-    { eventGuestId: 'a', status: 'failed', error: 'rejected' },
+    {
+      eventGuestId: 'a',
+      status: 'failed',
+      error: 'Dostawca poczty odrzucił wiadomość. Sprawdź adres e-mail.',
+    },
   ]);
   assert.equal(rejected.failed, 1);
   assert.equal(rejected.sent, 0);
-  assert.equal(post.mock.calls[1].arguments[1].template_params.qr_code, '');
+  assert.equal(post.mock.calls[1].arguments[1].attachment, undefined);
   event.rsvpDeadline = admin.firestore.Timestamp.fromMillis(0);
   await assert.rejects(send(), { code: 'failed-precondition' });
   assert.equal(post.mock.callCount(), 2);

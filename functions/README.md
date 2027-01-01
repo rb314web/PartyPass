@@ -1,6 +1,6 @@
 # Firebase Cloud Functions
 
-Cloud Functions dla aplikacji PartyPass używające EmailJS do wysyłania emaili.
+Cloud Functions dla aplikacji PartyPass wysyłające e-maile przez Brevo.
 
 ## Konfiguracja
 
@@ -11,31 +11,26 @@ cd functions
 npm install
 ```
 
-### 2. Skonfiguruj EmailJS
+### 2. Skonfiguruj Brevo
 
-#### Krok 1: Utwórz konto EmailJS (jeśli jeszcze nie masz)
-1. Zarejestruj się na [EmailJS.com](https://www.emailjs.com/)
-2. Utwórz Email Service (Gmail, Outlook, itp.)
-3. Utwórz Email Template dla formularza kontaktowego
-4. Skopiuj Service ID, Template ID i Public Key (User ID)
+1. Załóż konto na [brevo.com](https://www.brevo.com), dodaj domenę nadawcy i jej rekordy DNS.
+2. Utwórz klucz API i zapisz go jako sekret. Nie wpisuj go do żadnego pliku `.env`.
 
-#### Krok 2. Konfiguracja wdrożenia
+       npx firebase functions:secrets:set BREVO_API_KEY
 
-Przed wdrożeniem przenieś wartości z konfiguracji danego projektu do pliku
-functions/.env.<projectId>. Dla lokalnego emulatora użyj functions/.env.local.
+3. Uzupełnij `functions/.env.<projectId>`:
 
-    EMAILJS_SERVICE_ID=...
-    EMAILJS_PUBLIC_KEY=...
-    EMAILJS_TEMPLATE_ID=...
-    EMAILJS_INVITATION_TEMPLATE_ID=...
-    EMAILJS_RSVP_NOTIFICATION_TEMPLATE_ID=...
-    APP_BASE_URL=https://partypass.pl
-    ADMIN_EMAILS=admin@example.com
+       APP_BASE_URL=https://partypass.pl
+       ADMIN_EMAILS=admin@example.com
+       EMAIL_FROM=zaproszenia@partypass.pl
+       CONTACT_EMAIL=kontakt@partypass.pl
+       EMAIL_DAILY_LIMIT=300
 
-Dwa dedykowane szablony są opcjonalne i domyślnie używają EMAILJS_TEMPLATE_ID.
-W APP_BASE_URL ustaw adres odpowiedni dla środowiska. Nie umieszczaj kluczy
-prywatnych w pliku. Sprawdź formularz kontaktowy, zaproszenie, przypomnienie
-i powiadomienie RSVP na koncie testowym przed przełączeniem produkcji.
+`EMAIL_DAILY_LIMIT` to limit całego serwisu na dobę UTC. Po zmianie planu Brevo zwiększ go i wdróż funkcje ponownie.
+
+### 3. Turnstile (opcjonalnie)
+
+Ochrona formularza na stronie głównej wymaga obu stron naraz: `REACT_APP_TURNSTILE_SITE_KEY` w kompilacji hostingu oraz `TURNSTILE_ENABLED=true` w pliku powyżej i sekretu `TURNSTILE_SECRET_KEY`.
 
 ## Development
 
@@ -69,17 +64,15 @@ firebase deploy --only functions:sendInvitations
 
 - Node.js 22
 - Firebase CLI
-- EmailJS konto (darmowy plan: 200 emaili/miesiąc)
+- Konto Brevo (darmowy plan: 300 e-maili dziennie)
 
 ## Troubleshooting
 
-### Błąd: "EmailJS nie jest skonfigurowany"
-Sprawdź zmienne EMAILJS_* z kroku 2.
+### „Wysyłka e-maili nie jest jeszcze skonfigurowana”
+Ustaw sekret `BREVO_API_KEY` i wdróż funkcje ponownie.
 
-### Błąd: "Unauthorized" lub "Invalid template"
-- Sprawdź czy Service ID, Template ID i Public Key są poprawne
-- Sprawdź w EmailJS Dashboard czy template jest aktywny
-- Upewnij się, że nazwy zmiennych w template_params odpowiadają template w EmailJS
+### Brevo odrzuca wiadomości
+Sprawdź wpis „Brevo nie potwierdziło przyjęcia wiadomości” w `npx firebase functions:log`. Najczęstsze przyczyny to niezweryfikowana domena nadawcy, zły klucz albo wyczerpany limit.
 
 ### Testowanie lokalnie
 Użyj emulatora:

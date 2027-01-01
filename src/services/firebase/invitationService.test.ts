@@ -1,7 +1,6 @@
 import type { Event, GuestInvitation, InvitationDelivery } from '../../types';
 import { sendEmailVerification } from 'firebase/auth';
 import { auth } from '../../config/firebase';
-import EmailService from '../emailService';
 import { InvitationService } from './invitationService';
 
 vi.mock('../../config/firebase', () => ({
@@ -29,8 +28,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('sends QR preference once via the logged server path even with local EmailJS configured', async () => {
-  vi.spyOn(EmailService, 'isConfigured').mockReturnValue(true);
+it('sends QR preference once via the logged server path', async () => {
   sendCloud.mockRejectedValueOnce(new Error('timeout'));
   await expect(
     InvitationService.sendEmailInvitations([guests[0]], event, {
@@ -43,7 +41,6 @@ it('sends QR preference once via the logged server path even with local EmailJS 
 });
 
 it('keeps cloud failures and locally skipped recipients in one result', async () => {
-  vi.spyOn(EmailService, 'isConfigured').mockReturnValue(false);
   sendCloud.mockResolvedValueOnce({
     data: {
       sent: 0,

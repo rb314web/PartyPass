@@ -916,12 +916,10 @@ test('RSVP z osobą towarzyszącą rezerwuje drugie miejsce dokładnie raz', asy
 test('concurrent retries deliver one email per dispatch and guest', async t => {
   const { sendInvitations } = require(built + '/invitations');
   const axios = require('axios');
-  const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+  const post = t.mock.method(axios, 'post', async () => ({ status: 201 }));
   Object.assign(process.env, {
     APP_BASE_URL: 'https://demo.example.test',
-    EMAILJS_SERVICE_ID: 'demo',
-    EMAILJS_PUBLIC_KEY: 'demo',
-    EMAILJS_TEMPLATE_ID: 'demo',
+    BREVO_API_KEY: 'demo', EMAIL_DAILY_LIMIT: '100000',
   });
   const eventId = randomUUID();
   const token = randomUUID();
@@ -968,10 +966,11 @@ test('concurrent retries deliver one email per dispatch and guest', async t => {
   const other = {...payload,dispatchId:randomUUID()};
   await Promise.all([send(),sendInvitations.run(other,{auth})]);
   assert.equal(post.mock.callCount(),2);
-  assert.equal(post.mock.calls[1].arguments[1].template_params.event_location,'New room');
+  assert.equal(post.mock.calls[1].arguments[1].textContent.match(/^Gdzie: (.*)$/m)[1],'New room');
   // Adres z żądania wskazuje obcą domenę, wiadomość musi prowadzić do aplikacji.
   for (const call of post.mock.calls)
-    assert.equal(call.arguments[1].template_params.rsvp_url, 'https://demo.example.test/rsvp/' + token);
+    for (const body of [call.arguments[1].htmlContent, call.arguments[1].textContent])
+      assert.deepEqual([...new Set(body.match(/https?:\/\/[^\s"<]*\/rsvp\/[^\s"<]*/g))], ['https://demo.example.test/rsvp/' + token]);
   const usage = await db.collection('emailUsage').where('userId', '==', owner).get();
   assert.equal(usage.docs[0].get('count'), 2);
   // Oba dni, aby zmiana daty UTC w trakcie testu nie ominęła limitu.

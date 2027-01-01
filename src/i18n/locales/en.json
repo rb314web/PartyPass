@@ -467,7 +467,7 @@
         {
           "title": "4. Data recipients",
           "paragraphs": [
-            "We use infrastructure providers (e.g. Firebase/Google Cloud, EmailJS) acting as processors under data processing agreements.",
+            "We use infrastructure providers (e.g. Firebase/Google Cloud, Brevo) acting as processors under data processing agreements.",
             "Depending on the features used, data is also received by Twilio (SMS delivery), Autopay (payments), Google Analytics (with consent), Cloudflare Turnstile (contact form protection), and OpenStreetMap, Open-Meteo and OpenWeather (maps, address search and weather forecasts).",
             "Data is not sold to third parties for marketing purposes."
           ]
@@ -577,7 +577,7 @@
         {
           "title": "4. Sub-processors",
           "paragraphs": [
-            "Data may be processed by Google Firebase (hosting, database, authentication), EmailJS (email delivery) and — when the organizer uses SMS — Twilio. The sub-processor list is updated in the privacy policy."
+            "Data may be processed by Google Firebase (hosting, database, authentication), Brevo (email delivery) and — when the organizer uses SMS — Twilio. The sub-processor list is updated in the privacy policy."
           ]
         },
         {

@@ -17,7 +17,7 @@ interface ContactFormData {
 }
 
 const MIN_SUBMIT_INTERVAL_MS = 15_000;
-const SUBMIT_TIMEOUT_MS = 10_000;
+const SUBMIT_TIMEOUT_MS = 20_000;
 
 /** Usuwa znaczniki HTML i nadmiarowe białe znaki przed wysyłką. */
 const sanitizeInput = (value: string): string =>
@@ -71,8 +71,6 @@ const ContactSection: React.FC = () => {
       document.head.appendChild(link);
       links.push(link);
     };
-
-    addLink('dns-prefetch', 'https://api.emailjs.com');
 
     if (turnstileRequired) {
       addLink('dns-prefetch', 'https://challenges.cloudflare.com');
@@ -170,7 +168,7 @@ const ContactSection: React.FC = () => {
       // Po timeoucie żądanie mogło jednak dotrzeć — blokujemy natychmiastową
       // ponowną wysyłkę, żeby nie dublować wiadomości.
       if (isTimeout) {
-        lastSubmitAtRef.current = now;
+        lastSubmitAtRef.current = Date.now();
       }
       setError(
         t(

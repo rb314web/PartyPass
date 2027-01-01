@@ -3,12 +3,6 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import ContactSection from './ContactSection';
 import { EmailService } from '../../../services/emailService';
 
-// Mock EmailJS
-vi.mock('@emailjs/browser', () => ({
-  send: vi.fn(),
-  init: vi.fn(),
-}));
-
 vi.mock('../../../services/landingAnalytics', () => ({
   trackLandingContactSubmit: vi.fn(),
 }));
@@ -137,7 +131,7 @@ describe('ContactSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /wyślij wiadomość/i }));
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(20_000);
     });
     expect(await screen.findByText(/mogła jednak dotrzeć/i)).toBeInTheDocument();
 

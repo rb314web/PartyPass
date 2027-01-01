@@ -8,7 +8,15 @@ import { accountUsage, planLimitsFor } from './contacts';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getAppBaseUrl, getEmailJsConfig, sendEmailJs } from './emailjsClient';
+import { rsvpNoticeMail } from './mailTemplates';
+import {
+  MAIL_SECRET,
+  getAppBaseUrl,
+  mailConfigured,
+  nextServiceUsage,
+  sendMail,
+  serviceQuota,
+} from './mailer';
 
 const db = admin.firestore();
 
@@ -175,17 +183,21 @@ async function reserveNotice(userId: string, eventGuestId: string) {
   const day = new Date().toISOString().slice(0, 10);
   const quota = db.collection('emailUsage').doc(day + '-' + userId + '-rsvp');
   return db.runTransaction(async tx => {
-    const [usage, profile] = await tx.getAll(
+    const [usage, profile, service] = await tx.getAll(
       quota,
-      db.collection('users').doc(userId)
+      db.collection('users').doc(userId),
+      serviceQuota()
     );
+    const serviceUsage = nextServiceUsage(service);
     const count = usage.data()?.count || 0;
     const fromGuest = usage.data()?.guests?.[eventGuestId] || 0;
     if (
+      !serviceUsage ||
       count >= dailyEmailLimit(profile.data()) ||
       fromGuest >= DAILY_NOTICES_PER_INVITATION
     )
       return false;
+    tx.set(serviceQuota(), serviceUsage);
     tx.set(
       quota,
       { userId, count: count + 1, guests: { [eventGuestId]: fromGuest + 1 } },
@@ -312,11 +324,8 @@ async function notifyOrganizerOfRsvp(params: {
     return;
   }
 
-  const emailjs = getEmailJsConfig('rsvp_notification_template_id');
-  if (!emailjs) {
-    console.warn(
-      'EmailJS nie skonfigurowany — powiadomienie RSVP nie zostało wysłane'
-    );
+  if (!mailConfigured()) {
+    console.warn('Brak BREVO_API_KEY — powiadomienie RSVP nie zostało wysłane');
     return;
   }
 
@@ -327,47 +336,48 @@ async function notifyOrganizerOfRsvp(params: {
 
   const eventTitle = (params.eventData.title as string) || 'Wydarzenie';
   const status = params.response.status;
-  const statusBadge =
-    status === 'accepted'
-      ? '✅ Potwierdził'
-      : status === 'declined'
-        ? '❌ Odmówił'
-        : '❓ Może';
+  const action = {
+    accepted: 'potwierdza obecność',
+    declined: 'nie weźmie udziału',
+    maybe: 'jeszcze nie wie, czy przyjdzie',
+  }[status];
+  const total = Number(params.eventData.guestCount) || 0;
+  const accepted = Number(params.eventData.acceptedCount) || 0;
 
-  const responseText =
-    status === 'accepted'
-      ? 'potwierdził obecność na'
-      : status === 'declined'
-        ? 'odmówił udziału w'
-        : 'oznaczył „Może” dla';
-
-  const eventUrl = `${getAppBaseUrl()}/dashboard/events/${params.eventId}`;
-
-  await sendEmailJs(emailjs, {
-    to_email: organizer.email,
-    to_name: organizer.name,
-    organizer_name: organizer.name,
+  await sendMail({
+    to: organizer.email,
+    name: organizer.name,
     subject: `RSVP: ${params.guest.name} — ${STATUS_LABELS[status]}`,
-    guest_name: params.guest.name,
-    guest_email: params.guest.email,
-    event_title: eventTitle,
-    event_date: formatPlDate(params.eventData.date, params.eventData.timeZone),
-    event_url: eventUrl,
-    response_text: responseText,
-    status_badge: statusBadge,
-    response_status: status,
-    previous_status: params.previousStatus,
-    plusOne: formatPlusOne(
-      params.response.plusOneType,
-      params.response.plusOneDetails
-    ),
-    dietary_restrictions: params.response.dietaryRestrictions || '',
-    notes: params.response.notes || '',
-    accepted_count: Number(params.eventData.acceptedCount) || 0,
-    pending_count: Number(params.eventData.pendingCount) || 0,
-    declined_count: Number(params.eventData.declinedCount) || 0,
-    total_guests: Number(params.eventData.guestCount) || 0,
-    message: `RSVP „${eventTitle}” — ${statusBadge}: ${params.guest.name}.`,
+    ...rsvpNoticeMail({
+      organizer: organizer.name,
+      guest: params.guest.name,
+      message: `${params.guest.name}: ${action}.`,
+      rows: [
+        ['Wydarzenie', eventTitle],
+        [
+          'Kiedy',
+          formatPlDate(params.eventData.date, params.eventData.timeZone),
+        ],
+        [
+          'Poprzednio',
+          params.previousStatus === 'pending'
+            ? undefined
+            : STATUS_LABELS[params.previousStatus],
+        ],
+        ['E-mail gościa', params.guest.email],
+        [
+          'Z kim',
+          formatPlusOne(
+            params.response.plusOneType,
+            params.response.plusOneDetails
+          ),
+        ],
+        ['Dieta', params.response.dietaryRestrictions],
+        ['Uwagi', params.response.notes],
+        ['Potwierdzeni', `${accepted} z ${total}`],
+      ],
+      url: `${getAppBaseUrl()}/dashboard/events/${params.eventId}`,
+    }),
   });
 }
 
@@ -376,8 +386,9 @@ async function notifyOrganizerOfRsvp(params: {
  * Jedyny dozwolony publiczny zapis RSVP — klient nie może już bezpośrednio
  * aktualizować guests/contacts bez ważnego tokenu.
  */
-export const processRSVPResponse = functions.https.onCall(
-  async (data: ProcessRSVPRequest) => {
+export const processRSVPResponse = functions
+  .runWith({ secrets: [MAIL_SECRET] })
+  .https.onCall(async (data: ProcessRSVPRequest) => {
     try {
       return await handleProcessRSVPResponse(data);
     } catch (error) {
@@ -390,8 +401,7 @@ export const processRSVPResponse = functions.https.onCall(
         'Nie udało się zapisać odpowiedzi RSVP'
       );
     }
-  }
-);
+  });
 
 async function handleProcessRSVPResponse(
   data: ProcessRSVPRequest
@@ -820,15 +830,17 @@ export const readInvitation = functions.https.onCall(async input => {
           cancelled,
           // Until the event starts the guest still needs to know what was called
           // off or where to go. Afterwards an old link reveals nothing.
-          closed: eventPassed ? null : {
-            timeZone: eventZone(details.timeZone),
-            title: details.title || '',
-            date: date.getTime(),
-            location: details.location || '',
-            organizerEmail: details.organizerEmail || '',
-            organizerPhone: details.organizerPhone || '',
-            status: data.status || 'pending',
-          },
+          closed: eventPassed
+            ? null
+            : {
+                timeZone: eventZone(details.timeZone),
+                title: details.title || '',
+                date: date.getTime(),
+                location: details.location || '',
+                organizerEmail: details.organizerEmail || '',
+                organizerPhone: details.organizerPhone || '',
+                status: data.status || 'pending',
+              },
         };
       }
       const preview = {

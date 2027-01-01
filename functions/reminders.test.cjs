@@ -5,8 +5,7 @@ const axios = require('axios');
 if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || ''))
   throw Error('Local emulator required');
 Object.assign(process.env, {
-    APP_BASE_URL: 'https://demo.example.test', EMAILJS_SERVICE_ID: 'demo',
-    EMAILJS_TEMPLATE_ID: 'demo', EMAILJS_PUBLIC_KEY: 'demo',
+    APP_BASE_URL: 'https://demo.example.test', BREVO_API_KEY: 'demo', EMAIL_DAILY_LIMIT: '100000',
   });
 const app = admin.initializeApp({ projectId: 'demo-partypass' });
 const db = app.firestore();
@@ -47,7 +46,7 @@ test('no legacy opt-in, late, cancelled or closed sends', () => {
 });
 test('both schedules, concurrent workers, responses and provider failure', async t => {
 
-  const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+  const post = t.mock.method(axios, 'post', async () => ({ status: 201 }));
   const userId = db.collection('users').doc().id;
   await db.doc('users/' + userId).set({ planType: 'starter' });
   const { eventCommand } = require('./lib/events');
@@ -101,14 +100,11 @@ test('both schedules, concurrent workers, responses and provider failure', async
       });
   }
   const run = days =>
-    runReminders(
-      () => start - days * day,
-      async () => {}
-    );
+    runReminders(() => start - days * day);
   await Promise.all([run(7), run(7)]);
   assert.equal(post.mock.callCount(), 1);
   assert.equal(
-    post.mock.calls[0].arguments[1].template_params.to_email,
+    post.mock.calls[0].arguments[1].to[0].email,
     'pending@example.test'
   );
   post.mock.mockImplementation(async () => {
@@ -131,7 +127,7 @@ test('both schedules, concurrent workers, responses and provider failure', async
 });
 
 test('incomplete history and links do not block reminders to other guests', async t => {
-  const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+  const post = t.mock.method(axios, 'post', async () => ({ status: 201 }));
   const date = new Date(start + 30 * day);
   const now = +date - day;
   const userId = 'history-owner';
@@ -156,8 +152,8 @@ test('incomplete history and links do not block reminders to other guests', asyn
       });
     }
   }
-  assert.equal(await runReminders(() => now, async () => {}), 1);
-  assert.deepEqual(post.mock.calls.map(call => call.arguments[1].template_params.to_email), [
+  assert.equal(await runReminders(() => now), 1);
+  assert.deepEqual(post.mock.calls.map(call => call.arguments[1].to[0].email), [
     'ready@example.test',
   ]);
 });
@@ -186,7 +182,7 @@ for (const first of ['manual', 'automatic', 'timeout', 'invitation']) {
       eventId, eventGuestId, userId, recipient: email, channel: 'email',
       kind: 'invitation', status: 'sent', sentAt: new Date(now - day),
     });
-    const schedule = () => runReminders(() => now, async () => {});
+    const schedule = () => runReminders(() => now);
     const manualFirst = first === 'manual' || first === 'invitation';
     const kind = first === 'invitation' ? 'invitation' : 'reminder';
     const manual = (previousDispatchId) => sendInvitations.run({
@@ -200,11 +196,11 @@ for (const first of ['manual', 'automatic', 'timeout', 'invitation']) {
 
     // Run the competing path after reservation but before provider acknowledgement.
     let competing;
-    const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
+    const post = t.mock.method(axios, 'post', async () => ({ status: 201 }));
     post.mock.mockImplementationOnce(async () => {
       competing = manualFirst ? await schedule() : (await manual()).sent;
       if (first === 'timeout') throw Error('timeout');
-      return { status: 200 };
+      return { status: 201 };
     });
     const sent = manualFirst ? (await manual()).sent : await schedule();
     assert.equal(competing, 0);

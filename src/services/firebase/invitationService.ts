@@ -66,7 +66,7 @@ function extractCallableError(error: unknown): string {
     case 'functions/permission-denied':
       return tr('Brak uprawnień do wysyłki zaproszeń dla tego wydarzenia.');
     case 'functions/failed-precondition':
-      return tr('EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*).');
+      return tr('Wysyłka e-maili nie jest jeszcze skonfigurowana.');
     case 'functions/unavailable':
       return tr('Usługa wysyłki jest chwilowo niedostępna. Spróbuj za chwilę.');
     default:

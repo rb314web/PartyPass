@@ -7,7 +7,7 @@ export function effectivePlan(
   return profile?.planType;
 }
 
-// Dzienny limit e-maili na organizatora (UTC). Chroni wspólny pakiet EmailJS.
+// Dzienny limit e-maili na organizatora (UTC). Wspólny limit serwisu jest w mailer.ts.
 const DAILY_EMAILS: Record<string, number> = { pro: 1000, enterprise: 3000 };
 
 export function dailyEmailLimit(

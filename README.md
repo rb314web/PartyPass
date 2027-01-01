@@ -13,7 +13,7 @@ PartyPass to aplikacja do organizacji wydarzeń: kreator wydarzeń, lista gości
 **Organizator**
 - Tworzenie i edycja wydarzeń (lokalizacja na mapie, dress code, deadline RSVP)
 - Kontakty i import gości
-- Zaproszenia e-mail (EmailJS + Cloud Functions)
+- Zaproszenia e-mail (Brevo + Cloud Functions)
 - Dashboard z analityką, aktywnościami i limitami planu
 
 **Gość**
@@ -69,7 +69,7 @@ Aplikacja: [http://localhost:3000](http://localhost:3000)
 | Backend | Firebase Auth, Firestore, Storage, Functions |
 | i18n | i18next (pl, en) |
 | Mapy | Leaflet |
-| E-mail | EmailJS |
+| E-mail | Brevo |
 | Testy | Vitest + Testing Library |
 
 ## Struktura projektu
@@ -116,7 +116,6 @@ Wymagane minimum:
 - `REACT_APP_BASE_URL` — URL aplikacji (linki RSVP)
 
 Opcjonalne:
-- `REACT_APP_EMAILJS_*` — formularz kontaktowy i powiadomienia z przeglądarki
 - `VITE_PAYMENTS_ENABLED=true` — pokazuje opcję zakupu po konfiguracji Autopay na serwerze (zobacz [wdrożenie](WDROZENIE_NAPRAW.md))
 - `REACT_APP_OPENWEATHER_API_KEY` — pogoda (fallback: Open-Meteo)
 
@@ -129,15 +128,9 @@ Opcjonalne:
 
 ## Wysyłka zaproszeń po aktualizacji
 
-Zaproszenia i przypomnienia e-mail przechodzą przez funkcję `sendInvitations` (do 100 adresatów w panelu, partie po 10). Przed aktualizacją klienta skonfiguruj [zmienne środowiskowe Functions](functions/README.md) oraz zezwól w EmailJS na wywołania serwerowe. Wdróż Functions razem z zależnościami z katalogu `functions`. Same zmienne w przeglądarce nie wystarczą.
+Zaproszenia i przypomnienia e-mail przechodzą przez funkcję `sendInvitations` (do 100 adresatów w panelu, partie po 10). Przed aktualizacją klienta skonfiguruj [zmienne środowiskowe Functions](functions/README.md). Wdróż Functions razem z zależnościami z katalogu `functions`. Same zmienne w przeglądarce nie wystarczą.
 
-W szablonie zaproszenia zachowaj link `{{rsvp_url}}`. Opcja QR przekazuje do `qr_code` obraz PNG jako data URL lub pusty ciąg. Dodaj do szablonu HTML poniższy fragment i sprawdź oba warianty na skrzynce testowej. Część programów pocztowych ukrywa obrazy osadzone w ten sposób.
-
-```html
-{{#qr_code}}
-<img src="{{qr_code}}" alt="Kod QR do odpowiedzi RSVP" width="240" height="240">
-{{/qr_code}}
-```
+Treść wiadomości jest w `functions/src/mailTemplates.ts`. Opcja QR dołącza kod jako załącznik PNG, bo programy pocztowe blokują obrazy osadzone w treści.
 
 Strefę czasową wydarzenia ustala urządzenie organizatora podczas zapisu terminu. Starsze wydarzenia bez strefy używają `Europe/Warsaw`. Przypomnienia trafiają wyłącznie do osób bez odpowiedzi. Historia pokazuje przyjęcie przez dostawcę, błąd lub pominięcie. Nie potwierdza doręczenia do skrzynki ani na telefon.
 
@@ -145,9 +138,9 @@ Strefę czasową wydarzenia ustala urządzenie organizatora podczas zapisu termi
 
 W kreatorze i edytorze wydarzenia można zaznaczyć oba terminy lub jeden z nich. Są liczone jako 168 i 24 godziny przed rozpoczęciem. Domyślnie oba są wyłączone, również dla starszych wydarzeń i kopii. Odznaczenie opcji i zapis wyłącza kolejne wysyłki.
 
-Funkcja `sendScheduledReminders` działa co 5 minut przez Cloud Scheduler. Potrzebuje konfiguracji EmailJS opisanej powyżej i publicznego adresu HTTPS aplikacji w `APP_BASE_URL` po stronie Functions. Wdróż ją razem z `eventCommand`, `sendInvitations` i nowym klientem. Sprawdź harmonogram i logi na projekcie testowym.
+Funkcja `sendScheduledReminders` działa co 5 minut przez Cloud Scheduler. Potrzebuje klucza Brevo i publicznego adresu HTTPS aplikacji w `APP_BASE_URL` po stronie Functions. Wdróż ją razem z `eventCommand`, `sendInvitations` i nowym klientem. Sprawdź harmonogram i logi na projekcie testowym.
 
-Wiadomość otrzyma tylko gość bez odpowiedzi, z aktywnym linkiem i wcześniejszym zaproszeniem e-mail zarejestrowanym przez PartyPass na ten sam adres. Po zamknięciu RSVP wysyłka jest pomijana. Po opóźnieniu harmonogram nadrabia do godziny. Historia rezerwuje jedną próbę na gościa, termin i datę wydarzenia. Przy braku potwierdzenia sprawdź EmailJS przed ręczną wysyłką. Wiadomości korzystają z limitu konta EmailJS.
+Wiadomość otrzyma tylko gość bez odpowiedzi, z aktywnym linkiem i wcześniejszym zaproszeniem e-mail zarejestrowanym przez PartyPass na ten sam adres. Po zamknięciu RSVP wysyłka jest pomijana. Po opóźnieniu harmonogram nadrabia do godziny. Historia rezerwuje jedną próbę na gościa, termin i datę wydarzenia. Przy braku potwierdzenia sprawdź historię w Brevo przed ręczną wysyłką. Wiadomości wliczają się do dziennego limitu serwisu.
 
 ## Lokalny podgląd zaproszenia gościa
 
@@ -204,7 +197,7 @@ Zadania testowe używają identyfikatorów demo. Zadania staging i production po
 
 ## Deployment
 
-Zadania GitHub Actions `prepare-staging` i `prepare-production` przygotowują paczki hostingu po ustawieniu zmiennych środowiska w GitHub. Nie publikują ich automatycznie. Sprawdź zwłaszcza konfigurację Firebase, Turnstile, EmailJS, analityki i `VITE_PAYMENTS_ENABLED` w odpowiednim środowisku. Paczka `hosting-<środowisko>-<SHA>` jest dostępna przez 7 dni. Przy wydaniu tej paczki rozpakuj ją do pustego katalogu `dist` w kopii repozytorium z tej samej rewizji, pomiń ponowną kompilację i wybierz właściwy projekt Firebase. Po publikacji porównaj `/version.json` z SHA paczki. W rejestrze wydań zapisz środowisko, datę, SHA i wynik kontroli.
+Zadania GitHub Actions `prepare-staging` i `prepare-production` przygotowują paczki hostingu po ustawieniu zmiennych środowiska w GitHub. Nie publikują ich automatycznie. Sprawdź zwłaszcza konfigurację Firebase, Turnstile, analityki i `VITE_PAYMENTS_ENABLED` w odpowiednim środowisku. Paczka `hosting-<środowisko>-<SHA>` jest dostępna przez 7 dni. Przy wydaniu tej paczki rozpakuj ją do pustego katalogu `dist` w kopii repozytorium z tej samej rewizji, pomiń ponowną kompilację i wybierz właściwy projekt Firebase. Po publikacji porównaj `/version.json` z SHA paczki. W rejestrze wydań zapisz środowisko, datę, SHA i wynik kontroli.
 
 Przed publikacją nowego panelu wdróż aktualne funkcje `processRSVPResponse`, `smsAvailability` i `sendSmsInvitations` w tym samym projekcie. Funkcja wysyłająca SMS pomija odbiorców ze starszego klienta bez potwierdzonego numeru (`expectedPhone`). Obie funkcje SMS korzystają z listy aktywowanych kont w `SMS_CONFIG`. Zakup Pro nie aktywuje SMS. Sprawdź działanie konta z aktywacją i bez niej oraz skrzynkę `support@partypass.pl` używaną dla płatności wymagających weryfikacji. Po rozliczeniu konfliktu uaktualnij status zamówienia i usuń oznaczenie `requiresReview`.
 

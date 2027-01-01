@@ -9,7 +9,7 @@ import {
   UserSettingsService,
   UserNotificationSettings,
 } from '../../../../services/firebase/userSettingsService';
-import { NotificationTriggers } from '../../../../services/notificationTriggers';
+import { EmailService } from '../../../../services/emailService';
 import {
   SectionHeading,
   SettingsToggle,
@@ -112,10 +112,7 @@ const NotificationSettings: React.FC = () => {
     setTestStatus(null);
 
     try {
-      await NotificationTriggers.sendTestEmail(
-        user.email,
-        user.displayName || tr('Użytkownik')
-      );
+      await EmailService.sendTestEmail();
       setTestStatus({
         type: 'email',
         status: 'success',
@@ -126,7 +123,10 @@ const NotificationSettings: React.FC = () => {
       setTestStatus({
         type: 'email',
         status: 'error',
-        message: tr('Nie udało się wysłać. Sprawdź konfigurację EmailJS.'),
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : tr('Nie udało się wysłać testowego e-maila.'),
       });
     } finally {
       setTestingEmail(false);

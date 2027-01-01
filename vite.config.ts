@@ -28,9 +28,6 @@ export default defineConfig(({ mode, command }) => {
     'FIREBASE_AUTH_DOMAIN', 'FIREBASE_STORAGE_BUCKET', 'FIREBASE_MEASUREMENT_ID',
     'FIREBASE_MESSAGING_SENDER_ID', 'GA_TRACKING_ID', 'PAYMENTS_ENABLED',
     'TURNSTILE_SITE_KEY', 'BASE_URL', 'OPENWEATHER_API_KEY',
-    'EMAILJS_CONTACT_TEMPLATE_ID', 'EMAILJS_PUBLIC_KEY', 'EMAILJS_SERVICE_ID',
-    'EMAILJS_REMINDER_GUEST_TEMPLATE_ID', 'EMAILJS_REMINDER_ORG_TEMPLATE_ID',
-    'EMAILJS_RSVP_TEMPLATE_ID', 'EMAILJS_TEMPLATE_ID',
   ];
   const processEnv: Record<string, string> = {
     NODE_ENV: mode === 'production' ? 'production' : 'development',
@@ -111,9 +108,6 @@ export default defineConfig(({ mode, command }) => {
             }
             if (id.includes('leaflet') || id.includes('react-leaflet')) {
               return 'vendor-leaflet';
-            }
-            if (id.includes('@emailjs/')) {
-              return 'vendor-emailjs';
             }
           },
         },

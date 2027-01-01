@@ -14,3 +14,4 @@ export { eventCommand, completeScheduledEvents } from './events';
 export { sendScheduledReminders } from './reminders';
 export { extendInvitationLinks } from './linkExpiry';
 export { adminCommand } from './admin';
+export { emailCommand } from './contactMail';

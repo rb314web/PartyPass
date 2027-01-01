@@ -2,9 +2,16 @@ import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
 import { createHash } from 'crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { getAppBaseUrl, getEmailJsConfig } from './emailjsClient';
+import {
+  MAIL_SECRET,
+  getAppBaseUrl,
+  isEmailRejection,
+  mailConfigured,
+  nextServiceUsage,
+  serviceQuota,
+} from './mailer';
 import { eventZone } from './delivery';
-import { isEmailRejection, sendInvitationEmail } from './invitations';
+import { sendInvitationEmail } from './invitations';
 
 const hour = 3600000;
 const day = 24 * hour;
@@ -48,13 +55,9 @@ export function isDue(event: Data, days: number, now: number) {
 
 // A deterministic history record reserves each delivery before the external call.
 // A timeout is ambiguous, so the scheduler never resends a reserved message.
-export async function runReminders(
-  clock = Date.now,
-  pause = () => new Promise<void>(resolve => setTimeout(resolve, 1200))
-) {
+export async function runReminders(clock = Date.now) {
   const db = admin.firestore();
   const started = clock();
-  const config = getEmailJsConfig('invitation_template_id');
   const base = getAppBaseUrl();
   let sent = 0;
   for (const days of [1, 7]) {
@@ -66,9 +69,9 @@ export async function runReminders(
       .get();
     for (const doc of events.docs) {
       if (!isDue(doc.data(), days, clock())) continue;
-      if (!config || !base.startsWith('https://'))
+      if (!mailConfigured() || !base.startsWith('https://'))
         throw new Error(
-          'Skonfiguruj EmailJS i publiczny adres HTTPS APP_BASE_URL.'
+          'Skonfiguruj BREVO_API_KEY i publiczny adres HTTPS APP_BASE_URL.'
         );
       const [history, tokens] = await Promise.all(
         ['invitationLogs', 'rsvpTokens'].map(name =>
@@ -136,12 +139,14 @@ export async function runReminders(
         });
         try {
           const job = await db.runTransaction(async tx => {
-            const [lock, current, guestSnap, tokenSnap] = await tx.getAll(
-              ref,
-              doc.ref,
-              guestRef,
-              token.ref
-            );
+            const [lock, current, guestSnap, tokenSnap, usage] =
+              await tx.getAll(
+                ref,
+                doc.ref,
+                guestRef,
+                token.ref,
+                serviceQuota()
+              );
             const event = current.data(),
               guest = guestSnap.data(),
               link = tokenSnap.data();
@@ -176,6 +181,14 @@ export async function runReminders(
               person.email.trim() !== prior.recipient
             )
               return null;
+            // Bez rezerwacji, aby następny przebieg mógł spróbować ponownie.
+            const service = nextServiceUsage(usage);
+            if (!service) {
+              functions.logger.error(
+                'Dzienny limit e-maili serwisu wyczerpany'
+              );
+              return null;
+            }
             const invite = {
               eventGuestId: id,
               firstName: person.firstName || '',
@@ -183,6 +196,7 @@ export async function runReminders(
               email: prior.recipient,
               rsvpUrl: base + '/rsvp/' + encodeURIComponent(link.token),
             };
+            tx.set(serviceQuota(), service);
             tx.update(guestRef, { 'manualEmail.reminder': marker('pending') });
             tx.create(ref, {
               eventId: doc.id,
@@ -217,8 +231,7 @@ export async function runReminders(
               'Przypomnienie: ' + event.title,
               undefined,
               eventZone(event.timeZone),
-              false,
-              config
+              false
             );
             accepted = true;
             sent++;
@@ -237,10 +250,9 @@ export async function runReminders(
             sentAt: FieldValue.serverTimestamp(),
             errorMessage: accepted
               ? null
-              : 'Nie potwierdzono wysyłki. Sprawdź historię EmailJS.',
+              : 'Nie potwierdzono wysyłki. Sprawdź historię u dostawcy.',
           });
           await batch.commit();
-          await pause();
         } catch {
           functions.logger.error('Błąd przetwarzania przypomnienia', { key });
         }
@@ -251,7 +263,7 @@ export async function runReminders(
 }
 
 export const sendScheduledReminders = functions
-  .runWith({ timeoutSeconds: 300, maxInstances: 1 })
+  .runWith({ timeoutSeconds: 300, maxInstances: 1, secrets: [MAIL_SECRET] })
   .pubsub.schedule('every 5 minutes')
   .onRun(async () => {
     await runReminders();
