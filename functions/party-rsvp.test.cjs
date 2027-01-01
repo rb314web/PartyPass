@@ -52,7 +52,7 @@ async function invite(t, couple = true) {
   });
   await db
     .doc('users/' + uid)
-    .set({ planType: 'starter', email: 'profile@example.test' });
+    .set({ planType: 'pro', email: 'profile@example.test' });
   const { id: eventId } = await eventCommand.run(
     {
       action: 'create',
@@ -1755,7 +1755,7 @@ test('organizer notices use only the verified account address and a daily quota'
   for (const shift of [0, 86400000]) {
     const day = new Date(Date.now() + shift).toISOString().slice(0, 10);
     await db.doc('emailUsage/' + day + '-' + x.uid + '-rsvp')
-      .set({ userId: x.uid, count: 100 });
+      .set({ userId: x.uid, count: 1000 });
   }
   await send('over the limit');
   assert.equal(x.mails.length, 5);

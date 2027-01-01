@@ -13,7 +13,7 @@ import { randomUUID } from 'crypto';
 const { HttpsError } = functions.https;
 type Data = FirebaseFirestore.DocumentData;
 export const limits = {
-  starter: { events: 10, contacts: 50, guests: 50 },
+  starter: { events: 1, contacts: 50, guests: 10 },
   pro: { events: 50, contacts: 1000, guests: 500 },
   enterprise: { events: Infinity, contacts: Infinity, guests: Infinity },
 };

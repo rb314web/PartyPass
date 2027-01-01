@@ -311,8 +311,8 @@
       "plans": {
         "starter": {
           "features": [
-            "Up to 10 events total",
-            "Up to 50 guests total",
+            "1 event",
+            "Up to 10 guests",
             "Up to 50 contacts",
             "Basic email invitations",
             "RSVP link for guests",

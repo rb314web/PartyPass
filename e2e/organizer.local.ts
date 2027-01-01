@@ -335,7 +335,8 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
   await page.locator('[name=time]').fill('18:30');
   await page.getByPlaceholder(/Sala konferencyjna/).fill('Warszawa');
   await page.getByRole('button', { name: 'Dalej' }).click();
-  await page.locator('[name=maxGuests]').fill('51');
+  await expect(page.locator('[name=maxGuests]')).toHaveValue('10');
+  await page.locator('[name=maxGuests]').fill('11');
   await expect(page.getByRole('link', { name: 'sprawdź wyższe plany w nowej karcie' })).toHaveAttribute(
     'href',
     '/dashboard/plan'
@@ -518,6 +519,10 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
     page.getByRole('radio', { name: /bez wysyłania zaproszeń/ })
   ).toBeChecked();
   await page.getByRole('button', { name: 'Duplikuj wydarzenie' }).click();
+  // Darmowy plan ma jedno wydarzenie, więc kopię tworzy dopiero wyższy plan.
+  await expect(page.getByText('Osiągnięto limit wydarzeń').first()).toBeVisible();
+  await db.doc('users/' + uid).update({ planType: 'pro' });
+  await page.getByRole('button', { name: 'Duplikuj wydarzenie' }).click();
   await page
     .locator('.event-card')
     .getByText(title + ' (kopia)')
@@ -608,7 +613,7 @@ test('limit wydarzeń blokuje kreator przed wpisaniem danych i prowadzi do plan�
   const { uid } = await login(page);
   const batch = db.batch();
   const date = new Date(Date.now() + 86400000);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 1; i++) {
     batch.set(db.collection('events').doc(), {
       userId: uid,
       title: 'Przyjęcie ' + i,
@@ -623,7 +628,7 @@ test('limit wydarzeń blokuje kreator przed wpisaniem danych i prowadzi do plan�
   }
   await batch.commit();
   await page.goto('/dashboard/events/create');
-  await expect(page.locator('.event-quota')).toContainText('10 z 10');
+  await expect(page.locator('.event-quota')).toContainText('1 z 1');
   await expect(page.locator('[name=title]')).toHaveCount(0);
   await page
     .locator('.event-quota')
@@ -1650,6 +1655,7 @@ test('wydarzenie z ponad 20 gośćmi się otwiera', async ({ page }) => {
 test('panel po angielsku nie zawiera polskich tekstów', async ({ page }) => {
   test.setTimeout(150000);
   const { uid } = await login(page);
+  await db.doc('users/' + uid).update({ planType: 'pro' });
   const now = new Date();
   const base = { userId: uid, location: 'London', description: 'Sample', createdAt: now, updatedAt: now, maxGuests: 9 };
   const event = await db.collection('events').add({

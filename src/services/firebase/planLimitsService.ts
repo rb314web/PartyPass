@@ -14,8 +14,8 @@ export interface PlanLimits {
 
 export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
   starter: {
-    events: 10,
-    guests: 50,
+    events: 1,
+    guests: 10,
     contacts: 50,
   },
   pro: {

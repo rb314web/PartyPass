@@ -98,7 +98,8 @@ const CreateEvent: React.FC<CreateEventProps> = ({
     location: '',
     latitude: undefined,
     longitude: undefined,
-    maxGuests: 50,
+    // Propozycja mieści się w planie. Serwer i tak pilnuje limitu.
+    maxGuests: Math.min(50, getPlanLimits(user?.planType ?? 'starter').guests),
     tags: [],
     isPrivate: true,
     requireRSVP: true,

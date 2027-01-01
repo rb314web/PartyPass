@@ -59,7 +59,7 @@ describe('PricingPlans', () => {
   it('renders plan features', () => {
     render(<PricingPlans />);
 
-    expect(screen.getByText(/do 10 wydarzeń łącznie/i)).toBeInTheDocument();
+    expect(screen.getByText('1 wydarzenie')).toBeInTheDocument();
     expect(screen.getByText(/do 50 wydarzeń łącznie/i)).toBeInTheDocument();
     expect(screen.getByText(/nieograniczone wydarzenia/i)).toBeInTheDocument();
     expect(screen.getByText(/nieograniczona liczba gości/i)).toBeInTheDocument();

@@ -585,7 +585,7 @@ test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', as
   const owner = randomUUID();
   const run = (action, input = {}, user = owner) =>
     eventCommand.run({ action, ...input }, { auth: { uid: user } });
-  await db.doc('users/' + owner).set({ planType: 'starter' });
+  await db.doc('users/' + owner).set({ planType: 'pro' });
   const data = {
     title: 'Rocznica',
     date: Date.now() + 86400000,
@@ -700,7 +700,7 @@ test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', as
   assert.equal((await event.get()).get('guestCount'), 2);
   await db
     .collection('events')
-    .add({ userId: owner, status: 'completed', guestCount: 44 });
+    .add({ userId: owner, status: 'completed', guestCount: 494 });
   await db
     .collection('events')
     .add({ userId: owner, status: 'cancelled', guestCount: 1 });
@@ -731,7 +731,7 @@ test('wydarzenie z parą, kopiowanie, limity i usuwanie zależnych tokenów', as
 test('tworzenie i kopiowanie współdzielą ostatnie miejsce w planie', async () => {
   const { eventCommand } = require(built + '/events');
   const owner = randomUUID();
-  await db.doc('users/' + owner).set({ planType: 'starter' });
+  await db.doc('users/' + owner).set({ planType: 'pro' });
   const run = (action, data) =>
     eventCommand.run({ action, ...data }, { auth: { uid: owner } });
   const data = {
@@ -741,7 +741,7 @@ test('tworzenie i kopiowanie współdzielą ostatnie miejsce w planie', async ()
     date: Date.now() + 86400000,
   };
   const { id } = await run('create', data);
-  for (let i = 0; i < 8; i++)
+  for (let i = 0; i < 48; i++)
     await db.collection('events').add({ userId: owner, guestCount: 0 });
   const results = await Promise.allSettled([
     run('create', data),
@@ -754,12 +754,12 @@ test('tworzenie i kopiowanie współdzielą ostatnie miejsce w planie', async ()
   );
   assert.equal(
     (await db.collection('events').where('userId', '==', owner).get()).size,
-    10
+    50
   );
 });
 
 for (const [planType, events, seats, contacts] of [
-  ['starter', 10, 50, 50],
+  ['starter', 1, 10, 50],
   ['pro', 50, 500, 1000],
 ]) {
   test(
@@ -788,6 +788,10 @@ for (const [planType, events, seats, contacts] of [
         });
       }
       await seed.commit();
+      // Jedno wydarzenie w planie, więc wszystkie miejsca zajmuje ono samo.
+      const event = db.doc('events/' + eventId);
+      if (events === 1)
+        await event.update({ guestCount: seats - 1, maxGuests: seats + 5 });
       for (let offset = 0; offset < contacts - 1; offset += 400) {
         const batch = db.batch();
         for (let i = offset; i < Math.min(offset + 400, contacts - 1); i++) {
@@ -813,13 +817,16 @@ for (const [planType, events, seats, contacts] of [
       await assert.rejects(extraContact(), full);
       await assert.rejects(addGuest(), full);
       await assert.rejects(copy(true), full);
-      const { id } = await copy(false);
-      assert.equal((await db.doc('events/' + id).get()).get('guestCount'), 0);
+      if (events > 1) {
+        const { id } = await copy(false);
+        assert.equal((await db.doc('events/' + id).get()).get('guestCount'), 0);
+      }
       await assert.rejects(run('create', options), full);
       await assert.rejects(copy(false), full);
       await profile.update({ planType: 'enterprise' });
       await extraContact();
       await addGuest();
+      if (events === 1) await event.update({ guestCount: 2 });
       assert.equal((await copy(true)).seats, 2);
     }
   );
@@ -874,10 +881,10 @@ test('RSVP z osobą towarzyszącą rezerwuje drugie miejsce dokładnie raz', asy
   await event.update({ maxGuests: 2 });
   const full = await db
     .collection('events')
-    .add({ userId: owner, guestCount: 49, status: 'completed' });
+    .add({ userId: owner, guestCount: 9, status: 'completed' });
   await assert.rejects(respond(), { code: 'resource-exhausted' });
   assert.equal((await event.get()).get('pendingCount'), 1);
-  await full.update({ guestCount: 48 });
+  await full.update({ guestCount: 8 });
   await respond();
   await respond();
   const saved = (await event.get()).data();

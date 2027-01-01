@@ -58,10 +58,10 @@ it('shows usage across all events and retries only the missing count', async () 
   await screen.findByRole('alert');
   expect(
     await screen.findByRole('meter', { name: 'Wydarzenia' })
-  ).toHaveAttribute('aria-valuetext', '2 z 10');
+  ).toHaveAttribute('aria-valuetext', '2 z 1');
   expect(screen.getByRole('meter', { name: /Miejsca/ })).toHaveAttribute(
     'aria-valuetext',
-    '10 z 50'
+    '10 z 10'
   );
   expect(screen.queryByRole('meter', { name: 'Kontakty' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
