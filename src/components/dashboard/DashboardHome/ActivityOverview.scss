@@ -348,7 +348,7 @@
     background: var(--bg-secondary);
     border-radius: 0.75rem;
     height: 48px;
-    animation: pulse 1.5s ease-in-out infinite;
+    animation: activity-overview-pulse 1.5s ease-in-out infinite;
   }
 
   &__skeleton-title {
@@ -356,7 +356,7 @@
     width: 60%;
     background: var(--bg-secondary);
     border-radius: 0.5rem;
-    animation: pulse 1.5s ease-in-out infinite;
+    animation: activity-overview-pulse 1.5s ease-in-out infinite;
   }
 
   &__skeleton-detail {
@@ -364,7 +364,7 @@
     width: 80%;
     background: var(--bg-secondary);
     border-radius: 0.5rem;
-    animation: pulse 1.5s ease-in-out infinite;
+    animation: activity-overview-pulse 1.5s ease-in-out infinite;
 
     &:nth-child(2) {
       width: 70%;
@@ -375,7 +375,7 @@
     }
   }
 
-  @keyframes pulse {
+  @keyframes activity-overview-pulse {
     0%,
     100% {
       opacity: 1;

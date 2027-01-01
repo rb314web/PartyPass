@@ -37,7 +37,7 @@
       @media (max-width: 768px) {
         display: flex !important;
         padding-right: 0.75rem;
-        animation: slideInFromLeft 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        animation: unified-header-slideinfromleft 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
       }
     }
   }
@@ -338,7 +338,7 @@
     font-size: 0.875rem;
     color: var(--primary, #6366f1);
     font-weight: 600;
-    animation: pulse 2s ease-in-out infinite;
+    animation: unified-header-pulse 2s ease-in-out infinite;
 
     &-text {
       display: inline-flex;
@@ -352,7 +352,7 @@
     }
   }
 
-  @keyframes pulse {
+  @keyframes unified-header-pulse {
     0%,
     100% {
       opacity: 1;
@@ -943,9 +943,9 @@
 // ============================================
 
 // Animacja wjazdu logo z lewej
-@keyframes slideInFromLeft {
+@keyframes unified-header-slideinfromleft {
   0% {
-    transform: translateX(-100%);
+    transform: translateX(-10px);
     opacity: 0;
   }
   100% {

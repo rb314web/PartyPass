@@ -17,7 +17,7 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     border: 1px solid var(--border-primary);
     text-align: center;
-    animation: slideUp 0.3s ease-out;
+    animation: error-boundary-slideup 0.3s ease-out;
 
     @media (max-width: 768px) {
       padding: 2rem 1.5rem;
@@ -174,7 +174,7 @@
   }
 }
 
-@keyframes slideUp {
+@keyframes error-boundary-slideup {
   from {
     opacity: 0;
     transform: translateY(20px);

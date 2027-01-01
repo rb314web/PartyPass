@@ -14,8 +14,13 @@
   }
 
   &__main {
-    flex: 1 1 auto;
+    // Podstawa niezależna od długości tekstu, aby przyciski nie zmieniały wiersza po wczytaniu danych.
+    flex: 1 1 18rem;
     min-width: 0;
+
+    @media (max-width: 768px) {
+      flex: none;
+    }
   }
 
   &__title-row {

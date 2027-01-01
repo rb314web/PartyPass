@@ -568,41 +568,6 @@
   }
 }
 
-.fade-in {
-  animation: fadeIn 0.35s ease-out forwards;
-}
-
-.fade-out {
-  animation: fadeOut 0.25s ease-in forwards;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fade-in,
-  .fade-out {
-    animation: none;
-  }
-}
-
 @container home (max-width: 640px) {
   .event-readiness__cta, .dashboard-attention__action, .key-metrics__upgrade-link {
     display:inline-flex;

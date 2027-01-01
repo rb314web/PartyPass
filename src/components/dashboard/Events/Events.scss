@@ -12,9 +12,10 @@
 
 // Odstępy między sekcjami w treści (summary, toolbar, siatka)
 .events .dashboard-view__content {
+  --content-gap: clamp(20px, 3vw, 32px);
   display: flex;
   flex-direction: column;
-  gap: clamp(20px, 3vw, 32px);
+  gap: var(--content-gap);
   width: 100%;
 }
 
@@ -350,11 +351,40 @@
   }
 }
 
+// Wysokość rośnie płynnie, więc lista pod filtrami nie przeskakuje.
+.events__filters {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: calc(-1 * var(--content-gap, 0px));
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.18s ease-out,
+    margin-top 0.18s ease-out,
+    opacity 0.18s ease-out,
+    visibility 0.18s;
+
+  &[data-open='true'] {
+    grid-template-rows: 1fr;
+    margin-top: 0;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 .events__status-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
-  padding: 0.5rem 0;
+  min-height: 0;
+  overflow: hidden;
+  // Miejsce na obrys fokusu wewnątrz przyciętego obszaru.
+  padding: 0 4px;
+  margin-inline: -4px;
 }
 
 .events__status-chip {
@@ -451,18 +481,7 @@
   border-radius: var(--radius-xl);
   min-height: 450px;
   text-align: center;
-  animation: fadeIn 0.4s ease-out;
 
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 
   h3 {
     margin: 0 0 var(--space-md) 0;
@@ -470,7 +489,6 @@
     font-size: clamp(1.25rem, 2.5vw, 1.5rem);
     font-weight: 600;
     letter-spacing: -0.02em;
-    animation: fadeInUp 0.5s ease-out 0.2s backwards;
   }
 
   p {
@@ -479,19 +497,8 @@
     line-height: 1.65;
     font-size: 1rem;
     color: var(--text-secondary);
-    animation: fadeInUp 0.5s ease-out 0.3s backwards;
   }
 
-  @keyframes fadeInUp {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 
   @media (max-width: 640px) {
     padding: 3rem 1.5rem;
@@ -513,18 +520,7 @@
   align-items: center;
   justify-content: center;
   margin-bottom: var(--space-xl);
-  animation: scaleIn 0.5s ease-out 0.1s backwards;
 
-  @keyframes scaleIn {
-    from {
-      opacity: 0;
-      transform: scale(0.8);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
 
   svg {
     width: 56px;

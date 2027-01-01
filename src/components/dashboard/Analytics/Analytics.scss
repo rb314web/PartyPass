@@ -401,7 +401,7 @@
     height: 100%;
     border-radius: 999px;
     background: linear-gradient(90deg, #6db89a, #7b9ae8);
-    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     max-width: 100%;
   }
 
@@ -481,7 +481,7 @@
     height: 100%;
     border-radius: 999px;
     min-width: 0;
-    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 
     &--fast {
       background: linear-gradient(90deg, #6db89a, #8ecdb0);
@@ -761,7 +761,7 @@
     height: 100%;
     border-radius: 999px;
     background: var(--bar-color, var(--color-primary));
-    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     min-width: 4px;
   }
 
@@ -1001,16 +1001,6 @@
     }
   }
 
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 
   &__detailed-section {
     margin-top: 0;

@@ -388,6 +388,9 @@
   .event-location-map__info { position: static; flex-shrink: 0; }
   .event-location-map__map { min-height: 190px; }
   .event-location-map__container { min-height: 0; aspect-ratio: auto; }
+  // Wczytywanie i błąd mają wysokość gotowej mapy z adresem, więc układ nie skacze.
+  .event-location-map__placeholder { min-height: 260px; }
+  .event-location-map__state { min-height: 260px; padding: 1rem; }
   &--dark .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) saturate(0.65) brightness(1.15);
   }

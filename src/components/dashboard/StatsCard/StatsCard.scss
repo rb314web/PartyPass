@@ -414,7 +414,7 @@
   &__progress-fill {
     height: 100%;
     border-radius: 20px;
-    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
     overflow: hidden;
 
@@ -465,7 +465,7 @@
     width: 100%;
     max-width: 60px;
     border-radius: 4px 4px 0 0;
-    transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: height 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
     overflow: hidden;
 

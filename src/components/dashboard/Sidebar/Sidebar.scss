@@ -254,7 +254,7 @@
 
     @include respond-below('tablet') {
       display: flex; // Show only on mobile
-      animation: slideInFromRight 0.3s ease-out;
+      animation: sidebar-slideinfromright 0.3s ease-out;
     }
   }
 
@@ -350,9 +350,9 @@
 
     &--animated {
       transition:
-        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
         opacity 0.2s ease,
         background-color var(--transition-colors, 0.2s ease);
     }
@@ -394,7 +394,7 @@
     svg {
       transition:
         color 0.25s ease,
-        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     &:hover {
@@ -569,7 +569,7 @@
 }
 
 // Animacje
-@keyframes slideInFromRight {
+@keyframes sidebar-slideinfromright {
   from {
     opacity: 0;
     transform: translateX(20px) scale(0.8);

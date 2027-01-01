@@ -100,15 +100,15 @@
 
 // Animation Mixins
 @mixin fade-in($duration: 0.3s) {
-  animation: fadeIn $duration ease forwards;
+  animation: pp-fadeIn $duration ease forwards;
 }
 
 @mixin slide-in($duration: 0.3s) {
-  animation: slideIn $duration ease forwards;
+  animation: pp-slideIn $duration ease forwards;
 }
 
 @mixin scale-in($duration: 0.3s) {
-  animation: scaleIn $duration ease forwards;
+  animation: pp-scaleIn $duration ease forwards;
 }
 
 // ============================================
@@ -396,7 +396,7 @@
 // ANIMATIONS
 // ============================================
 
-@keyframes fadeIn {
+@keyframes pp-fadeIn {
   from {
     opacity: 0;
   }
@@ -405,7 +405,7 @@
   }
 }
 
-@keyframes slideIn {
+@keyframes pp-slideIn {
   from {
     transform: translateY(-10px);
     opacity: 0;
@@ -416,7 +416,7 @@
   }
 }
 
-@keyframes scaleIn {
+@keyframes pp-scaleIn {
   from {
     transform: scale(0.95);
     opacity: 0;
@@ -427,7 +427,7 @@
   }
 }
 
-@keyframes slideInLeft {
+@keyframes pp-slideInLeft {
   from {
     transform: translateX(-20px);
     opacity: 0;
@@ -438,7 +438,7 @@
   }
 }
 
-@keyframes slideInRight {
+@keyframes pp-slideInRight {
   from {
     transform: translateX(20px);
     opacity: 0;
@@ -460,10 +460,10 @@
   @include scale-in;
 }
 .animate-slide-in-left {
-  animation: slideInLeft 0.3s ease forwards;
+  animation: pp-slideInLeft 0.3s ease forwards;
 }
 .animate-slide-in-right {
-  animation: slideInRight 0.3s ease forwards;
+  animation: pp-slideInRight 0.3s ease forwards;
 }
 
 // ============================================

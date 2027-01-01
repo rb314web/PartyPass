@@ -357,7 +357,11 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
         </div>
       </div>
 
-      {showFilters && (
+      <div
+        className="events__filters"
+        data-open={showFilters}
+        inert={!showFilters}
+      >
         <div
           className="events__status-chips"
           role="list"
@@ -397,7 +401,7 @@ const EventsListPage: React.FC<EventsListPageProps> = ({
             );
           })}
         </div>
-      )}
+      </div>
 
       <div className="events__content">
         {loadFailed && !events.length ? null : filteredEvents.length === 0 ? (

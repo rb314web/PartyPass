@@ -39,21 +39,21 @@
   &[open] {
     // Content follows the panel: links one by one, then the footer.
     li {
-      animation: nav-sheet-link 0.55s var(--sheet-ease) both;
-      animation-delay: calc(90ms + var(--i) * 40ms);
+      animation: nav-sheet-link 0.28s var(--sheet-ease) both;
+      animation-delay: calc(40ms + var(--i) * 15ms);
 
       &::before {
-        animation: nav-sheet-line 0.6s var(--sheet-ease) both;
-        animation-delay: calc(140ms + var(--i) * 40ms);
+        animation: nav-sheet-line 0.28s var(--sheet-ease) both;
+        animation-delay: calc(60ms + var(--i) * 15ms);
       }
     }
 
     .nav-sheet__close svg {
-      animation: nav-sheet-icon 0.5s var(--sheet-ease) 0.12s both;
+      animation: nav-sheet-icon 0.25s var(--sheet-ease) 0.05s both;
     }
 
     .nav-sheet__foot {
-      animation: nav-sheet-foot 0.55s var(--sheet-ease) 0.26s both;
+      animation: nav-sheet-foot 0.28s var(--sheet-ease) 0.12s both;
     }
   }
 

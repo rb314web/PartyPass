@@ -53,6 +53,18 @@
   }
 }
 
+// Elementy, które pojawiają się w miejscu szkieletu albo po zmianie zakładki.
+.dashboard-skeleton,
+.settings__content > *,
+.activities__timeline,
+.event-details,
+.events__grid,
+.events-list,
+.contacts__card,
+.contacts__empty-state {
+  animation: dashboard-view-content-enter var(--dashboard-fade, 180ms) ease-out;
+}
+
 @keyframes dashboard-view-content-enter {
   from {
     opacity: 0;
@@ -68,7 +80,15 @@
     transition: none;
   }
 
-  .dashboard-view__content--enter {
+  .dashboard-view__content--enter,
+  .dashboard-skeleton,
+  .settings__content > *,
+  .activities__timeline,
+  .event-details,
+  .events__grid,
+  .events-list,
+  .contacts__card,
+  .contacts__empty-state {
     animation: none;
   }
 }

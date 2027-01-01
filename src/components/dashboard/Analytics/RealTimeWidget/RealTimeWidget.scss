@@ -63,10 +63,10 @@
       var(--warning-500),
       var(--error-500)
     );
-    animation: pulse 2s ease-in-out infinite;
+    animation: real-time-widget-pulse 2s ease-in-out infinite;
   }
 
-  @keyframes pulse {
+  @keyframes real-time-widget-pulse {
     0%,
     100% {
       opacity: 0.6;
