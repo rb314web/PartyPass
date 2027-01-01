@@ -6,6 +6,7 @@ import { dailyEmailLimit, effectivePlan } from './effectivePlan';
 import { eventZone } from './delivery';
 import { accountUsage, planLimitsFor } from './contacts';
 import * as functions from 'firebase-functions';
+import { fromApp } from './region';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { rsvpNoticeMail } from './mailTemplates';
@@ -386,8 +387,8 @@ async function notifyOrganizerOfRsvp(params: {
  * Jedyny dozwolony publiczny zapis RSVP — klient nie może już bezpośrednio
  * aktualizować guests/contacts bez ważnego tokenu.
  */
-export const processRSVPResponse = functions
-  .runWith({ secrets: [MAIL_SECRET] })
+export const processRSVPResponse = fromApp
+  .runWith({ memory: '512MB', secrets: [MAIL_SECRET] })
   .https.onCall(async (data: ProcessRSVPRequest) => {
     try {
       return await handleProcessRSVPResponse(data);
@@ -789,7 +790,8 @@ async function handleProcessRSVPResponse(
 }
 
 // Only return fields used by the public invitation. Never forward a contact document.
-export const readInvitation = functions.https.onCall(async input => {
+// Więcej pamięci to też szybszy procesor, a gość czeka na pierwszy start funkcji.
+export const readInvitation = fromApp.runWith({ memory: '1GB' }).https.onCall(async input => {
   const token = input?.token;
   if (typeof token !== 'string' || !token || token.length > 512) return null;
   return db.runTransaction(

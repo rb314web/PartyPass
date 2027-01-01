@@ -13,7 +13,7 @@ if (!project || !/^[a-z][a-z0-9-]+$/.test(project)) {
   throw new Error('Sprawdź FIREBASE_PROJECT_ID w konfiguracji deweloperskiej.');
 }
 const origin = 'http://localhost:3001';
-const base = `https://us-central1-${project}.cloudfunctions.net`;
+const base = `https://europe-west1-${project}.cloudfunctions.net`;
 
 async function check(name) {
   const url = `${base}/${name}`;
@@ -57,7 +57,7 @@ async function check(name) {
     throw new Error(`Nieoczekiwana odpowiedź HTTP ${response.status}`);
 }
 
-console.log(`Projekt ${project}, region us-central1`);
+console.log(`Projekt ${project}, region europe-west1`);
 for (const name of ['readInvitation', 'processRSVPResponse']) {
   try {
     await check(name);

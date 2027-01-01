@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
+import { inEurope } from './region';
 import { assertOpen } from './delivery';
 import axios from 'axios';
 import { createHash } from 'crypto';
@@ -42,7 +43,7 @@ function smsConfig(uid: string) {
   return { sid, token, from, origin };
 }
 
-export const smsAvailability = functions
+export const smsAvailability = inEurope
   .runWith({ secrets: ['SMS_CONFIG'] })
   .https.onCall((_data, context) => {
     if (!context.auth)
@@ -266,7 +267,7 @@ export async function sendSms(
   };
 }
 
-export const sendSmsInvitations = functions
+export const sendSmsInvitations = inEurope
   .runWith({
     secrets: ['SMS_CONFIG'],
     timeoutSeconds: 540,

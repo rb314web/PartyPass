@@ -75,6 +75,8 @@ export function getFirebaseStorage(): Promise<FirebaseStorage> {
   return storageLoad;
 }
 
+/** Ten sam region ustawia functions/src/region.ts. */
+const FUNCTIONS_REGION = 'europe-west1';
 let functionsInstance: Functions | null = null;
 let functionsLoad: Promise<Functions> | null = null;
 
@@ -114,7 +116,7 @@ export function getFirebaseFunctions(): Promise<Functions> {
 
   if (!functionsLoad) {
     functionsLoad = import('firebase/functions').then(({ getFunctions, connectFunctionsEmulator }) => {
-      functionsInstance = getFunctions(app);
+      functionsInstance = getFunctions(app, FUNCTIONS_REGION);
       if (isRsvpDemo) connectFunctionsEmulator(functionsInstance, '127.0.0.1', 5001);
       return functionsInstance;
     });

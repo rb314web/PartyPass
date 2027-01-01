@@ -39,7 +39,7 @@ test('Autopay lokalnie: odmowa, powrót przed ITN, zgodność kwoty i ponowne po
   const profile = db.doc('users/' + uid);
   const gateway = 'https://testpay.autopay.eu/local-test';
   // Tylko lokalny handler Functions z testowym kluczem. Formularz nie opuszcza Playwright.
-  await page.route('**/us-central1/beginPayment', async route => {
+  await page.route('**/europe-west1/beginPayment', async route => {
     const request = route.request();
     const headers = {
       'Access-Control-Allow-Origin': '*',

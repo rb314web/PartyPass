@@ -2,6 +2,7 @@ import axios from 'axios';
 import { createHash } from 'crypto';
 import * as admin from 'firebase-admin';
 import * as functions from 'firebase-functions';
+import { fromApp } from './region';
 import { contactMail, testMail, verificationMail } from './mailTemplates';
 import {
   MAIL_SECRET,
@@ -104,7 +105,7 @@ async function verifyCaptcha(token: unknown) {
     );
 }
 
-export const emailCommand = functions
+export const emailCommand = fromApp
   .runWith({
     maxInstances: 5,
     secrets: [

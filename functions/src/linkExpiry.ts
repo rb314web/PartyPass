@@ -1,6 +1,6 @@
 import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
-import * as functions from 'firebase-functions';
+import { inEurope } from './region';
 
 type Data = FirebaseFirestore.DocumentData | undefined;
 
@@ -50,7 +50,7 @@ export async function extendLinks(eventId: string, before: Data, after: Data) {
   });
 }
 
-export const extendInvitationLinks = functions
+export const extendInvitationLinks = inEurope
   .runWith({ failurePolicy: true })
   .firestore.document('events/{eventId}')
   .onUpdate((change, context) =>

@@ -13,6 +13,7 @@ import {
   serviceQuota,
 } from './mailer';
 import * as functions from 'firebase-functions';
+import { fromApp } from './region';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { assertOpen, eventZone } from './delivery';
@@ -186,7 +187,7 @@ async function markGuestInvited(eventGuestId: string): Promise<void> {
   });
 }
 
-export const sendInvitations = functions
+export const sendInvitations = fromApp
   .runWith({ timeoutSeconds: 300, secrets: [MAIL_SECRET] })
   .https.onCall(async (data: SendInvitationsRequest, context) => {
     if (!context.auth) {

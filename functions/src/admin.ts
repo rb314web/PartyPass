@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import { FieldPath, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
+import { fromApp } from './region';
 import { effectivePlan } from './effectivePlan';
 
 const { HttpsError } = functions.https;
@@ -279,7 +280,7 @@ async function resolvePayment(actor: string, data: Record<string, unknown>) {
   });
 }
 
-export const adminCommand = functions.https.onCall(async (data, context) => {
+export const adminCommand = fromApp.https.onCall(async (data, context) => {
   const actor = requireAdmin(context.auth);
   switch (data?.action) {
     case 'overview':

@@ -8,6 +8,7 @@ import { effectivePlan } from './effectivePlan';
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
+import { fromApp } from './region';
 import { randomUUID } from 'crypto';
 
 const { HttpsError } = functions.https;
@@ -128,7 +129,7 @@ export function guestSnapshot(contact: Data) {
     dietaryRestrictions: contact.dietaryRestrictions || '',
   };
 }
-export const contactCommand = functions.https.onCall(
+export const contactCommand = fromApp.https.onCall(
   async (payload, context) => {
     const uid = context.auth?.uid;
     if (!uid || (payload?.userId && payload.userId !== uid))

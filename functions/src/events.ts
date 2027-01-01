@@ -12,6 +12,7 @@ import { standalonePhone } from './phone';
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import * as functions from 'firebase-functions';
+import { fromApp, inEurope } from './region';
 import { randomUUID } from 'crypto';
 import {
   accountUsage,
@@ -705,7 +706,7 @@ export async function finishDueEvents() {
   return { completed, failures };
 }
 
-export const completeScheduledEvents = functions
+export const completeScheduledEvents = inEurope
   .runWith({ timeoutSeconds: 300, maxInstances: 1 })
   .pubsub.schedule('every 5 minutes')
   .onRun(async () => {
@@ -713,7 +714,7 @@ export const completeScheduledEvents = functions
     functions.logger.info('Automatyczne zakończenie wydarzeń', result);
   });
 
-export const eventCommand = functions.https.onCall(async (input, context) => {
+export const eventCommand = fromApp.https.onCall(async (input, context) => {
   const uid = context.auth?.uid;
   if (!uid || (input?.userId && input.userId !== uid))
     throw new HttpsError('permission-denied', 'Brak dostępu.');

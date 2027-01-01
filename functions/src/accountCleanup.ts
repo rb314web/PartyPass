@@ -1,6 +1,6 @@
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import * as functions from 'firebase-functions';
+import { inEurope } from './region';
 
 async function clearMatches(query: admin.firestore.Query) {
   while (true) {
@@ -65,7 +65,7 @@ export async function removeAccountData(uid: string, removeFiles = clearFiles) {
   await batch.commit();
 }
 
-export const cleanupDeletedAccount = functions
+export const cleanupDeletedAccount = inEurope
   .runWith({ failurePolicy: true, timeoutSeconds: 540 })
   .auth.user()
   .onDelete(user => removeAccountData(user.uid));
