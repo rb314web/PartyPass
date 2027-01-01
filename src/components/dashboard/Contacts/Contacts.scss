@@ -291,6 +291,11 @@
   &__card-info > div {
     min-width: 0;
   }
+  // Tekst zajmuje całą wolną szerokość, zamiast kurczyć się do treści.
+  &__card-info,
+  &__card-info > div:last-child {
+    flex: 1;
+  }
   &__contact-avatar {
     display: grid;
     place-items: center;
@@ -322,6 +327,9 @@
     margin-top: 4px;
     font-size: 14px;
     color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   &__event-badge {
     gap: 4px;

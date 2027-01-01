@@ -691,7 +691,7 @@ const Contacts: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="contacts__contact-email">
+                  <div className="contacts__contact-email" title={contact.email}>
                     <ContactMatch
                       value={contact.email}
                       query={activeSearchQuery}
