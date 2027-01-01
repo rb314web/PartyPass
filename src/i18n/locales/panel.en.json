@@ -1672,5 +1672,8 @@
   "Plan zmienił się w międzyczasie. Odśwież listę i spróbuj ponownie.": "The plan changed in the meantime. Refresh the list and try again.",
   "Nie można zablokować konta administratora.": "An administrator account cannot be blocked.",
   "Ta płatność nie wymaga już weryfikacji.": "This payment no longer needs verification.",
-  "Nie znaleziono użytkownika.": "User not found."
+  "Nie znaleziono użytkownika.": "User not found.",
+  "Usuń zdjęcie": "Remove photo",
+  "Własne zdjęcie zastąpi motyw na okładce. Maksymalnie 10 MB.": "Your own photo replaces the theme on the cover. Up to 10 MB.",
+  "Zdjęcie · ": "Photo \u00b7 "
 }

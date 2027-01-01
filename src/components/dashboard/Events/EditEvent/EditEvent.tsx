@@ -1,6 +1,7 @@
 import { tr } from '../../../../i18n/tr';
 import { eventZone, wallTime } from '../../../../utils/eventWallTime';
 import { useEventDates } from '../shared/useEventDates';
+import { coverPhotoError } from '../shared/coverPhoto';
 import ReminderOptions from '../shared/ReminderOptions';
 import { DelayedSkeleton } from '../../DashboardViewSkeleton/DashboardViewSkeleton';
 // components/dashboard/Events/EditEvent/EditEvent.tsx
@@ -301,13 +302,9 @@ const EditEvent: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    // Te same warunki co w storage.rules.
-    if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/.test(file.type)) {
-      setToast({ message: tr('Wybierz plik graficzny.'), type: 'error' });
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setToast({ message: tr('Zdjęcie może mieć najwyżej 10 MB.'), type: 'error' });
+    const message = coverPhotoError(file);
+    if (message) {
+      setToast({ message, type: 'error' });
       return;
     }
     setFormData(prev => ({ ...prev, image: file, coverSource: 'photo' }));

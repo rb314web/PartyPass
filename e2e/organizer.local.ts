@@ -237,6 +237,56 @@ test('usunięcie konta w panelu uruchamia sprzątanie Firestore i Storage tylko 
   expect((await app.auth().getUser(other.uid)).email).toBe(other.email);
 });
 
+test('kreator wydarzenia zapisuje własne zdjęcie jako okładkę', async ({ page }) => {
+  const { uid } = await login(page);
+  await page.goto('/dashboard/events/create');
+  const input = page.locator('input[name=image]');
+  await input.setInputFiles({
+    name: 'notatka.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('x'),
+  });
+  await expect(page.getByText('Wybierz plik graficzny.')).toBeVisible();
+  await input.setInputFiles('public/logo192.png');
+  await expect(page.getByText('Wybierz plik graficzny.')).toHaveCount(0);
+  await expect(page.locator('.cover-summary img')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('.cover-picker input:checked')).toHaveCount(0);
+  // Motyw i zdjęcie wykluczają się nawzajem.
+  await page.locator('.cover-picker [data-pattern=lagoon]').click();
+  await expect(page.locator('.cover-summary img')).toHaveCount(0);
+  await input.setInputFiles('public/logo192.png');
+  await page.getByRole('button', { name: 'Usuń zdjęcie' }).click();
+  await expect(page.locator('.cover-picker input:checked')).toHaveValue('lagoon');
+  await input.setInputFiles('public/logo192.png');
+  const preview = await page.locator('.cover-summary').boundingBox();
+  expect(preview!.width / preview!.height).toBeGreaterThan(1.5);
+  await page.screenshot({ path: test.info().outputPath('kreator.png'), fullPage: true });
+
+  await page.locator('[name=title]').fill('Bal ze zdjęciem');
+  await page.locator('textarea[name=description]').fill('Opis');
+  await page.getByRole('button', { name: 'Dalej' }).click();
+  await page
+    .locator('[name=date]')
+    .fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  await page.locator('[name=time]').fill('18:30');
+  await page.getByPlaceholder(/Sala konferencyjna/).fill('Warszawa');
+  await page.getByRole('button', { name: 'Dalej' }).click();
+  await page
+    .locator('.create-event__navigation')
+    .getByRole('button', { name: 'Podsumowanie' })
+    .click();
+  await expect(page.locator('.event-studio__review').first()).toContainText('logo192.png');
+  await page.getByRole('button', { name: 'Stwórz wydarzenie' }).click();
+  const card = page.locator('.event-card').filter({ hasText: 'Bal ze zdjęciem' });
+  await expect(card.locator('.event-cover img')).toHaveAttribute('src', /logo192\.png/);
+
+  const event = (await db.collection('events').where('userId', '==', uid).get()).docs[0];
+  const url = new URL(event.get('imageUrl'));
+  const file = app.storage().bucket().file(decodeURIComponent(url.pathname.split('/o/')[1]));
+  expect(file.name.startsWith('events/' + uid + '/')).toBe(true);
+  expect((await file.exists())[0]).toBe(true);
+});
+
 test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa miejsca bez konta', async ({
   page,
   browser,

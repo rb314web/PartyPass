@@ -19,11 +19,13 @@ import {
   FileText,
   Clock,
   Plus,
+  Upload,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { EventService } from '../../../../services/firebase/eventService';
 import { useEventDates } from '../shared/useEventDates';
+import { coverPhotoError } from '../shared/coverPhoto';
 import {
   getPlanLimits,
   canCreateEvent,
@@ -109,6 +111,9 @@ const CreateEvent: React.FC<CreateEventProps> = ({
   const [coverPattern, setCoverPattern] = useState<EventCover>(
     eventCovers[0][0]
   );
+  const [photo, setPhoto] = useState<File>();
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState<Partial<EventFormData>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -211,7 +216,9 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             className="event-cover cover-summary"
             data-pattern={coverPattern}
             aria-hidden="true"
-          />
+          >
+            {photoPreview && <img src={photoPreview} alt="" />}
+          </div>
           <div className="event-studio__eyebrow">{tr('Podgląd wydarzenia')}</div>
           <h3>{titleValue || tr('Twoje wydarzenie')}</h3>
           <div className="create-event__summary-list">
@@ -321,6 +328,25 @@ const CreateEvent: React.FC<CreateEventProps> = ({
 
     loadEvent();
   }, [isEditing, id, user?.id]);
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    const message = coverPhotoError(file);
+    setPhotoError(message);
+    if (!message) setPhoto(file);
+  };
 
   const validateStep = (step: number): boolean => {
     const newErrors: Partial<EventFormData> = {};
@@ -477,6 +503,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
   const requestDiscard = () => {
     if (
       newTag.trim() ||
+      photo ||
       JSON.stringify(initial.current) !==
         JSON.stringify({ formData, coverPattern })
     ) {
@@ -495,6 +522,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
 
       const eventData = {
         coverPattern,
+        image: photo,
         title: formData.title,
         description: formData.description,
         date: eventDate,
@@ -601,7 +629,41 @@ const CreateEvent: React.FC<CreateEventProps> = ({
               </div>
             </div>
 
-            <CoverPicker value={coverPattern} onChange={setCoverPattern} />
+            <div className="cover-photo">
+              <label className="cover-photo__upload">
+                <Upload size={17} aria-hidden="true" />
+                <span>{photo ? photo.name : tr('Wybierz zdjęcie')}</span>
+                <input
+                  type="file"
+                  name="image"
+                  accept="image/*"
+                  aria-label={tr('Wybierz zdjęcie')}
+                  onChange={handlePhotoChange}
+                />
+              </label>
+              {photo && (
+                <button
+                  type="button"
+                  className="pp-btn pp-btn--outline"
+                  onClick={() => setPhoto(undefined)}
+                >
+                  {tr('Usuń zdjęcie')}
+                </button>
+              )}
+              <p className="create-event__field-help">
+                {tr('Własne zdjęcie zastąpi motyw na okładce. Maksymalnie 10 MB.')}
+              </p>
+            </div>
+            {photoError && <Feedback type="error">{photoError}</Feedback>}
+
+            <CoverPicker
+              value={photo ? undefined : coverPattern}
+              onChange={pattern => {
+                setCoverPattern(pattern);
+                setPhoto(undefined);
+                setPhotoError('');
+              }}
+            />
 
             <div className="pp-field create-event__field">
               <label className="pp-label create-event__label">
@@ -929,6 +991,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
             d.title,
             d.description,
             d.tags.length ? tr('Tagi · ') + d.tags.join(', ') : '',
+            photo ? tr('Zdjęcie · ') + photo.name : '',
           ],
           [
             eventDate.toLocaleString(getIntlLocale(), {
@@ -988,6 +1051,7 @@ const CreateEvent: React.FC<CreateEventProps> = ({
       formData.title ||
         formData.description ||
         newTag ||
+        photo ||
         coverPattern !== initial.current.coverPattern
     );
     return (

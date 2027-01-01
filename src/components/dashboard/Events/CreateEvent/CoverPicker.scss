@@ -105,4 +105,61 @@
   aspect-ratio: 3;
   border-radius: 12px;
   margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+
+  // Poza układem, żeby proporcje zdjęcia nie rozciągały podglądu.
+  > img:not([hidden]) {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.cover-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+
+  &__upload {
+    position: relative;
+    flex: 1 1 220px;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 1px dashed var(--dashboard-line-strong);
+    border-radius: 12px;
+    color: var(--dashboard-accent);
+    background: var(--dashboard-surface-muted);
+    font-size: 14px;
+    font-weight: 550;
+    cursor: pointer;
+
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    &:hover {
+      border-color: var(--dashboard-accent);
+    }
+    &:focus-within {
+      outline: 2px solid var(--dashboard-accent);
+    }
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+  }
+  > p {
+    flex-basis: 100%;
+    margin: 0;
+  }
 }
