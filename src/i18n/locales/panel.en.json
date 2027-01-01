@@ -733,6 +733,7 @@
   "Duplikowanie...": "Duplicating...",
   "Miejsca zajęte przez zaproszenia: {{seats}}. Ustaw limit co najmniej {{seats}} albo najpierw usuń część gości.": "Seats taken by invitations: {{seats}}. Set the limit to at least {{seats}} or remove some guests first.",
   "Wybierz plik graficzny.": "Choose an image file.",
+  "Zdjęcie może mieć najwyżej 10 MB.": "The photo can be at most 10 MB.",
   "Tytuł wydarzenia jest wymagany": "Event title is required",
   "Opis wydarzenia jest wymagany": "Event description is required",
   "Data wydarzenia jest wymagana": "Event date is required",
@@ -1625,6 +1626,12 @@
   "Dzień później": "One day later",
   "Tydzień później": "One week later",
   "Miesiąc później": "One month later",
+  "Potwierdź swój adres e-mail, aby wysyłać zaproszenia.": "Verify your email address to send invitations.",
+  "Potwierdź adres e-mail, aby wysyłać zaproszenia. Nowy link wysłaliśmy na {{email}}.": "Verify your email address to send invitations. We sent a new link to {{email}}.",
+  "Potwierdź adres e-mail, aby wysyłać zaproszenia. Sprawdź skrzynkę {{email}} lub spróbuj ponownie za kilka minut.": "Verify your email address to send invitations. Check {{email}} or try again in a few minutes.",
+  "Osiągnięto dzienny limit {{limit}} e-maili. Spróbuj ponownie jutro.": "You have reached the daily limit of {{limit}} emails. Try again tomorrow.",
+  "Adres aplikacji nie jest skonfigurowany na serwerze (APP_BASE_URL)": "The app address is not configured on the server (APP_BASE_URL)",
   "Oryginalne wydarzenie ma {{count}} gościa": "The original event has {{count}} guest",
-  "Oryginalne wydarzenie ma {{count}} gości": "The original event has {{count}} guests"
+  "Oryginalne wydarzenie ma {{count}} gości": "The original event has {{count}} guests",
+  "Nie udało się sprawdzić płatności. Zanim zapłacisz ponownie, zajrzyj do historii płatności.": "Couldn't check the payment. Before paying again, look at your payment history."
 }

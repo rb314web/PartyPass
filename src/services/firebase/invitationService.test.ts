@@ -1,4 +1,6 @@
 import type { Event, GuestInvitation, InvitationDelivery } from '../../types';
+import { sendEmailVerification } from 'firebase/auth';
+import { auth } from '../../config/firebase';
 import EmailService from '../emailService';
 import { InvitationService } from './invitationService';
 
@@ -6,6 +8,7 @@ vi.mock('../../config/firebase', () => ({
   auth: {},
   getFirebaseFunctions: vi.fn(),
 }));
+vi.mock('firebase/auth', () => ({ sendEmailVerification: vi.fn() }));
 vi.mock('../../config/firestore', () => ({ db: {} }));
 const sendCloud = vi.hoisted(() => vi.fn());
 vi.mock('firebase/functions', () => ({ httpsCallable: () => sendCloud }));
@@ -149,4 +152,37 @@ it('splits a hundred addresses into ten calls under one dispatch id', async () =
   expect(sendCloud).toHaveBeenCalledTimes(10);
   expect(new Set(sendCloud.mock.calls.map(([r]) => r.dispatchId)).size).toBe(1);
   sendCloud.mockReset();
+});
+
+describe('organizer email verification', () => {
+  const user = (emailVerified: boolean) => ({
+    email: 'owner@example.test',
+    emailVerified,
+    getIdTokenResult: async () => ({ claims: { email_verified: false } }),
+    reload: vi.fn(),
+    getIdToken: vi.fn(),
+  });
+  const signIn = (value?: ReturnType<typeof user>) =>
+    Object.assign(auth, { currentUser: value });
+  afterEach(() => signIn());
+
+  it('sends a new link and no invitations when the address is unverified', async () => {
+    signIn(user(false));
+    vi.mocked(sendEmailVerification).mockResolvedValueOnce();
+    await expect(
+      InvitationService.sendEmailInvitations([guests[0]], event, delivery)
+    ).rejects.toThrow('owner@example.test');
+    expect(sendEmailVerification).toHaveBeenCalledTimes(1);
+    expect(sendCloud).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a stale token after verification', async () => {
+    const verified = user(true);
+    signIn(verified);
+    sendCloud.mockResolvedValueOnce({ data: { results: [] } });
+    await InvitationService.sendEmailInvitations([guests[0]], event, delivery);
+    expect(verified.getIdToken).toHaveBeenCalledWith(true);
+    expect(sendEmailVerification).not.toHaveBeenCalled();
+    expect(sendCloud).toHaveBeenCalledTimes(1);
+  });
 });

@@ -31,9 +31,14 @@ async function invite(t, couple = true) {
   });
   const uid = randomUUID();
   const ctx = { auth: { uid } };
+  const account = { email: 'host@example.test', emailVerified: true };
+  t.mock.method(admin.auth(), 'getUser', async id => {
+    assert.equal(id, uid);
+    return account;
+  });
   await db
     .doc('users/' + uid)
-    .set({ planType: 'starter', email: 'host@example.test' });
+    .set({ planType: 'starter', email: 'profile@example.test' });
   const { id: eventId } = await eventCommand.run(
     {
       action: 'create',
@@ -111,6 +116,8 @@ async function invite(t, couple = true) {
       .map(d => d.data())
       .filter(r => r.type.startsWith('guest_'));
   return {
+    uid,
+    account,
     mails,
     read,
     event,
@@ -1710,3 +1717,32 @@ for (const change of ['name', 'link', 'duplicate', 'rotated', 'missing'])
     );
     assert.equal((await a.get()).get('legacyCompanionOf'), x.eventGuestId);
   });
+
+test('organizer notices use only the verified account address and a daily quota', async t => {
+  const x = await invite(t, false);
+  const send = async notes => {
+    const { partyVersion = 0, replyVersion = 0 } = (await x.guest.get()).data();
+    await x.reply({ status: 'accepted', notes, partyVersion, replyVersion });
+    assert.equal((await x.guest.get()).get('rsvpNotes'), notes);
+  };
+  x.account.emailVerified = false;
+  await send('unverified');
+  assert.equal(x.mails.length, 0);
+
+  x.account.emailVerified = true;
+  const usage = async () =>
+    (await db.collection('emailUsage').where('userId', '==', x.uid).get()).docs;
+  for (let i = 0; i < 6; i++) await send('reply ' + i);
+  assert.equal(x.mails.length, 5);
+  assert.ok(x.mails.every(mail => mail.to_email === 'host@example.test'));
+  assert.equal((await usage())[0].get('count'), 5);
+
+  // Oba dni, aby zmiana daty UTC w trakcie testu nie ominęła limitu.
+  for (const shift of [0, 86400000]) {
+    const day = new Date(Date.now() + shift).toISOString().slice(0, 10);
+    await db.doc('emailUsage/' + day + '-' + x.uid + '-rsvp')
+      .set({ userId: x.uid, count: 100 });
+  }
+  await send('over the limit');
+  assert.equal(x.mails.length, 5);
+});

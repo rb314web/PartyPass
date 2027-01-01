@@ -1,4 +1,8 @@
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { AuthService } from './authService';
 
 const store = vi.hoisted(() => ({
@@ -11,6 +15,8 @@ vi.mock('firebase/auth', async original => ({
   ...(await original<typeof import('firebase/auth')>()),
   setPersistence: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
+  createUserWithEmailAndPassword: vi.fn(),
+  sendEmailVerification: vi.fn(),
 }));
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(),
@@ -42,4 +48,24 @@ it('restores a missing profile after an interrupted registration', async () => {
   expect(user).toMatchObject({ id: 'u', email: 'a@example.test', planType: 'starter' });
   expect(store.setDoc).toHaveBeenCalledTimes(1);
   expect(store.setDoc.mock.calls[0][1]).not.toHaveProperty('paidUntil');
+});
+
+it('completes registration when the verification e-mail cannot be sent', async () => {
+  vi.mocked(createUserWithEmailAndPassword).mockResolvedValueOnce({
+    user: { uid: 'new', email: 'b@example.test' },
+  } as never);
+  vi.mocked(sendEmailVerification).mockRejectedValueOnce({
+    code: 'auth/too-many-requests',
+  });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  await expect(
+    AuthService.register({
+      email: 'b@example.test',
+      password: 'Example-test-456!',
+      firstName: 'Ala',
+      lastName: 'Test',
+      planType: 'starter',
+    })
+  ).resolves.toMatchObject({ id: 'new', email: 'b@example.test' });
+  warn.mockRestore();
 });

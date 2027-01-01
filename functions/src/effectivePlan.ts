@@ -6,3 +6,12 @@ export function effectivePlan(
   if (profile?.paidUntil?.toMillis() <= now) return 'starter';
   return profile?.planType;
 }
+
+// Dzienny limit e-maili na organizatora (UTC). Chroni wspólny pakiet EmailJS.
+const DAILY_EMAILS: Record<string, number> = { pro: 1000, enterprise: 3000 };
+
+export function dailyEmailLimit(
+  profile: FirebaseFirestore.DocumentData | undefined
+) {
+  return DAILY_EMAILS[effectivePlan(profile)] ?? 100;
+}

@@ -9,8 +9,8 @@ import './PlanLimitsCard.scss';
 
 const PLAN_FEATURES: Record<string, string[]> = {
   starter: ['Podstawowe zaproszenia', 'Email support', 'Podstawowe statystyki', 'RSVP system', 'Zarządzanie gośćmi'],
-  pro: ['Spersonalizowane zaproszenia', 'SMS powiadomienia', 'Zaawansowane analityki', 'QR kody', 'Export danych', 'Priority support'],
-  enterprise: ['Custom branding', 'API dostęp', '24/7 support', 'Integracje z CRM', 'Dedykowany manager', 'White-label'],
+  pro: ['Spersonalizowane zaproszenia', 'Zaawansowane analityki', 'QR kody', 'Export danych', 'Priority support'],
+  enterprise: ['Nieograniczone wydarzenia', 'Nieograniczona liczba gości', 'Zaawansowane analityki', '24/7 support', 'Dedykowany manager'],
 };
 
 const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {
@@ -20,8 +20,8 @@ const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {
 };
 
 const NEXT_PLAN_BENEFITS: Record<string, string[]> = {
-  starter: ['50 wydarzeń łącznie', '500 gości łącznie', 'SMS powiadomienia', 'Zaawansowane analityki'],
-  pro: ['Nieograniczone wydarzenia', 'Nieograniczona liczba gości', 'Custom branding', 'API dostęp'],
+  starter: ['50 wydarzeń łącznie', '500 gości łącznie', 'Zaawansowane analityki'],
+  pro: ['Nieograniczone wydarzenia', 'Nieograniczona liczba gości'],
   enterprise: [],
 };
 

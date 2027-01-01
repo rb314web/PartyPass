@@ -1,4 +1,5 @@
 import { tr } from '../../i18n/tr';
+import { sendEmailVerification } from 'firebase/auth';
 import {
   collection,
   getDocs,
@@ -85,12 +86,33 @@ function buildSkippedResults(
     }));
 }
 
+// Serwer czyta potwierdzenie z tokenu, który po kliknięciu linku bywa nieaktualny do godziny.
+async function ensureVerifiedEmail() {
+  const user = auth.currentUser;
+  if (!user || (await user.getIdTokenResult()).claims.email_verified) return;
+  await user.reload();
+  if (user.emailVerified) {
+    await user.getIdToken(true);
+    return;
+  }
+  const resent = await sendEmailVerification(user).then(
+    () => true,
+    () => false
+  );
+  throw new Error(
+    resent
+      ? tr('Potwierdź adres e-mail, aby wysyłać zaproszenia. Nowy link wysłaliśmy na {{email}}.', { email: user.email })
+      : tr('Potwierdź adres e-mail, aby wysyłać zaproszenia. Sprawdź skrzynkę {{email}} lub spróbuj ponownie za kilka minut.', { email: user.email })
+  );
+}
+
 async function sendViaCloud(
   withEmail: GuestInvitation[],
   invitations: GuestInvitation[],
   event: Event,
   delivery: InvitationDelivery
 ): Promise<InvitationSendResult> {
+  await ensureVerifiedEmail();
   const functions = await getFirebaseFunctions();
   const callable = httpsCallable<SendInvitationsPayload, InvitationSendResult>(
     functions,

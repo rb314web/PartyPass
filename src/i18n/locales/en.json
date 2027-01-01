@@ -164,8 +164,7 @@
     "limitations": {
       "starter": [
         "No SMS notifications",
-        "No advanced analytics",
-        "No custom branding"
+        "No advanced analytics"
       ]
     }
   },
@@ -337,12 +336,9 @@
             "Unlimited events",
             "Unlimited guests",
             "Unlimited contacts",
-            "Custom branding",
             "Advanced analytics",
-            "API access",
             "Dedicated manager",
-            "24/7 support",
-            "CRM integrations"
+            "24/7 support"
           ]
         }
       },
@@ -448,7 +444,7 @@
     "privacy": {
       "title": "Privacy Policy",
       "subtitle": "How we process your data in PartyPass",
-      "lastUpdated": "June 13, 2026",
+      "lastUpdated": "December 31, 2026",
       "sections": [
         {
           "title": "1. Data controller",
@@ -473,6 +469,7 @@
           "title": "4. Data recipients",
           "paragraphs": [
             "We use infrastructure providers (e.g. Firebase/Google Cloud, EmailJS) acting as processors under data processing agreements.",
+            "Depending on the features used, data is also received by Twilio (SMS delivery), Autopay (payments), Google Analytics (with consent), Cloudflare Turnstile (contact form protection), and OpenStreetMap, Open-Meteo and OpenWeather (maps, address search and weather forecasts).",
             "Data is not sold to third parties for marketing purposes."
           ]
         },
@@ -495,7 +492,7 @@
     "terms": {
       "title": "Terms of Service",
       "subtitle": "Terms of use for the PartyPass platform",
-      "lastUpdated": "June 13, 2026",
+      "lastUpdated": "December 31, 2026",
       "sections": [
         {
           "title": "1. General provisions",
@@ -515,7 +512,7 @@
           "title": "3. Plans and payments",
           "paragraphs": [
             "The Service offers Starter (free), Pro, and Enterprise plans with different feature limits described on the pricing page.",
-            "Fees for paid plans are charged according to the selected billing cycle. Payment details are provided at checkout."
+            "A paid plan is a one-time payment covering one month or one year. It does not renew automatically, and the account then returns to Starter. Payment details are provided at checkout."
           ]
         },
         {
@@ -543,7 +540,7 @@
     "rodo": {
       "title": "GDPR Information",
       "subtitle": "Details of personal data processing",
-      "lastUpdated": "June 13, 2026",
+      "lastUpdated": "December 31, 2026",
       "sections": [
         {
           "title": "1. Information for event guests",
@@ -566,7 +563,7 @@
         {
           "title": "4. Sub-processors",
           "paragraphs": [
-            "Data may be processed by Google Firebase (hosting, database, authentication) and — when configured — EmailJS (email delivery). The sub-processor list is updated in the privacy policy."
+            "Data may be processed by Google Firebase (hosting, database, authentication), EmailJS (email delivery) and — when the organizer uses SMS — Twilio. The sub-processor list is updated in the privacy policy."
           ]
         },
         {

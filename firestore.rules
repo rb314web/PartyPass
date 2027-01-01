@@ -81,13 +81,22 @@ service cloud.firestore {
       allow read: if isAuthenticated() && isOwner(resource.data.userId);
     }
 
+    // Adres w profilu musi odpowiadać adresowi konta Firebase Auth.
+    function ownEmail() {
+      let email = request.resource.data.get('email', '');
+      return email == '' || (email is string
+        && email.lower() == request.auth.token.get('email', '').lower());
+    }
+
     match /users/{userId} {
       allow read: if isAuthenticated() && isOwner(userId);
       allow create: if isAuthenticated() && request.auth.uid == userId
         && request.resource.data.planType == 'starter'
+        && ownEmail()
         && !request.resource.data.keys().hasAny(['paidUntil', 'subscription']);
       allow update: if isAuthenticated() && request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['planType', 'paidUntil', 'subscription']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['planType', 'paidUntil', 'subscription'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) || ownEmail());
       allow delete: if isAuthenticated() && request.auth.uid == userId;
     }
 

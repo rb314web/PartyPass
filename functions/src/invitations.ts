@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
-import { getEmailJsConfig } from './emailjsClient';
+import { dailyEmailLimit } from './effectivePlan';
+import { getAppBaseUrl, getEmailJsConfig } from './emailjsClient';
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -205,6 +206,14 @@ export const sendInvitations = functions
       );
     }
 
+    if (context.auth.token?.email_verified !== true) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Potwierdź swój adres e-mail, aby wysyłać zaproszenia.',
+        { reason: 'email-unverified' }
+      );
+    }
+
     if (!data?.eventId || !Array.isArray(data.invitations)) {
       throw new functions.https.HttpsError(
         'invalid-argument',
@@ -237,6 +246,14 @@ export const sendInvitations = functions
       throw new functions.https.HttpsError(
         'failed-precondition',
         'EmailJS nie jest skonfigurowany na serwerze (EMAILJS_*)'
+      );
+    }
+
+    const baseUrl = getAppBaseUrl();
+    if (!baseUrl.startsWith('https://')) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Adres aplikacji nie jest skonfigurowany na serwerze (APP_BASE_URL)'
       );
     }
 
@@ -305,7 +322,10 @@ export const sendInvitations = functions
       };
       let reserved = false;
       try {
-        const token = new URL(invitation.rsvpUrl).pathname.split('/').pop();
+        // Klient wskazuje tylko token. Adres w wiadomości zawsze buduje serwer.
+        const token = decodeURIComponent(
+          new URL(invitation.rsvpUrl).pathname.split('/').pop() || ''
+        );
         const links = await db
           .collection('rsvpTokens')
           .where('token', '==', token)
@@ -363,6 +383,18 @@ export const sendInvitations = functions
             (link.expiresAt && link.expiresAt.toMillis() <= Date.now())
           )
             return { skip: 'Link RSVP jest nieaktywny. Odśwież zaproszenia.' };
+          const day = new Date().toISOString().slice(0, 10);
+          const quota = db.collection('emailUsage').doc(day + '-' + userId);
+          const profile = (
+            await tx.get(db.collection('users').doc(userId))
+          ).data();
+          const used = (await tx.get(quota)).data()?.count || 0;
+          const limit = dailyEmailLimit(profile);
+          if (used >= limit)
+            return {
+              skip: `Osiągnięto dzienny limit ${limit} e-maili. Spróbuj ponownie jutro.`,
+            };
+          tx.set(quota, { userId, count: used + 1 });
           tx.create(dispatch, {
             userId,
             status: 'pending',
@@ -409,6 +441,7 @@ export const sendInvitations = functions
         await sendInvitationEmail(
           {
             ...invitation,
+            rsvpUrl: baseUrl + '/rsvp/' + encodeURIComponent(token),
             email: person.email.trim(),
             firstName: person.firstName || '',
             lastName: person.lastName || '',

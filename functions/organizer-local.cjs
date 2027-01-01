@@ -21,7 +21,11 @@ const db = app.firestore();
 async function createOwner() {
   const email = randomUUID() + '@example.test';
   const password = randomUUID();
-  const { uid } = await app.auth().createUser({ email, password });
+  const { uid } = await app.auth().createUser({
+    email,
+    password,
+    emailVerified: true,
+  });
   await db.doc('users/' + uid).set({
     email,
     firstName: 'Ola',

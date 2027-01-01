@@ -556,6 +556,7 @@ test('sprzątanie konta można wznowić bez naruszenia danych innego konta', asy
     'analytics',
     'activities',
     'smsUsage',
+    'emailUsage',
     'smsDispatches',
   ].map(name => db.doc(name + '/' + owner));
   for (const ref of [...refs, event]) await ref.set({ userId: owner });
@@ -917,6 +918,7 @@ test('concurrent retries deliver one email per dispatch and guest', async t => {
   const axios = require('axios');
   const post = t.mock.method(axios, 'post', async () => ({ status: 200 }));
   Object.assign(process.env, {
+    APP_BASE_URL: 'https://demo.example.test',
     EMAILJS_SERVICE_ID: 'demo',
     EMAILJS_PUBLIC_KEY: 'demo',
     EMAILJS_TEMPLATE_ID: 'demo',
@@ -942,7 +944,13 @@ test('concurrent retries deliver one email per dispatch and guest', async t => {
       email: 'guest@example.test', rsvpUrl: 'https://example.test/rsvp/' + token,
     }],
   };
-  const send = () => sendInvitations.run(payload, { auth: { uid: owner } });
+  const auth = { uid: owner, token: { email_verified: true } };
+  const send = () => sendInvitations.run(payload, { auth });
+  await assert.rejects(
+    sendInvitations.run(payload, { auth: { uid: owner, token: { email_verified: false } } }),
+    { code: 'failed-precondition' }
+  );
+  assert.equal(post.mock.callCount(), 0);
   assert.match((await send()).results[0].error, /Adres e-mail/);
   await contact.update({email:'guest@example.test'});
   await db.doc('events/'+eventId).update({location:'New room'});
@@ -958,9 +966,24 @@ test('concurrent retries deliver one email per dispatch and guest', async t => {
   assert.equal(post.mock.callCount(),1);
   payload.invitations[0].previousDispatchId = previous;
   const other = {...payload,dispatchId:randomUUID()};
-  await Promise.all([send(),sendInvitations.run(other,{auth:{uid:owner}})]);
+  await Promise.all([send(),sendInvitations.run(other,{auth})]);
   assert.equal(post.mock.callCount(),2);
   assert.equal(post.mock.calls[1].arguments[1].template_params.event_location,'New room');
+  // Adres z żądania wskazuje obcą domenę, wiadomość musi prowadzić do aplikacji.
+  for (const call of post.mock.calls)
+    assert.equal(call.arguments[1].template_params.rsvp_url, 'https://demo.example.test/rsvp/' + token);
+  const usage = await db.collection('emailUsage').where('userId', '==', owner).get();
+  assert.equal(usage.docs[0].get('count'), 2);
+  // Oba dni, aby zmiana daty UTC w trakcie testu nie ominęła limitu.
+  for (const shift of [0, 86400000]) {
+    const day = new Date(Date.now() + shift).toISOString().slice(0, 10);
+    await db.doc('emailUsage/' + day + '-' + owner).set({ userId: owner, count: 100 });
+  }
+  payload.dispatchId = randomUUID();
+  payload.invitations[0].previousDispatchId = (await db.doc('guests/' + eventGuestId).get())
+    .get('manualEmail.invitation.id');
+  assert.match((await send()).results[0].error, /dzienny limit 100/);
+  assert.equal(post.mock.callCount(), 2);
 });
 
 test('automatic completion uses server time and commits a single activity and notification', async () => {
@@ -992,4 +1015,92 @@ test('automatic completion uses server time and commits a single activity and no
   assert.equal(notifications.size, 1);
   assert.equal(notifications.docs[0].get('activityId'), activities.docs[0].id);
   assert.equal(notifications.docs[0].get('userId'), owner);
+});
+
+test('profile email must match the signed-in account', async t => {
+  const user = randomUUID();
+  const app = firebase.initializeApp({ projectId }, randomUUID());
+  const store = sdk.getFirestore(app);
+  sdk.connectFirestoreEmulator(store, '127.0.0.1', Number(host.split(':')[1]), {
+    mockUserToken: { sub: user, user_id: user, email: 'owner@example.test' },
+  });
+  t.after(async () => {
+    await sdk.terminate(store);
+    await firebase.deleteApp(app);
+  });
+  const ref = sdk.doc(store, 'users', user);
+  const denied = { code: 'permission-denied' };
+  const profile = { planType: 'starter', firstName: 'Ala' };
+  await assert.rejects(sdk.setDoc(ref, { ...profile, email: 'victim@example.test' }), denied);
+  await sdk.setDoc(ref, { ...profile, email: 'Owner@example.test' });
+  for (const email of ['victim@example.test', ['victim@example.test']])
+    await assert.rejects(sdk.updateDoc(ref, { email }), denied);
+  await sdk.updateDoc(ref, { firstName: 'Ola' });
+  // Starszy profil z innym adresem nadal można edytować i poprawić.
+  await db.doc('users/' + user).update({ email: 'old@example.test' });
+  await sdk.updateDoc(ref, { firstName: 'Ewa' });
+  await sdk.updateDoc(ref, { email: 'owner@example.test' });
+});
+
+test('postponing an active event keeps the sent invitation links working', async () => {
+  const { extendLinks } = require(built + '/linkExpiry');
+  const { Timestamp } = admin.firestore;
+  const at = hours => Timestamp.fromMillis(Date.now() + hours * 3600000);
+  const ref = db.collection('events').doc();
+  const guest = db.collection('guests').doc();
+  const first = { userId: uid, title: 'Test', status: 'active', location: 'L', date: at(2), rsvpDeadline: at(-1) };
+  const later = { ...first, date: at(200), rsvpDeadline: at(100) };
+  const latest = { ...later, rsvpDeadline: at(150) };
+  const sent = db.collection('rsvpTokens').doc();
+  const old = db.collection('rsvpTokens').doc();
+  const end = async link => (await link.get()).get('expiresAt').toMillis();
+  const token = randomUUID();
+  await guest.set({ eventId: ref.id, userId: uid, firstName: 'Ala', lastName: 'Test', status: 'pending', invitedSeatCount: 1 });
+  await sent.set({ eventId: ref.id, eventGuestId: guest.id, token, createdAt: at(-9), expiresAt: first.rsvpDeadline });
+  await old.set({ eventId: ref.id, eventGuestId: guest.id, token: randomUUID(), createdAt: at(-9), expiresAt: at(-5) });
+
+  // Wznowienie i skrócenie terminu nie przedłużają linków.
+  await ref.set(later);
+  assert.equal(await extendLinks(ref.id, { ...first, status: 'completed' }, later), 0);
+  assert.equal(await extendLinks(ref.id, latest, later), 0);
+  assert.equal((await readInvitation.run({ token }, {})).guest, null);
+
+  // Dwie szybkie zmiany, których zdarzenia dotarły w odwrotnej kolejności.
+  await ref.set(latest);
+  assert.equal(await extendLinks(ref.id, later, latest), 0);
+  assert.equal(await extendLinks(ref.id, first, later), 1);
+  assert.equal(await end(sent), latest.rsvpDeadline.toMillis());
+  assert.ok((await readInvitation.run({ token }, {})).guest);
+  assert.ok(await end(old) < Date.now());
+  assert.equal(await extendLinks(ref.id, first, later), 0);
+});
+
+test('replies leave enough transaction attempts for a busy event', async t => {
+  t.mock.method(console, 'error', () => {});
+  const { Timestamp } = admin.firestore;
+  const at = hours => Timestamp.fromMillis(Date.now() + hours * 3600000);
+  const ref = db.collection('events').doc();
+  // Równoległa seria blokuje emulator współdzielony z innymi plikami testów,
+  // dlatego odpowiedzi idą po kolei, a test pilnuje limitu prób transakcji.
+  const size = 2;
+  const tokens = Array.from({ length: size }, () => randomUUID());
+  const batch = db.batch();
+  batch.set(ref, { userId: uid, title: 'Test', status: 'active', location: 'L', maxGuests: size,
+    guestCount: size, pendingCount: size, acceptedCount: 0, date: at(100), createdAt: at(-5) });
+  for (const token of tokens) {
+    const guest = db.collection('guests').doc();
+    batch.set(guest, { eventId: ref.id, userId: uid, firstName: 'Ala', lastName: 'Test',
+      status: 'pending', invitedSeatCount: 1, invitedAt: at(-5), createdAt: at(-5) });
+    batch.set(db.collection('rsvpTokens').doc(), { eventId: ref.id, eventGuestId: guest.id,
+      token, createdAt: at(-5), expiresAt: at(100) });
+  }
+  await batch.commit();
+  const transaction = t.mock.method(db, 'runTransaction');
+  for (const token of tokens)
+    await processRSVPResponse.run({ token, response: { status: 'accepted', attendingCount: 1 } }, {});
+  const attempts = transaction.mock.calls.map(call => call.arguments[1]?.maxAttempts);
+  assert.equal(attempts.filter(value => value >= 20).length, size);
+  const event = (await ref.get()).data();
+  assert.equal(event.acceptedCount, size);
+  assert.equal(event.pendingCount, 0);
 });

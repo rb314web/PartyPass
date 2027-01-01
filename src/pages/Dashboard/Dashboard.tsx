@@ -64,7 +64,7 @@ const Dashboard: React.FC = () => {
         />
 
         <div className="dashboard__content" tabIndex={-1}>
-          <ErrorBoundary>
+          <ErrorBoundary resetKey={location.pathname}>
             <PageTransition location={location}>
               {displayLocation => (
                 <Suspense fallback={<DashboardRouteFallback />}>

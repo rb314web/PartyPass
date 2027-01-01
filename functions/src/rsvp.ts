@@ -2,7 +2,7 @@ import { exceededRsvpLimit, RSVP_TEXT_LIMIT } from './rsvpLimits';
 import { groupDiet, invitationDiet } from './invitationDiet';
 import { hiddenCompanion, preserveCompanions } from './legacyLinks';
 import { companionDetails, invitationMembers } from './primaryMember';
-import { effectivePlan } from './effectivePlan';
+import { dailyEmailLimit, effectivePlan } from './effectivePlan';
 import { eventZone } from './delivery';
 import { accountUsage, planLimitsFor } from './contacts';
 import * as functions from 'firebase-functions';
@@ -152,14 +152,47 @@ async function getOrganizerEmail(userId: string): Promise<{
   if (!userSnap.exists) return null;
 
   const data = userSnap.data()!;
-  const email = typeof data.email === 'string' ? data.email.trim() : '';
-  if (!email) return null;
+  // Profil edytuje klient, więc adres pochodzi wyłącznie z Firebase Auth.
+  const { email, emailVerified } = await admin.auth().getUser(userId);
+  if (!email || !emailVerified) return null;
 
   const firstName = (data.firstName as string) || '';
   const lastName = (data.lastName as string) || '';
   const name = `${firstName} ${lastName}`.trim() || 'Organizatorze';
 
   return { email, name };
+}
+
+const DAILY_NOTICES_PER_INVITATION = 5;
+
+// Osobny licznik, aby odpowiedzi gości nie zużywały limitu zaproszeń.
+// Odpowiedzi na jedno wydarzenie zmieniają wspólne liczniki. Po wysyłce zaproszeń
+// wielu gości odpowiada naraz i domyślne 5 prób transakcji nie wystarcza.
+const BUSY_EVENT = { maxAttempts: 20 };
+
+// Limit na zaproszenie nie pozwala jednemu gościowi wyczerpać całej puli.
+async function reserveNotice(userId: string, eventGuestId: string) {
+  const day = new Date().toISOString().slice(0, 10);
+  const quota = db.collection('emailUsage').doc(day + '-' + userId + '-rsvp');
+  return db.runTransaction(async tx => {
+    const [usage, profile] = await tx.getAll(
+      quota,
+      db.collection('users').doc(userId)
+    );
+    const count = usage.data()?.count || 0;
+    const fromGuest = usage.data()?.guests?.[eventGuestId] || 0;
+    if (
+      count >= dailyEmailLimit(profile.data()) ||
+      fromGuest >= DAILY_NOTICES_PER_INVITATION
+    )
+      return false;
+    tx.set(
+      quota,
+      { userId, count: count + 1, guests: { [eventGuestId]: fromGuest + 1 } },
+      { merge: true }
+    );
+    return true;
+  }, BUSY_EVENT);
 }
 
 async function shouldNotifyOrganizerByEmail(userId: string): Promise<boolean> {
@@ -273,7 +306,9 @@ async function notifyOrganizerOfRsvp(params: {
 
   const organizer = await getOrganizerEmail(params.organizerUserId);
   if (!organizer) {
-    console.warn('Brak e-maila organizatora — pomijam powiadomienie RSVP');
+    console.warn(
+      'Brak potwierdzonego e-maila organizatora — pomijam powiadomienie RSVP'
+    );
     return;
   }
 
@@ -282,6 +317,11 @@ async function notifyOrganizerOfRsvp(params: {
     console.warn(
       'EmailJS nie skonfigurowany — powiadomienie RSVP nie zostało wysłane'
     );
+    return;
+  }
+
+  if (!(await reserveNotice(params.organizerUserId, params.eventGuestId))) {
+    console.warn('Dzienny limit powiadomień RSVP — pomijam e-mail');
     return;
   }
 
@@ -725,7 +765,7 @@ async function handleProcessRSVPResponse(
       },
       previousStatus,
     };
-  });
+  }, BUSY_EVENT);
 
   if (notification?.organizerUserId) {
     try {

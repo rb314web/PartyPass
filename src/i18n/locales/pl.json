@@ -164,8 +164,7 @@
     "limitations": {
       "starter": [
         "Brak powiadomień SMS",
-        "Brak zaawansowanej analityki",
-        "Brak własnego brandingu"
+        "Brak zaawansowanej analityki"
       ]
     }
   },
@@ -337,12 +336,9 @@
             "Nieograniczone wydarzenia",
             "Nieograniczona liczba gości",
             "Nieograniczona liczba kontaktów",
-            "Własny branding",
             "Zaawansowana analityka",
-            "Dostęp do API",
             "Dedykowany opiekun",
-            "Wsparcie 24/7",
-            "Integracje z CRM"
+            "Wsparcie 24/7"
           ]
         }
       },
@@ -448,7 +444,7 @@
     "privacy": {
       "title": "Polityka prywatności",
       "subtitle": "Jak przetwarzamy Twoje dane w PartyPass",
-      "lastUpdated": "13 czerwca 2026",
+      "lastUpdated": "31 grudnia 2026",
       "sections": [
         {
           "title": "1. Administrator danych",
@@ -473,6 +469,7 @@
           "title": "4. Odbiorcy danych",
           "paragraphs": [
             "Korzystamy z dostawców infrastruktury (np. Firebase/Google Cloud, EmailJS) działających jako podmioty przetwarzające na podstawie umów powierzenia.",
+            "W zależności od używanych funkcji dane otrzymują też: Twilio (wysyłka SMS), Autopay (płatności), Google Analytics (po zgodzie), Cloudflare Turnstile (ochrona formularza kontaktowego) oraz OpenStreetMap, Open-Meteo i OpenWeather (mapa, wyszukiwanie adresu i prognoza pogody).",
             "Dane nie są sprzedawane podmiotom trzecim w celach marketingowych."
           ]
         },
@@ -495,7 +492,7 @@
     "terms": {
       "title": "Regulamin",
       "subtitle": "Warunki korzystania z platformy PartyPass",
-      "lastUpdated": "13 czerwca 2026",
+      "lastUpdated": "31 grudnia 2026",
       "sections": [
         {
           "title": "1. Postanowienia ogólne",
@@ -515,7 +512,7 @@
           "title": "3. Plany i płatności",
           "paragraphs": [
             "Serwis oferuje plany Starter (bezpłatny), Pro i Enterprise z różnymi limitami funkcji opisanymi na stronie cennika.",
-            "Opłaty za plany płatne są pobierane zgodnie z wybranym cyklem rozliczeniowym. Szczegóły płatności podawane są przy zakupie planu."
+            "Opłata za plan płatny jest jednorazowa i obejmuje miesiąc lub rok. Plan nie odnawia się automatycznie, a po tym okresie konto wraca do planu Starter. Szczegóły płatności podawane są przy zakupie planu."
           ]
         },
         {
@@ -543,7 +540,7 @@
     "rodo": {
       "title": "Informacja RODO",
       "subtitle": "Szczegóły przetwarzania danych osobowych",
-      "lastUpdated": "13 czerwca 2026",
+      "lastUpdated": "31 grudnia 2026",
       "sections": [
         {
           "title": "1. Informacja dla gości wydarzeń",
@@ -566,7 +563,7 @@
         {
           "title": "4. Podprocesorzy",
           "paragraphs": [
-            "Dane mogą być przetwarzane przez Google Firebase (hosting, baza danych, uwierzytelnianie) oraz — po konfiguracji przez użytkownika — EmailJS (wysyłka wiadomości e-mail). Lista podprocesorów jest aktualizowana w polityce prywatności."
+            "Dane mogą być przetwarzane przez Google Firebase (hosting, baza danych, uwierzytelnianie) EmailJS (wysyłka wiadomości e-mail) oraz — gdy organizator korzysta z SMS — Twilio. Lista podprocesorów jest aktualizowana w polityce prywatności."
           ]
         },
         {

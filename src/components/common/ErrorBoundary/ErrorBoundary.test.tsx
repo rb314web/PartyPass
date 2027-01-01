@@ -34,4 +34,20 @@ describe('ErrorBoundary', () => {
 
     consoleSpy.mockRestore();
   });
+
+  it('closes the error screen after moving to another page', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { rerender } = render(
+      <ErrorBoundary resetKey="/a">
+        <ThrowError />
+      </ErrorBoundary>
+    );
+    rerender(
+      <ErrorBoundary resetKey="/b">
+        <div>Next page</div>
+      </ErrorBoundary>
+    );
+    expect(screen.getByText('Next page')).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
 });

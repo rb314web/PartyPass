@@ -3,10 +3,13 @@ import { tr } from '../../../i18n/tr';
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import logger from '../../../utils/logger';
+import { reloadStaleBuild } from '../../../utils/staleBuild';
 import './ErrorBoundary.scss';
 
 interface Props {
   children: ReactNode;
+  /** Zmiana wartości (np. adresu strony) zamyka ekran błędu. */
+  resetKey?: string;
   fallback?: ReactNode;
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
 }
@@ -36,6 +39,7 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    if (reloadStaleBuild(error)) return;
     logger.error('ErrorBoundary caught an error:', error, errorInfo);
     
     this.setState({
@@ -50,6 +54,11 @@ class ErrorBoundary extends Component<Props, State> {
 
     // Log to error tracking service (e.g., Sentry)
     // logErrorToService(error, errorInfo);
+  }
+
+  componentDidUpdate(previous: Props) {
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey)
+      this.handleReset();
   }
 
   handleReset = () => {

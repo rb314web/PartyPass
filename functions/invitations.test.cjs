@@ -23,6 +23,7 @@ test('email results reflect provider responses even if history writes fail', asy
         get: () => locks.get(ref.id),
       }),
       update: () => {},
+      set: () => {},
       create: (ref, data) => locks.set(ref.id, data.status),
     })
   );
@@ -86,13 +87,14 @@ test('email results reflect provider responses even if history writes fail', asy
         ],
         kind: 'invitation',
       },
-      { auth: { uid: 'owner' } }
+      { auth: { uid: 'owner', token: { email_verified: true } } }
     );
 
   const accepted = await send(true);
   const params = post.mock.calls[0].arguments[1].template_params;
   assert.match(params.qr_code, /^data:image\/png/);
   assert.match(params.event_date, /18:15/);
+  assert.equal(params.rsvp_url, 'https://demo.example.test/rsvp/a');
   assert.deepEqual(accepted.results, [{ eventGuestId: 'a', status: 'sent' }]);
   assert.equal(accepted.sent, 1);
   assert.equal(accepted.failed, 0);

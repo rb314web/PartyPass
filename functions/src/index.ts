@@ -12,3 +12,4 @@ export { cleanupDeletedAccount } from './accountCleanup';
 export { eventCommand, completeScheduledEvents } from './events';
 
 export { sendScheduledReminders } from './reminders';
+export { extendInvitationLinks } from './linkExpiry';

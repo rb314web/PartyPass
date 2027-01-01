@@ -79,8 +79,19 @@ const PaymentReturn: React.FC = () => {
       } catch (error) {
         if (stopped) return;
         console.error('Payment return error:', error);
-        setStatus('failed');
-        setMessage(tr('Wystąpił błąd podczas weryfikacji płatności'));
+        // Błąd odczytu nic nie mówi o wpłacie, więc nie zachęcaj do płacenia ponownie.
+        const code = (error as { code?: string })?.code;
+        if (
+          (code === 'unavailable' || code === 'deadline-exceeded') &&
+          ++attempts < 10
+        ) {
+          timer = setTimeout(handlePaymentReturn, 3000);
+          return;
+        }
+        setStatus('waiting');
+        setMessage(
+          tr('Nie udało się sprawdzić płatności. Zanim zapłacisz ponownie, zajrzyj do historii płatności.')
+        );
       }
     };
 

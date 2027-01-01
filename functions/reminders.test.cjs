@@ -196,7 +196,7 @@ for (const first of ['manual', 'automatic', 'timeout', 'invitation']) {
         eventGuestId, email, firstName: 'Jan', lastName: 'Lis',
         rsvpUrl: 'https://demo.example.test/rsvp/' + guest.id, previousDispatchId,
       }],
-    }, { auth: { uid: userId } });
+    }, { auth: { uid: userId, token: { email_verified: true } } });
 
     // Run the competing path after reservation but before provider acknowledgement.
     let competing;

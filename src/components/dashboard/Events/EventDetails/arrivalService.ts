@@ -18,7 +18,6 @@ import { db } from '../../../../config/firestore';
 import { COLLECTIONS, type FirebaseEvent } from '../../../../types/firebase';
 import { isLegacyCandidate } from '../../../../../functions/src/legacyInvitations';
 import { getInvitedSeatCount } from '../../../../utils/partyInvitationUtils';
-import { NewRSVPService } from '../../../../services/firebase/newRSVPService';
 
 export function watchArrivals(
   eventId: string,
@@ -133,18 +132,11 @@ export function watchArrivals(
 
 // The organizer matches an invitation, even after replies close. Never navigate to scanned URLs.
 export async function identifyInvitation(eventId: string, value: string) {
-  const url = new URL(value.trim());
-  const token = url.pathname.split('/').pop();
-  if (
-    !token ||
-    !/^[a-zA-Z0-9_-]{1,160}$/.test(token) ||
-    url.username ||
-    url.password
-  )
-    return null;
-  const expected = new URL(NewRSVPService.generateRSVPUrl(token));
-  if (url.origin !== expected.origin || url.pathname !== expected.pathname)
-    return null;
+  // Link z e-maila ma adres serwera (APP_BASE_URL), a panel może działać pod inną domeną.
+  // O zgodności decyduje token zapisany przy tym wydarzeniu.
+  const { pathname } = new URL(value.trim());
+  const token = /^\/rsvp\/([a-zA-Z0-9_-]{1,160})$/.exec(pathname)?.[1];
+  if (!token) return null;
   const matches = await getDocsFromServer(
     query(
       collection(db, 'rsvpTokens'),

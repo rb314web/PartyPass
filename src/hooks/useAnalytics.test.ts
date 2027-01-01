@@ -23,6 +23,13 @@ it.each(['/rsvp/example', '/payment/return?OrderID=example', '/RSVP/example'])(
   }
 );
 
+it('queues gtag commands as an arguments object', () => {
+  localStorage.setItem(COOKIE_CONSENT_KEY, 'accepted');
+  initAnalytics();
+  expect(window.dataLayer.map(entry => Object.prototype.toString.call(entry)))
+    .toEqual(['[object Arguments]', '[object Arguments]']);
+});
+
 it('omits query and fragment from a regular page view', () => {
   window.history.replaceState({}, '', '/login?value=example#test');
   localStorage.setItem(COOKIE_CONSENT_KEY, 'accepted');

@@ -66,6 +66,8 @@ const EditEvent: React.FC = () => {
   const [event, setEvent] = useState<Event | null>(null);
   const zone = eventZone(event?.timeZone);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [reopen, setReopen] = useState(false);
   const [formData, setFormData] = useState<EventFormData>({
@@ -221,6 +223,7 @@ const EditEvent: React.FC = () => {
     if (!id || !user?.id) return;
 
     const loadEvent = async () => {
+      setLoadFailed(false);
       try {
         const eventData = await EventService.getEventById(id, user.id);
         if (eventData) {
@@ -260,12 +263,13 @@ const EditEvent: React.FC = () => {
         setLoading(false);
       } catch (error: any) {
         console.error('Błąd podczas ładowania wydarzenia:', error);
+        setLoadFailed(true);
         setLoading(false);
       }
     };
 
     loadEvent();
-  }, [id, user?.id]);
+  }, [id, user?.id, loadAttempt]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -297,8 +301,13 @@ const EditEvent: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-    if (!file.type.startsWith('image/')) {
+    // Te same warunki co w storage.rules.
+    if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/.test(file.type)) {
       setToast({ message: tr('Wybierz plik graficzny.'), type: 'error' });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setToast({ message: tr('Zdjęcie może mieć najwyżej 10 MB.'), type: 'error' });
       return;
     }
     setFormData(prev => ({ ...prev, image: file, coverSource: 'photo' }));
@@ -448,10 +457,27 @@ const EditEvent: React.FC = () => {
     return (
       <div className="pp-field-error edit-event__error">
         <AlertTriangle size={48} />
-        <h2>{tr('Nie znaleziono wydarzenia')}</h2>
-        <p>
-          {tr('Wydarzenie o podanym ID nie istnieje lub nie masz do niego dostępu.')}
-        </p>
+        <h2>
+          {loadFailed
+            ? tr('Nie udało się wczytać wydarzenia')
+            : tr('Nie znaleziono wydarzenia')}
+        </h2>
+        {loadFailed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setLoadAttempt(attempt => attempt + 1);
+            }}
+            className="pp-btn pp-btn--primary"
+          >
+            {tr('Spróbuj ponownie')}
+          </button>
+        ) : (
+          <p>
+            {tr('Wydarzenie o podanym ID nie istnieje lub nie masz do niego dostępu.')}
+          </p>
+        )}
         <button
           type="button"
           onClick={() => navigate('/dashboard/events')}

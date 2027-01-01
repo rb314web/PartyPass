@@ -122,7 +122,7 @@ export class AuthService {
 
       // Create user profile in Firestore
       const userProfile = newProfile(Timestamp.now(), {
-        email: userData.email,
+        email: firebaseUser.email ?? userData.email,
         firstName: userData.firstName,
         lastName: userData.lastName,
         requestedPlan: userData.planType,
@@ -130,8 +130,11 @@ export class AuthService {
 
       await setDoc(doc(db, COLLECTIONS.USERS, firebaseUser.uid), userProfile);
 
-      // Send email verification
-      await sendEmailVerification(firebaseUser);
+      // Konto i profil już istnieją, więc brak tej wiadomości nie może wyglądać jak
+      // nieudana rejestracja. Link wysyłamy ponownie przy pierwszej wysyłce zaproszeń.
+      await sendEmailVerification(firebaseUser).catch(error =>
+        console.warn('Nie wysłano wiadomości weryfikacyjnej:', error?.code)
+      );
 
       // Return user data
       return this.convertFirebaseUserToUser(firebaseUser.uid, userProfile);

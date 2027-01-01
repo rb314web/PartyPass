@@ -1221,6 +1221,33 @@ test('zmiana terminu zakończonego wydarzenia wymaga świadomego wznowienia', as
   });
 });
 
+test('przesunięcie terminu w formularzu przedłuża wysłany link RSVP', async ({ page }) => {
+  const { uid } = await login(page);
+  const date = new Date(Date.now() + 86400000);
+  const event = await db.collection('events').add({
+    userId: uid, title: 'Przesunięte', location: 'Toruń', description: 'Spotkanie',
+    date, createdAt: new Date(), updatedAt: new Date(), timeZone: 'Europe/Warsaw',
+    status: 'active', maxGuests: 10, guestCount: 0,
+  });
+  const link = await db.collection('rsvpTokens').add({
+    eventId: event.id, eventGuestId: 'guest-' + event.id, token: crypto.randomUUID(),
+    createdAt: new Date(), expiresAt: date,
+  });
+  await page.goto('/dashboard/events/edit/' + event.id);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'duze.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
+  });
+  await expect(page.getByText('Zdjęcie może mieć najwyżej 10 MB.')).toBeVisible();
+  await page.locator('#date').fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(page.locator('[data-state="active"]')).toBeVisible();
+  await expect.poll(async () => {
+    const [saved, sent] = await Promise.all([event.get(), link.get()]);
+    return sent.get('expiresAt').toMillis() === saved.get('date').toMillis() &&
+      saved.get('date').toMillis() > date.getTime();
+  }, { timeout: 15000 }).toBe(true);
+});
+
 test('starszy formularz nie nadpisuje nowego terminu ani anulowania', async ({ page }) => {
   const { uid } = await login(page);
   const event = await db.collection('events').add({

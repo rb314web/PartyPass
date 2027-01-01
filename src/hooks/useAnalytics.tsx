@@ -34,9 +34,11 @@ export const initAnalytics = () => {
   document.head.appendChild(script);
 
   window.dataLayer = window.dataLayer || [];
-  function gtag(...args: any[]) {
-    window.dataLayer.push(args);
-  }
+  // gtag.js przetwarza tylko obiekt `arguments`, zwykłą tablicę pomija.
+  const gtag: (...args: any[]) => void = function () {
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer.push(arguments);
+  };
   gtag('js', new Date());
   gtag('config', GA_TRACKING_ID, {
     page_title: document.title,

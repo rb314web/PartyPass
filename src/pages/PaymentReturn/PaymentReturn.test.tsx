@@ -19,3 +19,11 @@ it('shows manual review immediately instead of polling a conflicting payment',as
   expect(screen.getByRole('button',{name:'Kontynuuj'})).toBeEnabled();
   expect(getDocFromServer).toHaveBeenCalledTimes(1);
 });
+
+it('does not report a failed payment when its status cannot be read',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{});
+  vi.mocked(getDocFromServer).mockRejectedValue(Object.assign(new Error('denied'),{code:'permission-denied'}));
+  render(<MemoryRouter initialEntries={['/payment/return?OrderID=order42']}><PaymentReturn/></MemoryRouter>);
+  expect(await screen.findByText(/Zanim zapłacisz ponownie/)).toBeVisible();
+  expect(screen.queryByText('Płatność nieudana')).toBeNull();
+});
