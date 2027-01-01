@@ -9,6 +9,7 @@ import {
   getYearlyDiscountPercent,
   type PlanCatalogEntry,
 } from '../../../constants/plans';
+import { paymentsEnabled } from '../../../config/payments';
 import type { PlanType } from '../../../services/firebase/planLimitsService';
 import {
   trackLandingCtaClick,
@@ -53,15 +54,22 @@ const PricingPlans: React.FC = () => {
 
   const currentPlanId = user ? ((user.planType as PlanType | undefined) ?? 'starter') : null;
 
+  // Bez płatności online Pro też uzgadniamy przez formularz kontaktowy.
+  const needsContact = (planId: PlanType) =>
+    planId === 'enterprise' ||
+    (planId === 'pro' && planId !== currentPlanId && !paymentsEnabled());
+
   const getCtaLabel = (planId: PlanType) =>
     planId === currentPlanId
       ? t('landing.pricing.currentPlan')
-      : t(`landing.pricing.cta.${planId}`);
+      : planId === 'pro' && needsContact(planId)
+        ? t('landing.pricing.cta.contact')
+        : t(`landing.pricing.cta.${planId}`);
 
   const handleSelectPlan = (plan: PlanCatalogEntry) => {
-    if (plan.id === 'enterprise') {
+    if (needsContact(plan.id)) {
       trackLandingPricingSelect(plan.id, 'contact');
-      trackLandingCtaClick('pricing', 'contact_enterprise', plan.id);
+      trackLandingCtaClick('pricing', `contact_${plan.id}`, plan.id);
       // Sekcja kontaktu ładuje się lazy — helper czeka na nią zamiast przewijać do skeletonu.
       const { found, cancel } = scrollToSectionWhenReady('contact');
       if (found) return;

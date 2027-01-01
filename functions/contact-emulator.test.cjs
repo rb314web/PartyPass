@@ -983,12 +983,12 @@ test('concurrent retries deliver one email per dispatch and guest', async t => {
   // Oba dni, aby zmiana daty UTC w trakcie testu nie ominęła limitu.
   for (const shift of [0, 86400000]) {
     const day = new Date(Date.now() + shift).toISOString().slice(0, 10);
-    await db.doc('emailUsage/' + day + '-' + owner).set({ userId: owner, count: 100 });
+    await db.doc('emailUsage/' + day + '-' + owner).set({ userId: owner, count: 30 });
   }
   payload.dispatchId = randomUUID();
   payload.invitations[0].previousDispatchId = (await db.doc('guests/' + eventGuestId).get())
     .get('manualEmail.invitation.id');
-  assert.match((await send()).results[0].error, /dzienny limit 100/);
+  assert.match((await send()).results[0].error, /dzienny limit 30/);
   assert.equal(post.mock.callCount(), 2);
 });
 

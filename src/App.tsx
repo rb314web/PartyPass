@@ -32,6 +32,7 @@ const Landing = lazy(() => import('./pages/Landing/Landing'));
 const Login = lazy(() => import('./components/auth/Login/Login'));
 const Register = lazy(() => import('./components/auth/Register/Register'));
 const ForgotPassword = lazy(() => import('./components/auth/ForgotPassword/ForgotPassword'));
+const AuthAction = lazy(() => import('./pages/AuthAction/AuthAction'));
 const Terms = lazy(() => import('./pages/Legal/Terms'));
 const Privacy = lazy(() => import('./pages/Legal/Privacy'));
 const Rodo = lazy(() => import('./pages/Legal/Rodo'));
@@ -94,6 +95,10 @@ function AppContent() {
                       <Route path="/login" element={<Login />} />
                       <Route path="/register" element={<Register />} />
                       <Route path="/forgot-password" element={<ForgotPassword />} />
+                    </Route>
+                    {/* Linki z wiadomości Firebase Auth, także dla zalogowanych */}
+                    <Route element={<AuthShell />}>
+                      <Route path="/auth/action" element={<AuthAction />} />
                     </Route>
                     <Route path="/terms" element={<Terms />} />
                     <Route path="/privacy" element={<Privacy />} />

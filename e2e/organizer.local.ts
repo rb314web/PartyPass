@@ -1408,6 +1408,28 @@ test('logowanie wraca do otwartej strony i odtwarza brakujący profil', async ({
   });
 });
 
+test('link z maila potwierdza adres i otwiera panel z komunikatem', async ({ page }) => {
+  const { uid, email } = await login(page);
+  await app.auth().updateUser(uid, { emailVerified: false });
+  await page.reload();
+  const banner = page.locator('.verify-email');
+  await expect(banner).toContainText('Potwierdź adres');
+  await banner.getByRole('button', { name: 'Wyślij link ponownie' }).click();
+  await expect(banner).toContainText('Wysłaliśmy nowy link');
+  const { oobCodes } = await (
+    await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-partypass/oobCodes')
+  ).json();
+  const { oobCode } = oobCodes.findLast(
+    (sent: { email: string; requestType: string }) =>
+      sent.email === email && sent.requestType === 'VERIFY_EMAIL'
+  );
+  await page.goto('/auth/action?mode=verifyEmail&lang=pl&oobCode=' + oobCode);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByText('Adres e-mail potwierdzony')).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  expect((await app.auth().getUser(uid)).emailVerified).toBe(true);
+});
+
 test('zmiana i usuwanie konta pokazują wynik bez zamykania formularza', async ({ page }) => {
   const owner = await login(page);
   await page.goto('/dashboard/settings');

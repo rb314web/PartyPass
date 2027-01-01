@@ -63,6 +63,7 @@
     "lastNamePlaceholder": "Smith",
     "confirmPassword": "Confirm password",
     "planActivation": "Your account starts on the free Starter plan. Activate a paid plan after registration in the Plan tab.",
+    "planActivationContact": "Your account starts on the free Starter plan. To move to a paid plan, write to us from the Plan tab after registration.",
     "choosePlan": "Choose a plan",
     "popular": "Popular",
     "acceptTerms": "I accept the <1>terms</1> and <2>privacy policy</2>",
@@ -108,11 +109,7 @@
         "subtitle": "See who’s coming and plan your next gathering.",
         "feature1": "Instant access to all your events",
         "feature2": "Live RSVP tracking and guest lists",
-        "feature3": "Secure sign-in with Google or email",
-        "statEvents": "Events hosted",
-        "statEventsValue": "10,000+",
-        "statRsvp": "Avg. response rate",
-        "statRsvpValue": "94%"
+        "feature3": "Secure sign-in with Google or email"
       },
       "register": {
         "eyebrow": "Start for free",
@@ -120,24 +117,39 @@
         "subtitle": "Create an event, share a link and track replies.",
         "feature1": "Beautiful RSVP page in under 5 minutes",
         "feature2": "Starter plan free — no credit card",
-        "feature3": "Grow from birthdays to corporate events",
-        "statEvents": "Events hosted",
-        "statEventsValue": "10,000+",
-        "statRsvp": "Avg. response rate",
-        "statRsvpValue": "94%"
+        "feature3": "Grow from birthdays to corporate events"
       },
       "forgot": {
         "eyebrow": "Account recovery",
         "title": "We'll get you back in quickly",
-        "subtitle": "Password resets are secure and expire after 24 hours.",
+        "subtitle": "We'll send you a single-use link. If it expires, you can request a new one.",
         "feature1": "Reset link sent to your inbox",
         "feature2": "Works with email and Google accounts",
-        "feature3": "Need help? Contact our support team",
-        "statEvents": "Events hosted",
-        "statEventsValue": "10,000+",
-        "statRsvp": "Avg. response rate",
-        "statRsvpValue": "94%"
+        "feature3": "Need help? Contact our support team"
       }
+    },
+    "action": {
+      "working": {
+        "title": "Confirming your address",
+        "subtitle": "This will take a moment."
+      },
+      "confirmed": {
+        "title": "Address confirmed",
+        "subtitle": "Your account is ready.",
+        "message": "Your email address is confirmed. Sign in to send invitations."
+      },
+      "expired": {
+        "title": "This link no longer works",
+        "subtitle": "It may have expired or already been used.",
+        "message": "Sign in. If your address still needs confirming, you can send a new link from the dashboard."
+      },
+      "failed": {
+        "title": "We couldn't confirm your address",
+        "subtitle": "Check your internet connection.",
+        "message": "Something interrupted the confirmation. Try again."
+      },
+      "toLogin": "Sign in",
+      "toDashboard": "Go to dashboard"
     }
   },
   "plans": {
@@ -163,8 +175,7 @@
     },
     "limitations": {
       "starter": [
-        "No SMS notifications",
-        "No advanced analytics"
+        "No SMS notifications"
       ]
     }
   },
@@ -208,7 +219,7 @@
         "meetup": {
           "tag": "Meetup",
           "title": "A QR code on every invitation",
-          "text": "Every attendee gets a personal RSVP link and a downloadable QR code — print it on an invitation or poster (Pro plan)."
+          "text": "Every attendee gets a personal RSVP link and a downloadable QR code — print it on an invitation or poster."
         },
         "gala": {
           "tag": "Gala",
@@ -306,7 +317,8 @@
       "cta": {
         "starter": "Start for free",
         "pro": "Choose Pro",
-        "enterprise": "Contact us"
+        "enterprise": "Contact us",
+        "contact": "Write to us"
       },
       "plans": {
         "starter": {
@@ -314,9 +326,9 @@
             "1 event",
             "Up to 10 guests",
             "Up to 50 contacts",
-            "Basic email invitations",
-            "RSVP link for guests",
-            "Basic statistics"
+            "Email invitations with your own message",
+            "RSVP link and QR code for guests",
+            "Statistics and analytics"
           ]
         },
         "pro": {
@@ -324,10 +336,8 @@
             "Up to 50 events total",
             "Up to 500 guests total",
             "Up to 1,000 contacts",
-            "Personalized invitations",
+            "Everything in Starter",
             "Paid SMS with separate activation",
-            "Advanced analytics",
-            "QR codes for guests",
             "Priority support"
           ]
         },
@@ -336,7 +346,7 @@
             "Unlimited events",
             "Unlimited guests",
             "Unlimited contacts",
-            "Advanced analytics",
+            "Everything in Pro",
             "Priority support"
           ]
         }
@@ -350,7 +360,7 @@
       "items": {
         "freePlan": {
           "question": "Is PartyPass free?",
-          "answer": "Yes — the Starter plan is free and lets you start organizing events without a credit card. Pro and Enterprise add higher limits and features for larger events."
+          "answer": "Yes — the Starter plan is free and lets you start organizing events without a credit card. Pro and Enterprise add higher limits and priority support."
         },
         "guestAccount": {
           "question": "Do guests need to create an account?",
@@ -362,7 +372,7 @@
         },
         "changePlan": {
           "question": "Can I change my plan later?",
-          "answer": "From Starter, you can buy Pro or Enterprise. You can choose a new plan when the paid period ends. Changes are unavailable during that period."
+          "answer": "Yes. From Starter, you can move to Pro or Enterprise in the Plan tab of your dashboard. You can choose a new plan when the paid period ends. Changes are unavailable during that period."
         },
         "rsvpLink": {
           "question": "How does the RSVP link work?",
@@ -693,7 +703,9 @@
       "deadlineHint": {
         "passed": "The deadline to submit a response has passed.",
         "active": "You can change your response until {{deadline}}."
-      }
+      },
+      "privacy": "The event organizer will see your reply and the details you provide. The organizer is responsible for processing them, and PartyPass stores them on their behalf. Dietary information is optional.",
+      "privacyLink": "GDPR notice"
     },
     "eventDetails": {
       "getReady": "Get ready",

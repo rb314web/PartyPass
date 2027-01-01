@@ -63,6 +63,7 @@
     "lastNamePlaceholder": "Kowalski",
     "confirmPassword": "Potwierdź hasło",
     "planActivation": "Konto rozpoczyna się od bezpłatnego planu Starter. Płatny plan aktywujesz po rejestracji w zakładce Plan.",
+    "planActivationContact": "Konto rozpoczyna się od bezpłatnego planu Starter. Aby przejść na płatny plan, napisz do nas po rejestracji w zakładce Plan.",
     "choosePlan": "Wybierz plan",
     "popular": "Popularne",
     "acceptTerms": "Akceptuję <1>regulamin</1> i <2>politykę prywatności</2>",
@@ -108,11 +109,7 @@
         "subtitle": "Sprawdź, kto potwierdził obecność, i zaplanuj kolejne spotkanie.",
         "feature1": "Natychmiastowy dostęp do wszystkich wydarzeń",
         "feature2": "RSVP na żywo i listy gości",
-        "feature3": "Bezpieczne logowanie e-mailem lub Google",
-        "statEvents": "Zorganizowanych wydarzeń",
-        "statEventsValue": "10 000+",
-        "statRsvp": "Średnia frekwencja RSVP",
-        "statRsvpValue": "94%"
+        "feature3": "Bezpieczne logowanie e-mailem lub Google"
       },
       "register": {
         "eyebrow": "Zacznij za darmo",
@@ -120,24 +117,39 @@
         "subtitle": "Utwórz wydarzenie, wyślij gościom link i zbieraj odpowiedzi.",
         "feature1": "Piękna strona RSVP w mniej niż 5 minut",
         "feature2": "Plan Starter gratis — bez karty",
-        "feature3": "Od urodzin po eventy firmowe",
-        "statEvents": "Zorganizowanych wydarzeń",
-        "statEventsValue": "10 000+",
-        "statRsvp": "Średnia frekwencja RSVP",
-        "statRsvpValue": "94%"
+        "feature3": "Od urodzin po eventy firmowe"
       },
       "forgot": {
         "eyebrow": "Odzyskiwanie konta",
         "title": "Szybko wrócisz do swoich wydarzeń",
-        "subtitle": "Link resetujący jest bezpieczny i wygasa po 24 godzinach.",
+        "subtitle": "Wyślemy Ci jednorazowy link. Jeśli wygaśnie, poprosisz o nowy.",
         "feature1": "Link wysyłamy na Twój e-mail",
         "feature2": "Działa z kontem e-mail i Google",
-        "feature3": "Potrzebujesz pomocy? Napisz do nas",
-        "statEvents": "Zorganizowanych wydarzeń",
-        "statEventsValue": "10 000+",
-        "statRsvp": "Średnia frekwencja RSVP",
-        "statRsvpValue": "94%"
+        "feature3": "Potrzebujesz pomocy? Napisz do nas"
       }
+    },
+    "action": {
+      "working": {
+        "title": "Potwierdzamy adres",
+        "subtitle": "To potrwa chwilę."
+      },
+      "confirmed": {
+        "title": "Adres potwierdzony",
+        "subtitle": "Konto jest gotowe.",
+        "message": "Adres e-mail potwierdzony. Zaloguj się, aby wysyłać zaproszenia."
+      },
+      "expired": {
+        "title": "Link już nie działa",
+        "subtitle": "Mógł wygasnąć albo został już użyty.",
+        "message": "Zaloguj się. Jeśli adres nadal wymaga potwierdzenia, w panelu wyślesz nowy link."
+      },
+      "failed": {
+        "title": "Nie udało się potwierdzić adresu",
+        "subtitle": "Sprawdź połączenie z internetem.",
+        "message": "Coś przerwało potwierdzanie. Spróbuj jeszcze raz."
+      },
+      "toLogin": "Zaloguj się",
+      "toDashboard": "Przejdź do panelu"
     }
   },
   "plans": {
@@ -163,8 +175,7 @@
     },
     "limitations": {
       "starter": [
-        "Brak powiadomień SMS",
-        "Brak zaawansowanej analityki"
+        "Brak powiadomień SMS"
       ]
     }
   },
@@ -208,7 +219,7 @@
         "meetup": {
           "tag": "Meetup",
           "title": "Kod QR na każdym zaproszeniu",
-          "text": "Każdy uczestnik ma własny link RSVP i kod QR do pobrania — wydrukujesz go na zaproszeniu lub plakacie (plan Pro)."
+          "text": "Każdy uczestnik ma własny link RSVP i kod QR do pobrania — wydrukujesz go na zaproszeniu lub plakacie."
         },
         "gala": {
           "tag": "Gala",
@@ -306,7 +317,8 @@
       "cta": {
         "starter": "Rozpocznij za darmo",
         "pro": "Wybierz Pro",
-        "enterprise": "Skontaktuj się"
+        "enterprise": "Skontaktuj się",
+        "contact": "Napisz do nas"
       },
       "plans": {
         "starter": {
@@ -314,9 +326,9 @@
             "1 wydarzenie",
             "Do 10 gości",
             "Do 50 kontaktów",
-            "Podstawowe zaproszenia e-mail",
-            "Link RSVP dla gości",
-            "Podstawowe statystyki"
+            "Zaproszenia e-mail z własną treścią",
+            "Link RSVP i kod QR dla gości",
+            "Statystyki i analityka"
           ]
         },
         "pro": {
@@ -324,10 +336,8 @@
             "Do 50 wydarzeń łącznie",
             "Do 500 gości łącznie",
             "Do 1000 kontaktów",
-            "Spersonalizowane zaproszenia",
+            "Wszystko z planu Starter",
             "Płatne SMS-y po osobnej aktywacji",
-            "Zaawansowana analityka",
-            "Kody QR dla gości",
             "Priorytetowe wsparcie"
           ]
         },
@@ -336,7 +346,7 @@
             "Nieograniczone wydarzenia",
             "Nieograniczona liczba gości",
             "Nieograniczona liczba kontaktów",
-            "Zaawansowana analityka",
+            "Wszystko z planu Pro",
             "Priorytetowe wsparcie"
           ]
         }
@@ -350,7 +360,7 @@
       "items": {
         "freePlan": {
           "question": "Czy PartyPass jest darmowy?",
-          "answer": "Tak — plan Starter jest bezpłatny i pozwala rozpocząć organizację wydarzeń bez karty płatniczej. Plany Pro i Enterprise dodają większe limity oraz funkcje dla większych eventów."
+          "answer": "Tak — plan Starter jest bezpłatny i pozwala rozpocząć organizację wydarzeń bez karty płatniczej. Plany Pro i Enterprise dodają większe limity i priorytetowe wsparcie."
         },
         "guestAccount": {
           "question": "Czy goście muszą zakładać konto?",
@@ -362,7 +372,7 @@
         },
         "changePlan": {
           "question": "Czy mogę zmienić plan później?",
-          "answer": "W planie Starter możesz kupić Pro lub Enterprise. Po zakończeniu opłaconego okresu możesz wybrać kolejny plan. W trakcie tego okresu zmiana planu jest niedostępna."
+          "answer": "Tak. Z planu Starter możesz przejść na Pro lub Enterprise w zakładce Plan w panelu. Po zakończeniu opłaconego okresu możesz wybrać kolejny plan. W trakcie tego okresu zmiana planu jest niedostępna."
         },
         "rsvpLink": {
           "question": "Jak działa link RSVP?",
@@ -693,7 +703,9 @@
       "deadlineHint": {
         "passed": "Termin na przesłanie odpowiedzi już minął.",
         "active": "Odpowiedź możesz zmieniać do {{deadline}}."
-      }
+      },
+      "privacy": "Odpowiedź i podane dane zobaczy organizator wydarzenia. To on odpowiada za ich przetwarzanie, a PartyPass przechowuje je w jego imieniu. Informacje o diecie są dobrowolne.",
+      "privacyLink": "Informacja RODO"
     },
     "eventDetails": {
       "getReady": "Przygotuj się",

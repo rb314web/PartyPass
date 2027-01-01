@@ -65,7 +65,7 @@
         ]
       },
       {
-        "source": "/@(dashboard|rsvp|payment)/**",
+        "source": "/@(dashboard|rsvp|payment|auth)/**",
         "headers": [
           {
             "key": "X-Frame-Options",

@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { getFirebaseFunctions } from '../config/firebase';
 import { db } from '../config/firestore';
-import { readEnv } from '../config/env';
+import { paymentsEnabled } from '../config/payments';
 
 type Checkout = { endpoint: string; fields: Record<string, string> };
 function payment(snapshot: DocumentSnapshot) {
@@ -29,7 +29,7 @@ function payment(snapshot: DocumentSnapshot) {
 export type Payment = ReturnType<typeof payment>;
 
 const payments = {
-  isConfigured: () => readEnv('PAYMENTS_ENABLED') === 'true',
+  isConfigured: paymentsEnabled,
   async checkout(plan: string, cycle: 'monthly' | 'yearly') {
     const begin = httpsCallable<{ plan: string; cycle: string }, Checkout>(
       await getFirebaseFunctions(),

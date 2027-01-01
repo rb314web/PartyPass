@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
+import { paymentsEnabled } from '../../../config/payments';
 import ErrorBoundary from '../../common/ErrorBoundary/ErrorBoundary';
 import Toast, { Feedback } from '../../common/Toast/Toast';
 import { useToast } from '../../../hooks/useToast';
@@ -464,7 +465,7 @@ const Register: React.FC = () => {
               <div className="gate__field">
                 <span className="gate__label">{t('auth.choosePlan')}</span>
                 {formData.planType !== 'starter' && (
-                  <small>{t('auth.planActivation')}</small>
+                  <small>{t(paymentsEnabled() ? 'auth.planActivation' : 'auth.planActivationContact')}</small>
                 )}
                 <div className="register-flow__plans">
                   {plans.map(plan => (

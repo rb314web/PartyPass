@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import payments from '../../../../services/autopayService';
 import { ContactService } from '../../../../services/firebase/contactService';
 import { EventService } from '../../../../services/firebase/eventService';
@@ -32,7 +33,9 @@ function renderPlan(overrides: Partial<User> = {}) {
   });
   render(
     <QueryClientProvider client={client}>
-      <PlanSettings />
+      <MemoryRouter>
+        <PlanSettings />
+      </MemoryRouter>
     </QueryClientProvider>
   );
   return { user: userEvent.setup() };
@@ -124,17 +127,17 @@ it('displays unlimited usage, paid-through date and payment history for Enterpri
   }
 });
 
-it('keeps checkout disabled when payments are unavailable', async () => {
+it('offers contact instead of checkout when payments are unavailable', async () => {
   vi.mocked(payments.isConfigured).mockReturnValue(false);
   const { user } = renderPlan();
   await user.click(screen.getByRole('tab', { name: 'Porównaj plany' }));
   expect(
-    screen.getByText(/Zakup planów jest obecnie niedostępny/)
+    screen.getByText(/Zakup online nie jest jeszcze dostępny/)
   ).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Kup plan Pro' })).toBeDisabled();
-  expect(
-    screen.getByRole('button', { name: 'Kup plan Enterprise' })
-  ).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /Kup plan/ })).not.toBeInTheDocument();
+  const links = screen.getAllByRole('link', { name: 'Napisz do nas' });
+  expect(links).toHaveLength(2);
+  for (const link of links) expect(link).toHaveAttribute('href', '/dashboard/contact-us');
 });
 
 it('shows the reference and contact path for an order under review', async () => {

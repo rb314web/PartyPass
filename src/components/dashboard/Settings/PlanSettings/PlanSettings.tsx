@@ -2,6 +2,7 @@ import { tr } from '../../../../i18n/tr';
 import { useDateFormats } from '../../../../hooks/useAppearance';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
   Check,
   ChevronRight,
@@ -122,12 +123,15 @@ function PlanCard({
   currentPlan,
   cycle,
   disabled,
+  contact,
   onBuy,
 }: {
   plan: PlanCatalogEntry;
   currentPlan: PlanCatalogEntry;
   cycle: 'monthly' | 'yearly';
   disabled: boolean;
+  /** Bez płatności online plan uzgadniamy przez formularz. */
+  contact: boolean;
   onBuy: () => void;
 }) {
   const isCurrent = plan.id === currentPlan.id;
@@ -178,22 +182,28 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        className={`pp-btn ${canBuy ? 'pp-btn--primary' : 'pp-btn--outline'}`}
-        onClick={onBuy}
-        disabled={!canBuy || disabled}
-      >
-        {isCurrent ? (
-          <>
-            <CircleCheck size={17} aria-hidden="true" /> {tr('Aktualny plan')}
-          </>
-        ) : canBuy ? (
-          tr('Kup plan {{name}}', { name: plan.name })
-        ) : (
-          tr('Zmiana niedostępna')
-        )}
-      </button>
+      {canBuy && contact ? (
+        <Link className="pp-btn pp-btn--primary" to="/dashboard/contact-us">
+          {tr('Napisz do nas')}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className={`pp-btn ${canBuy ? 'pp-btn--primary' : 'pp-btn--outline'}`}
+          onClick={onBuy}
+          disabled={!canBuy || disabled}
+        >
+          {isCurrent ? (
+            <>
+              <CircleCheck size={17} aria-hidden="true" /> {tr('Aktualny plan')}
+            </>
+          ) : canBuy ? (
+            tr('Kup plan {{name}}', { name: plan.name })
+          ) : (
+            tr('Zmiana niedostępna')
+          )}
+        </button>
+      )}
     </article>
   );
 }
@@ -234,7 +244,7 @@ export default function PlanSettings() {
               requestedPlan.id !== 'starter' && (
                 <p className="plan-settings__notice">
                   {tr('Przy rejestracji wybrano plan')}{' '}
-                  <strong>{requestedPlan.name}</strong>{tr('. Aktywujemy go po potwierdzeniu płatności.')}
+                  <strong>{requestedPlan.name}</strong>{payments.isConfigured ? tr('. Aktywujemy go po potwierdzeniu płatności.') : tr('. Napisz do nas, aby go włączyć.')}
                 </p>
               )}
             {index === 0 ? (
@@ -306,7 +316,7 @@ export default function PlanSettings() {
                 </section>
                 {!payments.isConfigured && (
                   <Feedback type="warning">
-                    {tr('Zakup planów jest obecnie niedostępny.')}
+                    {tr('Zakup online nie jest jeszcze dostępny. Napisz do nas, a ustalimy szczegóły planu.')}
                   </Feedback>
                 )}
                 {payments.error && (
@@ -332,6 +342,7 @@ export default function PlanSettings() {
                       currentPlan={currentPlan}
                       cycle={cycle}
                       disabled={payments.isLoading || !payments.isConfigured || !!needsReview}
+                      contact={!payments.isConfigured && !needsReview}
                       onBuy={() =>
                         void payments.initiatePlanPayment(plan.id, cycle)
                       }

@@ -1,5 +1,5 @@
 import { tr } from '../../i18n/tr';
-import { sendEmailVerification } from 'firebase/auth';
+import { refreshVerification, sendVerificationEmail } from './emailVerification';
 import {
   collection,
   getDocs,
@@ -86,16 +86,11 @@ function buildSkippedResults(
     }));
 }
 
-// Serwer czyta potwierdzenie z tokenu, który po kliknięciu linku bywa nieaktualny do godziny.
 async function ensureVerifiedEmail() {
   const user = auth.currentUser;
   if (!user || (await user.getIdTokenResult()).claims.email_verified) return;
-  await user.reload();
-  if (user.emailVerified) {
-    await user.getIdToken(true);
-    return;
-  }
-  const resent = await sendEmailVerification(user).then(
+  if (await refreshVerification(user)) return;
+  const resent = await sendVerificationEmail(user).then(
     () => true,
     () => false
   );

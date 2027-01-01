@@ -1687,5 +1687,12 @@
   "przypomnienie wysłane": "reminder sent",
   "nie udało się wysłać przypomnienia": "couldn't send the reminder",
   "zaproszenie wysłane": "invitation sent",
-  "nie udało się wysłać zaproszenia": "couldn't send the invitation"
+  "nie udało się wysłać zaproszenia": "couldn't send the invitation",
+  "Zakup online nie jest jeszcze dostępny. Napisz do nas, a ustalimy szczegóły planu.": "Online checkout is not available yet. Write to us and we will arrange your plan.",
+  ". Napisz do nas, aby go włączyć.": ". Write to us to turn it on.",
+  "Wysłaliśmy nowy link na {{email}}. Sprawdź też spam.": "We sent a new link to {{email}}. Check your spam folder too.",
+  "Nie udało się wysłać linku. Spróbuj ponownie za kilka minut.": "The link could not be sent. Try again in a few minutes.",
+  "Potwierdź adres {{email}}, aby wysyłać zaproszenia. Link znajdziesz w swojej skrzynce.": "Confirm {{email}} to send invitations. The link is in your inbox.",
+  "Wyślij link ponownie": "Resend link",
+  "Adres e-mail potwierdzony. Możesz już wysyłać zaproszenia.": "Email address confirmed. You can now send invitations."
 }

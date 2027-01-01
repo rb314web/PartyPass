@@ -947,6 +947,12 @@ const InvitationPage: React.FC = () => {
                   ? t('rsvp.form.deadlineHint.passed')
                   : t('rsvp.form.deadlineHint.active', { deadline: deadlineLabel })}
               </p>
+              <p className="rsvp-form-card__hint">
+                {t('rsvp.form.privacy')}{' '}
+                <a href="/rodo" target="_blank" rel="noopener noreferrer">
+                  {t('rsvp.form.privacyLink')}
+                </a>
+              </p>
             </div>
           </form>
         </aside>

@@ -4,6 +4,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Sidebar from '../../components/dashboard/Sidebar/Sidebar';
 import UnifiedHeader from '../../components/common/UnifiedHeader/UnifiedHeader';
+import VerifyEmailBanner from '../../components/dashboard/VerifyEmailBanner/VerifyEmailBanner';
 import PageTransition from '../../components/common/PageTransition/PageTransition';
 import ErrorBoundary from '../../components/common/ErrorBoundary/ErrorBoundary';
 import DashboardRouteFallback from '../../components/dashboard/DashboardRouteFallback/DashboardRouteFallback';
@@ -64,6 +65,7 @@ const Dashboard: React.FC = () => {
         />
 
         <div className="dashboard__content" tabIndex={-1}>
+          <VerifyEmailBanner />
           <ErrorBoundary resetKey={location.pathname}>
             <PageTransition location={location}>
               {displayLocation => (

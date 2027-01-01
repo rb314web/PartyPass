@@ -23,6 +23,9 @@ test('a guest can answer and reload an invitation through local Firebase', async
     page.locator('.invite-pass__map .event-location-map__actions')
   ).toBeVisible();
   await page.locator('.rsvp-option--accepted').click();
+  await expect(
+    page.getByRole('link', { name: 'Informacja RODO' })
+  ).toHaveAttribute('href', '/rodo');
   await page.getByText('Przyjdę z osobą towarzyszącą (+1)').click();
   await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
   await expect(

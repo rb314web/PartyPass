@@ -9,7 +9,6 @@ import {
   updatePassword,
   deleteUser,
   onAuthStateChanged,
-  sendEmailVerification,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
   EmailAuthProvider,
@@ -24,6 +23,7 @@ import {
 import { auth, getFirebaseStorage } from '../../config/firebase';
 import { FirebaseUser as AppUser, COLLECTIONS } from '../../types/firebase';
 import { User } from '../../types';
+import { sendVerificationEmail, setAuthEmailLanguage } from './emailVerification';
 
 export interface AuthError {
   code: string;
@@ -132,7 +132,7 @@ export class AuthService {
 
       // Konto i profil już istnieją, więc brak tej wiadomości nie może wyglądać jak
       // nieudana rejestracja. Link wysyłamy ponownie przy pierwszej wysyłce zaproszeń.
-      await sendEmailVerification(firebaseUser).catch(error =>
+      await sendVerificationEmail(firebaseUser).catch(error =>
         console.warn('Nie wysłano wiadomości weryfikacyjnej:', error?.code)
       );
 
@@ -384,6 +384,7 @@ export class AuthService {
   // Reset password
   static async resetPassword(email: string): Promise<void> {
     try {
+      setAuthEmailLanguage();
       await sendPasswordResetEmail(auth, email);
     } catch (error: any) {
       throw this.handleAuthError(error);

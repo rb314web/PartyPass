@@ -1,6 +1,9 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PricingPlans from './PricingPlans';
+import { paymentsEnabled } from '../../../config/payments';
+
+vi.mock('../../../config/payments', () => ({ paymentsEnabled: vi.fn(() => true) }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', () => ({
@@ -137,6 +140,24 @@ describe('PricingPlans', () => {
     fireEvent.click(screen.getByRole('button', { name: /wybierz pro/i }));
 
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard/plan');
+  });
+
+  it('sends visitors to the contact form for Pro while online payments are off', () => {
+    vi.mocked(paymentsEnabled).mockReturnValue(false);
+    const contact = document.createElement('section');
+    contact.id = 'contact';
+    contact.scrollIntoView = vi.fn();
+    document.body.appendChild(contact);
+
+    render(<PricingPlans />);
+    expect(screen.queryByRole('button', { name: /wybierz pro/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /napisz do nas/i }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(contact.scrollIntoView).toHaveBeenCalled();
+
+    document.body.removeChild(contact);
+    vi.mocked(paymentsEnabled).mockReturnValue(true);
   });
 
   it('stays on the page for enterprise while contact section is still a skeleton', () => {

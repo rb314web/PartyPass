@@ -70,17 +70,6 @@ const AuthCanvas: React.FC<AuthCanvasProps> = ({
                   </li>
                 ))}
               </ul>
-
-              <dl className="gate__intro-stats">
-                <div>
-                  <dd>{t(`auth.showcase.${showcase}.statEventsValue`)}</dd>
-                  <dt>{t(`auth.showcase.${showcase}.statEvents`)}</dt>
-                </div>
-                <div>
-                  <dd>{t(`auth.showcase.${showcase}.statRsvpValue`)}</dd>
-                  <dt>{t(`auth.showcase.${showcase}.statRsvp`)}</dt>
-                </div>
-              </dl>
             </aside>
           )}
 
