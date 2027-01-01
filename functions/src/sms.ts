@@ -204,10 +204,24 @@ export async function sendSms(
         }
       )
       .catch(() => null);
-    if (
-      !response?.data?.sid ||
-      ['failed', 'undelivered'].includes(response.data.status)
-    )
+    const accepted =
+      !!response?.data?.sid &&
+      !['failed', 'undelivered'].includes(response.data.status);
+    // Lista gości pokazuje organizatorowi wynik ostatniej próby.
+    try {
+      await db
+        .collection('guests')
+        .doc(eventGuestId)
+        .update({
+          ['smsStatus.' + kind]: {
+            status: accepted ? 'sent' : 'failed',
+            at: new Date(),
+          },
+        });
+    } catch {
+      functions.logger.warn('Nie zapisano statusu SMS gościa');
+    }
+    if (!accepted)
       return failed(
         'Brak potwierdzenia z Twilio. Kolejna próba jest zablokowana do końca dnia UTC.'
       );

@@ -69,6 +69,10 @@ test('SMS reserves only confirmed numbers and skips changes without using quota'
   assert.equal(result.skipped, 1);
   assert.deepEqual(calls, ['+48501222333']);
   assert.equal((await usage()).docs[0].get('count'), 1);
+  const sentTo = index =>
+    db.doc('guests/' + recipients[index].eventGuestId).get();
+  assert.equal((await sentTo(0)).get('smsStatus.reminder.status'), 'sent');
+  assert.equal((await sentTo(1)).get('smsStatus'), undefined);
 
   const id = randomUUID();
   const standalone = db.doc('guests/' + id);

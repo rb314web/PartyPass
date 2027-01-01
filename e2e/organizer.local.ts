@@ -397,6 +397,8 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
     pendingCount: 1,
   });
 
+  await expect(page.getByText('Nie wysłano jeszcze zaproszenia')).toBeVisible();
+
   const guest = await browser.newPage({ locale: 'pl-PL' });
   try {
     await localOnly(guest);
@@ -426,6 +428,16 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
       'data-status',
       'accepted'
     );
+    // Wynik wysyłki pojawia się przy gościu bez odświeżania strony.
+    const invited = (await db.collection('guests').where('eventId', '==', event.id).get()).docs.find(row => row.get('contactId'))!;
+    const sent = { status: 'sent', at: new Date() };
+    await invited.ref.update({
+      manualEmail: { invitation: { id: 'test', ...sent }, reminder: { id: 'test2', ...sent, status: 'failed' } },
+      smsStatus: { invitation: sent },
+    });
+    await expect(page.getByText('E-mail: zaproszenie wysłane')).toBeVisible();
+    await expect(page.getByText('SMS: zaproszenie wysłane')).toBeVisible();
+    await page.locator('.event-details__guests').screenshot({ path: test.info().outputPath('goscie.png') });
     expect((await event.get()).data()).toMatchObject({
       guestCount: 2,
       acceptedCount: 2,

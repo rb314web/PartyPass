@@ -622,6 +622,26 @@
     overflow-wrap: anywhere;
   }
 
+  &__guest-sent {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+
+    svg {
+      flex-shrink: 0;
+    }
+
+    &--sent {
+      color: var(--text-secondary);
+    }
+
+    &--failed {
+      color: var(--color-error);
+    }
+  }
+
   &__guest-controls {
     display: flex;
     align-items: center;

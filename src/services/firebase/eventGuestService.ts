@@ -216,6 +216,10 @@ export class EventGuestService {
       partyVersion: Number(eventGuestData.partyVersion ?? 0),
       replyVersion: Number(eventGuestData.replyVersion ?? 0),
       manualEmail: eventGuestData.manualEmail as EventGuest['manualEmail'],
+      smsStatus: eventGuestData.smsStatus as EventGuest['smsStatus'],
+      lastInvitationSentAt: (
+        eventGuestData.lastInvitationSentAt as Timestamp | undefined
+      )?.toDate(),
       checkedInCount: Number(eventGuestData.checkedInCount ?? 0),
       eventId: eventGuestData.eventId as string,
       contactId: eventGuestData.contactId as string | undefined,

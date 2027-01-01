@@ -93,6 +93,12 @@ export interface PartyMember {
 export type ManualEmail = Partial<Record<InvitationKind, {
   id: string;
   status: 'pending' | 'sent' | 'failed';
+  at?: { toDate(): Date };
+}>>;
+/** Ostatni wynik SMS-a dla każdego rodzaju wiadomości. Zapisuje go serwer. */
+export type SmsStatus = Partial<Record<InvitationKind, {
+  status: 'sent' | 'failed';
+  at?: { toDate(): Date };
 }>>;
 
 export interface EventGuest {
@@ -104,6 +110,8 @@ export interface EventGuest {
   phoneConflict?: boolean;
   partyVersion?: number;
   manualEmail?: ManualEmail;
+  smsStatus?: SmsStatus;
+  lastInvitationSentAt?: Date;
   checkedInCount?: number;
   id: string;
   eventId: string;

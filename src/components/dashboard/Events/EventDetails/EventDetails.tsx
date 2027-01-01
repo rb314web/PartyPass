@@ -50,6 +50,7 @@ import {
   getExpectedAttendanceFromGuests,
 } from '../../../../utils/partyInvitationUtils';
 import EventGuestPartyDisplay from './EventGuestPartyDisplay';
+import GuestSendStatus from './GuestSendStatus';
 import { useAuth } from '../../../../hooks/useAuth';
 import type { DuplicateEventData } from '../DuplicateEventModal/DuplicateEventModal';
 import LazyEventLocationMap from './EventLocationMap/LazyEventLocationMap';
@@ -838,6 +839,7 @@ const EventDetailsView: React.FC = () => {
                   {eventGuest.missingInvitationDate && <small role="status">{tr('Brak daty zaproszenia')}</small>}
                   {eventGuest.ambiguousCompanion && <small role="status">{tr('Możliwy dodatkowy wpis osoby towarzyszącej. Sprawdź listę.')}</small>}
                   <div className="event-details__guest-email">{eventGuest.contact.email}</div>
+                  <GuestSendStatus guest={eventGuest} />
                   {eventGuest.phoneConflict && !eventGuest.contactId && (
                     <button
                       type="button"

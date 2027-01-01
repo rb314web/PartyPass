@@ -1681,5 +1681,11 @@
   "Najpierw potwierdź swój adres e-mail.": "Confirm your e-mail address first.",
   "Uzupełnij imię, adres e-mail i wiadomość.": "Enter your name, e-mail address and message.",
   "Nie udało się potwierdzić wysyłki. Wiadomość mogła jednak dotrzeć.": "Delivery couldn't be confirmed. The message may still have arrived.",
-  "Nie potwierdzono wysyłki. Sprawdź historię u dostawcy.": "Delivery not confirmed. Check the provider's history."
+  "Nie potwierdzono wysyłki. Sprawdź historię u dostawcy.": "Delivery not confirmed. Check the provider's history.",
+  "Nie wysłano jeszcze zaproszenia": "Invitation not sent yet",
+  "wysyłka trwa lub wynik jest nieznany": "sending or result unknown",
+  "przypomnienie wysłane": "reminder sent",
+  "nie udało się wysłać przypomnienia": "couldn't send the reminder",
+  "zaproszenie wysłane": "invitation sent",
+  "nie udało się wysłać zaproszenia": "couldn't send the invitation"
 }
