@@ -51,6 +51,8 @@ import {
 } from '../../../../utils/partyInvitationUtils';
 import EventGuestPartyDisplay from './EventGuestPartyDisplay';
 import GuestSendStatus from './GuestSendStatus';
+import GuestInviteButton from './GuestInviteButton';
+import { useRsvpDeadline } from '../../../../hooks/useRsvpDeadline';
 import { useAuth } from '../../../../hooks/useAuth';
 import type { DuplicateEventData } from '../DuplicateEventModal/DuplicateEventModal';
 import LazyEventLocationMap from './EventLocationMap/LazyEventLocationMap';
@@ -111,6 +113,7 @@ const EventDetailsView: React.FC = () => {
   const navigate = useNavigate();
   const display = useDateFormats();
   const { user } = useAuth();  const [event, setEvent] = useState<Event | null>(null);
+  const { closed: rsvpClosed } = useRsvpDeadline(event);
   const [entryOpen, setEntryOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -839,7 +842,17 @@ const EventDetailsView: React.FC = () => {
                   {eventGuest.missingInvitationDate && <small role="status">{tr('Brak daty zaproszenia')}</small>}
                   {eventGuest.ambiguousCompanion && <small role="status">{tr('Możliwy dodatkowy wpis osoby towarzyszącej. Sprawdź listę.')}</small>}
                   <div className="event-details__guest-email">{eventGuest.contact.email}</div>
-                  <GuestSendStatus guest={eventGuest} />
+                  <GuestSendStatus
+                    guest={eventGuest}
+                    action={
+                      event.status === 'active' &&
+                      !rsvpClosed &&
+                      !eventGuest.invitationConflict &&
+                      eventGuest.contact.email?.trim() && (
+                        <GuestInviteButton event={event} guest={eventGuest} onResult={showToast} />
+                      )
+                    }
+                  />
                   {eventGuest.phoneConflict && !eventGuest.contactId && (
                     <button
                       type="button"

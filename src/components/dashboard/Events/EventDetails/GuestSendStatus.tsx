@@ -9,8 +9,14 @@ type Sent = Pick<
   'status' | 'manualEmail' | 'smsStatus' | 'lastInvitationSentAt'
 >;
 
-/** Pokazuje, czy i jak PartyPass powiadomił gościa. */
-const GuestSendStatus: React.FC<{ guest: Sent }> = ({ guest }) => {
+/**
+ * Pokazuje, czy i jak PartyPass powiadomił gościa.
+ * `action` pojawia się tylko wtedy, gdy zaproszenie nie zostało jeszcze wysłane.
+ */
+const GuestSendStatus: React.FC<{ guest: Sent; action?: React.ReactNode }> = ({
+  guest,
+  action,
+}) => {
   const email = guest.manualEmail ?? {};
   const sms = guest.smsStatus ?? {};
   const rows = [
@@ -35,7 +41,8 @@ const GuestSendStatus: React.FC<{ guest: Sent }> = ({ guest }) => {
     return (
       <div className="event-details__guest-sent">
         <MailX size={14} aria-hidden="true" />
-        {tr('Nie wysłano jeszcze zaproszenia')}
+        <span>{tr('Nie wysłano jeszcze zaproszenia')}</span>
+        {action}
       </div>
     );
   }
@@ -63,6 +70,10 @@ const GuestSendStatus: React.FC<{ guest: Sent }> = ({ guest }) => {
               {channel === 'sms' ? 'SMS' : 'E-mail'}: {text}
               {at && ` · ${format(at, 'dd.MM.yyyy HH:mm')}`}
             </span>
+            {channel === 'email' &&
+              kind === 'invitation' &&
+              status === 'failed' &&
+              action}
           </div>
         );
       })}

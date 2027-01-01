@@ -1694,5 +1694,10 @@
   "Nie udało się wysłać linku. Spróbuj ponownie za kilka minut.": "The link could not be sent. Try again in a few minutes.",
   "Potwierdź adres {{email}}, aby wysyłać zaproszenia. Link znajdziesz w swojej skrzynce.": "Confirm {{email}} to send invitations. The link is in your inbox.",
   "Wyślij link ponownie": "Resend link",
-  "Adres e-mail potwierdzony. Możesz już wysyłać zaproszenia.": "Email address confirmed. You can now send invitations."
+  "Adres e-mail potwierdzony. Możesz już wysyłać zaproszenia.": "Email address confirmed. You can now send invitations.",
+  "Zaproszenie wysłane na {{email}}.": "Invitation sent to {{email}}.",
+  "Nie udało się wysłać zaproszenia.": "The invitation could not be sent.",
+  "Wyślij zaproszenie na {{email}}": "Send invitation to {{email}}",
+  "Wyślij ponownie": "Send again",
+  "Wyślij zaproszenie": "Send invitation"
 }

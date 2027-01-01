@@ -401,6 +401,44 @@ test('organizator tworzy wydarzenie i zaprasza gościa, który potwierdza dwa mi
   });
 
   await expect(page.getByText('Nie wysłano jeszcze zaproszenia')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': '*',
+  };
+  const posts: any[] = [];
+  let outcome: 'failed' | 'sent' = 'failed';
+  await page.route('**/sendInvitations', async route => {
+    if (route.request().method() !== 'POST')
+      return route.fulfill({ status: 204, headers: cors });
+    const { data } = route.request().postDataJSON();
+    posts.push(data);
+    const id = data.invitations[0].eventGuestId;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await db.doc('guests/' + id).update({
+      'manualEmail.invitation': { id: data.dispatchId, status: outcome, at: new Date() },
+    });
+    await route.fulfill({
+      headers: cors,
+      json: { result: { sent: 0, failed: 0, skipped: 0, results: [{ eventGuestId: id, status: outcome, error: 'Testowa odmowa' }] } },
+    });
+  });
+  await page.locator('.event-details__guests').screenshot({ path: test.info().outputPath('wyslij.png') });
+  await page.getByRole('button', { name: 'Wyślij zaproszenie', exact: true }).click();
+  await expect(page.getByText('Testowa odmowa')).toBeVisible();
+  outcome = 'sent';
+  await page.getByRole('button', { name: 'Wyślij ponownie' }).click();
+  await expect(page.getByText('Zaproszenie wysłane na guest@example.test.')).toBeVisible();
+  await expect(page.getByText('E-mail: zaproszenie wysłane')).toBeVisible();
+  await expect(page.locator('.event-details__guest-invite')).toHaveCount(0);
+  expect(posts).toHaveLength(2);
+  expect(posts[1]).toMatchObject({
+    eventId: event.id,
+    kind: 'invitation',
+    includeQR: true,
+    invitations: [{ email: 'guest@example.test', rsvpUrl: url }],
+  });
+  await page.unroute('**/sendInvitations');
 
   const guest = await browser.newPage({ locale: 'pl-PL' });
   try {

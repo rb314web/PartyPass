@@ -625,6 +625,7 @@
   &__guest-sent {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
     font-size: 0.8rem;
     color: var(--text-tertiary);
@@ -639,6 +640,34 @@
 
     &--failed {
       color: var(--color-error);
+    }
+  }
+
+  &__guest-invite {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-left: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--border-primary);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+
+    &:hover:not(:disabled) {
+      border-color: var(--color-primary);
+      background: var(--bg-tertiary);
+    }
+
+    &:disabled {
+      cursor: wait;
+      opacity: 0.75;
     }
   }
 

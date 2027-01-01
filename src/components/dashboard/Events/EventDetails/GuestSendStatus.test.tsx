@@ -45,3 +45,27 @@ it('uses the date of older e-mails without details', () => {
   );
   expect(screen.getByText(/E-mail: zaproszenie wysłane/)).toBeInTheDocument();
 });
+
+it('offers sending only while the invitation has not been sent', () => {
+  const action = <button>Wyślij</button>;
+  const { rerender } = render(
+    <GuestSendStatus guest={{ status: 'pending' }} action={action} />
+  );
+  expect(screen.getByRole('button')).toBeInTheDocument();
+  for (const [status, count] of [
+    ['failed', 1],
+    ['pending', 0],
+    ['sent', 0],
+  ] as const) {
+    rerender(
+      <GuestSendStatus
+        guest={{
+          status: 'pending',
+          manualEmail: { invitation: { id: 'a', status, at } },
+        }}
+        action={action}
+      />
+    );
+    expect(screen.queryAllByRole('button')).toHaveLength(count);
+  }
+});
