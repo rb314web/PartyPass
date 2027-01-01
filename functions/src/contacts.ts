@@ -129,7 +129,7 @@ export function guestSnapshot(contact: Data) {
     dietaryRestrictions: contact.dietaryRestrictions || '',
   };
 }
-export const contactCommand = fromApp.https.onCall(
+export const contactCommand = fromApp().https.onCall(
   async (payload, context) => {
     const uid = context.auth?.uid;
     if (!uid || (payload?.userId && payload.userId !== uid))

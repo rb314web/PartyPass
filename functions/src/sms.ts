@@ -43,7 +43,7 @@ function smsConfig(uid: string) {
   return { sid, token, from, origin };
 }
 
-export const smsAvailability = inEurope
+export const smsAvailability = inEurope()
   .runWith({ secrets: ['SMS_CONFIG'] })
   .https.onCall((_data, context) => {
     if (!context.auth)
@@ -267,7 +267,7 @@ export async function sendSms(
   };
 }
 
-export const sendSmsInvitations = inEurope
+export const sendSmsInvitations = inEurope()
   .runWith({
     secrets: ['SMS_CONFIG'],
     timeoutSeconds: 540,

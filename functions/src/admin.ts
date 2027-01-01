@@ -280,7 +280,7 @@ async function resolvePayment(actor: string, data: Record<string, unknown>) {
   });
 }
 
-export const adminCommand = fromApp.https.onCall(async (data, context) => {
+export const adminCommand = fromApp().https.onCall(async (data, context) => {
   const actor = requireAdmin(context.auth);
   switch (data?.action) {
     case 'overview':

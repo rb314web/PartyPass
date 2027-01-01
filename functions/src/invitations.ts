@@ -187,7 +187,7 @@ async function markGuestInvited(eventGuestId: string): Promise<void> {
   });
 }
 
-export const sendInvitations = fromApp
+export const sendInvitations = fromApp()
   .runWith({ timeoutSeconds: 300, secrets: [MAIL_SECRET] })
   .https.onCall(async (data: SendInvitationsRequest, context) => {
     if (!context.auth) {

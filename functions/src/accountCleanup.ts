@@ -65,7 +65,7 @@ export async function removeAccountData(uid: string, removeFiles = clearFiles) {
   await batch.commit();
 }
 
-export const cleanupDeletedAccount = inEurope
+export const cleanupDeletedAccount = inEurope()
   .runWith({ failurePolicy: true, timeoutSeconds: 540 })
   .auth.user()
   .onDelete(user => removeAccountData(user.uid));

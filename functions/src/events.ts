@@ -706,7 +706,7 @@ export async function finishDueEvents() {
   return { completed, failures };
 }
 
-export const completeScheduledEvents = inEurope
+export const completeScheduledEvents = inEurope()
   .runWith({ timeoutSeconds: 300, maxInstances: 1 })
   .pubsub.schedule('every 5 minutes')
   .onRun(async () => {
@@ -714,7 +714,7 @@ export const completeScheduledEvents = inEurope
     functions.logger.info('Automatyczne zakończenie wydarzeń', result);
   });
 
-export const eventCommand = fromApp.https.onCall(async (input, context) => {
+export const eventCommand = fromApp().https.onCall(async (input, context) => {
   const uid = context.auth?.uid;
   if (!uid || (input?.userId && input.userId !== uid))
     throw new HttpsError('permission-denied', 'Brak dostępu.');

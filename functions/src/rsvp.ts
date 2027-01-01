@@ -387,7 +387,7 @@ async function notifyOrganizerOfRsvp(params: {
  * Jedyny dozwolony publiczny zapis RSVP — klient nie może już bezpośrednio
  * aktualizować guests/contacts bez ważnego tokenu.
  */
-export const processRSVPResponse = fromApp
+export const processRSVPResponse = fromApp()
   .runWith({ memory: '512MB', secrets: [MAIL_SECRET] })
   .https.onCall(async (data: ProcessRSVPRequest) => {
     try {
@@ -791,7 +791,7 @@ async function handleProcessRSVPResponse(
 
 // Only return fields used by the public invitation. Never forward a contact document.
 // Więcej pamięci to też szybszy procesor, a gość czeka na pierwszy start funkcji.
-export const readInvitation = fromApp.runWith({ memory: '1GB' }).https.onCall(async input => {
+export const readInvitation = fromApp().runWith({ memory: '1GB' }).https.onCall(async input => {
   const token = input?.token;
   if (typeof token !== 'string' || !token || token.length > 512) return null;
   return db.runTransaction(

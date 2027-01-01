@@ -105,7 +105,7 @@ async function verifyCaptcha(token: unknown) {
     );
 }
 
-export const emailCommand = fromApp
+export const emailCommand = fromApp()
   .runWith({
     maxInstances: 5,
     secrets: [

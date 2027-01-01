@@ -50,7 +50,7 @@ export async function extendLinks(eventId: string, before: Data, after: Data) {
   });
 }
 
-export const extendInvitationLinks = inEurope
+export const extendInvitationLinks = inEurope()
   .runWith({ failurePolicy: true })
   .firestore.document('events/{eventId}')
   .onUpdate((change, context) =>

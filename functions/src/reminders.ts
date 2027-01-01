@@ -263,7 +263,7 @@ export async function runReminders(clock = Date.now) {
   return sent;
 }
 
-export const sendScheduledReminders = inEurope
+export const sendScheduledReminders = inEurope()
   .runWith({ timeoutSeconds: 300, maxInstances: 1, secrets: [MAIL_SECRET] })
   .pubsub.schedule('every 5 minutes')
   .onRun(async () => {

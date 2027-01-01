@@ -11,7 +11,7 @@ const prices = {
   pro: { monthly: 29, yearly: 290 },
   enterprise: { monthly: 99, yearly: 990 },
 };
-const secure = inEurope.runWith({ secrets: ['AUTOPAY_SHARED_KEY'] });
+const secure = inEurope().runWith({ secrets: ['AUTOPAY_SHARED_KEY'] });
 
 function config() {
   const service = process.env.AUTOPAY_SERVICE_ID || '';
@@ -226,7 +226,7 @@ export const paymentNotification = secure.https.onRequest(async (req, res) => {
     );
 });
 
-export const expirePlans = inEurope.pubsub
+export const expirePlans = inEurope().pubsub
   .schedule('every 15 minutes')
   .onRun(async () => {
     const db = admin.firestore();
