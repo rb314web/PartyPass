@@ -453,12 +453,12 @@
     "privacy": {
       "title": "Polityka prywatności",
       "subtitle": "Jak przetwarzamy Twoje dane w PartyPass",
-      "lastUpdated": "1 stycznia 2027",
+      "lastUpdated": "2 stycznia 2027",
       "sections": [
         {
           "title": "1. Administrator danych",
           "paragraphs": [
-            "Administratorem danych osobowych przetwarzanych w Serwisie PartyPass jest operator platformy. Kontakt: kontakt@partypass.pl."
+            "Administratorem danych osobowych przetwarzanych w Serwisie PartyPass jest Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, Polska. Kontakt: kontakt@partypass.pl."
           ]
         },
         {
@@ -502,12 +502,12 @@
     "terms": {
       "title": "Regulamin",
       "subtitle": "Warunki korzystania z platformy PartyPass",
-      "lastUpdated": "1 stycznia 2027",
+      "lastUpdated": "2 stycznia 2027",
       "sections": [
         {
           "title": "1. Postanowienia ogólne",
           "paragraphs": [
-            "Niniejszy regulamin określa zasady korzystania z serwisu PartyPass (dalej: „Serwis”) świadczonego przez operatora platformy.",
+            "Niniejszy regulamin określa zasady korzystania z serwisu PartyPass (dalej: „Serwis”), którego usługodawcą jest Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, Polska (dalej: „Operator”).",
             "Korzystanie z Serwisu oznacza akceptację regulaminu. Jeśli nie akceptujesz jego postanowień, nie korzystaj z usługi."
           ]
         },
@@ -556,7 +556,7 @@
         {
           "title": "8. Kontakt",
           "paragraphs": [
-            "W sprawach związanych z regulaminem skontaktuj się: kontakt@partypass.pl."
+            "W sprawach związanych z regulaminem skontaktuj się: kontakt@partypass.pl lub listownie: Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn."
           ]
         }
       ]
@@ -564,12 +564,12 @@
     "rodo": {
       "title": "Informacja RODO",
       "subtitle": "Szczegóły przetwarzania danych osobowych",
-      "lastUpdated": "31 grudnia 2026",
+      "lastUpdated": "2 stycznia 2027",
       "sections": [
         {
           "title": "1. Informacja dla gości wydarzeń",
           "paragraphs": [
-            "Organizator wydarzenia (użytkownik PartyPass) jest administratorem danych gości wprowadzanych do systemu. PartyPass działa jako podmiot przetwarzający na podstawie umowy powierzenia z organizatorem."
+            "Organizator wydarzenia (użytkownik PartyPass) jest administratorem danych gości wprowadzanych do systemu. PartyPass, którego operatorem jest Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, działa jako podmiot przetwarzający na podstawie umowy powierzenia z organizatorem."
           ]
         },
         {

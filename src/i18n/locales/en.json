@@ -453,12 +453,12 @@
     "privacy": {
       "title": "Privacy Policy",
       "subtitle": "How we process your data in PartyPass",
-      "lastUpdated": "January 1, 2027",
+      "lastUpdated": "January 2, 2027",
       "sections": [
         {
           "title": "1. Data controller",
           "paragraphs": [
-            "The controller of personal data processed in the PartyPass Service is the platform operator. Contact: kontakt@partypass.pl."
+            "The controller of personal data processed in the PartyPass Service is Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, Poland. Contact: kontakt@partypass.pl."
           ]
         },
         {
@@ -502,12 +502,12 @@
     "terms": {
       "title": "Terms of Service",
       "subtitle": "Terms of use for the PartyPass platform",
-      "lastUpdated": "January 1, 2027",
+      "lastUpdated": "January 2, 2027",
       "sections": [
         {
           "title": "1. General provisions",
           "paragraphs": [
-            "These terms define the rules for using the PartyPass service (the \"Service\") provided by the platform operator.",
+            "These terms define the rules for using the PartyPass service (the \"Service\") provided by Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, Poland (the \"Operator\").",
             "Using the Service means you accept these terms. If you do not accept them, do not use the Service."
           ]
         },
@@ -556,7 +556,7 @@
         {
           "title": "8. Contact",
           "paragraphs": [
-            "For matters related to these terms, contact: kontakt@partypass.pl."
+            "For matters related to these terms, contact: kontakt@partypass.pl or by post: Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, Poland."
           ]
         }
       ]
@@ -564,12 +564,12 @@
     "rodo": {
       "title": "GDPR Information",
       "subtitle": "Details of personal data processing",
-      "lastUpdated": "December 31, 2026",
+      "lastUpdated": "January 2, 2027",
       "sections": [
         {
           "title": "1. Information for event guests",
           "paragraphs": [
-            "The event organizer (PartyPass user) is the controller of guest data entered into the system. PartyPass acts as a processor under a data processing agreement with the organizer."
+            "The event organizer (PartyPass user) is the controller of guest data entered into the system. PartyPass, operated by Radosław Brzeziński, Witkowice 75E, 96-512 Młodzieszyn, Poland, acts as a processor under a data processing agreement with the organizer."
           ]
         },
         {
